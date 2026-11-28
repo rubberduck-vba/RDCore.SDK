@@ -43,8 +43,9 @@ public sealed class ChildConnectionRestartTests
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task ARequestInFlight_WhenTheChildExits_Fails_AndTheRestartedChildAnswersTheNext()
     {
+        var log = new MonitorLog();
         using var child = new InProcessChild();
-        using var connection = await child.ConnectAsync();
+        using var connection = await child.ConnectAsync(log: log);
         using var hang = new CancellationTokenSource(HangGuard);
 
         var inFlight = connection.SendRequestAsync<HeldParams, HeldResult>(new HeldParams(), CancellationToken.None);
@@ -54,7 +55,7 @@ public sealed class ChildConnectionRestartTests
         var lost = await Assert.ThrowsExactlyAsync<ServerProtocolSdkException>(() => inFlight.WaitAsync(hang.Token));
         StringAssert.Contains(lost.Message, Held);
 
-        await connection.WaitForReadyAsync(CancellationToken.None);
+        await RestartedAsync(connection, log);
         var next = await connection.SendRequestAsync<HeldParams, HeldResult>(new HeldParams(), CancellationToken.None);
         Assert.AreEqual(2, next.Incarnation);
         Assert.AreEqual(1, child.RequestsReceivedBy(1), "the request in flight is not sent again to the next process");
@@ -116,8 +117,9 @@ public sealed class ChildConnectionRestartTests
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task ARequestInFlightOnTheChannel_WhenTheChildExits_Fails_AndTheRestartedChildAnswersTheNext()
     {
+        var log = new MonitorLog();
         using var child = new InProcessChild();
-        using var connection = await child.ConnectAsync();
+        using var connection = await child.ConnectAsync(log: log);
         using var hang = new CancellationTokenSource(HangGuard);
 
         var inFlight = connection.Channel.SendRequestAsync(Held, null, CancellationToken.None);
@@ -127,7 +129,7 @@ public sealed class ChildConnectionRestartTests
         var lost = await Assert.ThrowsExactlyAsync<ServerProtocolSdkException>(() => inFlight.WaitAsync(hang.Token));
         StringAssert.Contains(lost.Message, Held);
 
-        await connection.WaitForReadyAsync(CancellationToken.None);
+        await RestartedAsync(connection, log);
         var next = await connection.Channel.SendRequestAsync(Held, null, CancellationToken.None);
         Assert.AreEqual(2, next!.Value.GetProperty("incarnation").GetInt32());
         Assert.AreEqual(1, child.RequestsReceivedBy(1), "the request in flight is not sent again to the next process");
@@ -315,6 +317,19 @@ public sealed class ChildConnectionRestartTests
         Assert.IsTrue(child.HasExited);
         Assert.AreEqual(0, child.PeerExitsTold);
         Assert.AreEqual(ConnectionStateValue.Exited, connection.State.Value);
+    }
+
+    // once the connection is ready with the next process; a restart that failed fails the test with what the connection logged of it, which says why.
+    private static async Task RestartedAsync(ChildConnection connection, MonitorLog log)
+    {
+        try
+        {
+            await connection.WaitForReadyAsync(CancellationToken.None);
+        }
+        catch (ServerProtocolSdkException exception)
+        {
+            Assert.Fail($"{exception.Message} The connection logged: {string.Join(" | ", log.Warnings)}");
+        }
     }
 
     // a clock whose timers fire only when the test fires them.
