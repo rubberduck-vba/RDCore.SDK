@@ -1,8 +1,12 @@
 using RDCore.SDK.Model;
+using RDCore.SDK.Model.AST;
+using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
+using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Server.Configuration;
 using RDCore.SDK.Workspace;
+using RDCore.SDK.Workspace.Forms;
 using System.Text.Json;
 
 namespace RDCore.Tests.Workspace;
@@ -189,4 +193,34 @@ public sealed class ModuleKindsTests
     [TestMethod]
     public void TheKindOfABlock_IsAStandardModuleForModule_AndAClassModuleForClass()
         => Assert.AreEqual((ModuleType.StdModule, ModuleType.ClassModule), (ModuleKinds.Of(FileBlockKind.Module), ModuleKinds.Of(FileBlockKind.Class)));
+
+    // a module's parse as the parser keeps its file header: each part of it (the VERSION line, the BEGIN ... END block) a header trivia node.
+    private static ModuleParseResult ParseWithHeader(string path, params string[] headerParts)
+    {
+        var file = new Uri($"file:///c:/ws/{path}");
+        var tree = new ModuleNode(new SyntaxNodeId(file.AbsolutePath, [0]), new SourceLocation(file, new SourceRange(0, 0, 9, 0)), []);
+        return ModuleParseResult.Success(tree) with
+        {
+            Trivia = [.. headerParts.Select((part, line) => new ModuleHeaderTriviaNode(new SyntaxNodeId(file.AbsolutePath, [-1, line]),
+                new SourceLocation(file, new SourceRange(line, 0, line, part.Length)), part))],
+        };
+    }
+
+    [TestMethod]
+    [DataRow("C1.cls", ClassModule, new[] { "VERSION 1.0 CLASS", "BEGIN\r\n  MultiUse = -1  'True\r\nEND" }, DisplayName = "a class module")]
+    [DataRow("ThisWorkbook.doccls", LegacyDocumentExport, new string[0], DisplayName = "a document's legacy export, which has no header")]
+    [DataRow("Module1.bas", "Attribute VB_Name = \"Module1\"\r\nOption Explicit\r\n", new string[0], DisplayName = "a standard module")]
+    [DataRow("Main.rdform", "Attribute VB_Name = \"Main\"\r\n", new string[0], DisplayName = "an RDForms form's code, which has no header")]
+    public void AModulesParse_IsTheKindItsTextSays_ForAModuleThatHasNoSuper(string path, string text, string[] header)
+        => Assert.AreEqual(ModuleKinds.Of(new RDCoreModule { RelativeUri = path }, text), ModuleKinds.Of(ParseWithHeader(path, header), path));
+
+    [TestMethod]
+    public void AModulesParse_IsAClassModule_WhenItHasADesigner_AndNotForAHeaderWithNoVersionLine()
+    {
+        var designer = new FormDescriptor("Form1", FormDesignerKind.RDForms, new FormControlClass("RDForms", "Form"), new Dictionary<string, string>(), []);
+
+        Assert.AreEqual(ModuleType.ClassModule, ModuleKinds.Of(ParseWithHeader("Form1.frm") with { Designer = designer }, "Form1.frm"));
+        Assert.AreEqual(ModuleType.StdModule, ModuleKinds.Of(ParseWithHeader("Module1.bas", "BEGIN\r\n  MultiUse = -1  'True\r\nEND"), "Module1.bas"));
+        Assert.AreEqual(ModuleType.ClassModule, ModuleKinds.Of(ParseWithHeader("C1", "VERSION 1.0 CLASS"), path: null), "it has no file");
+    }
 }

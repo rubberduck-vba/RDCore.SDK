@@ -1,4 +1,6 @@
 using RDCore.SDK.Model;
+using RDCore.SDK.Model.AST;
+using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Server.Configuration;
@@ -78,6 +80,29 @@ public static class ModuleKinds
     /// <see cref="ModuleType.StdModule"/> for <see cref="FileBlockKind.Module"/>, <see cref="ModuleType.ClassModule"/> for <see cref="FileBlockKind.Class"/>.
     /// </returns>
     public static ModuleType Of(FileBlockKind kind) => kind == FileBlockKind.Class ? ModuleType.ClassModule : ModuleType.StdModule;
+
+    /// <summary>
+    /// The kind of a module read from its parse, for a module whose text and project entry are not at hand (the modules of a composed program): a class
+    /// module when the parse has a designer (<see cref="ModuleParseResult.Designer"/>), a <c>VERSION</c> header (a <see cref="ModuleHeaderTriviaNode"/>
+    /// that <see cref="ModuleHeader.IsClassModule"/> says is one), or when the file is the code of an RDForms form
+    /// (<see cref="ProjectModuleKinds.RDFormsModuleExtension"/>); a standard module otherwise.
+    /// </summary>
+    /// <remarks>
+    /// This is the rule of <see cref="Of(DocClassType?, string?, string?)"/>, the header being the part of the text that decides it. The project's word for
+    /// a document module (<see cref="RDCoreModule.Super"/>) is not in the parse: a document module's export reads as a class module when it has a
+    /// <c>VERSION</c> header, and a standard module when it has none.
+    /// </remarks>
+    /// <param name="parse">The module's parse: a file's own module's, which holds the file's header.</param>
+    /// <param name="path">The module's file path or relative URI, or <see langword="null"/> for a module that has no file.</param>
+    /// <returns><see cref="ModuleType.ClassModule"/> or <see cref="ModuleType.StdModule"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="parse"/> is <see langword="null"/>.</exception>
+    public static ModuleType Of(ModuleParseResult parse, string? path)
+    {
+        ArgumentNullException.ThrowIfNull(parse);
+        return parse.Designer is not null || parse.Trivia.OfType<ModuleHeaderTriviaNode>().Any(header => ModuleHeader.IsClassModule(header.Source) == true)
+            ? ModuleType.ClassModule
+            : Of(super: null, source: null, path);
+    }
 
     /// <summary>
     /// Every module a file of a project declares in a workspace of the default options, read from its text without parsing it: the file's own module,

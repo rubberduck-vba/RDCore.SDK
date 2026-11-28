@@ -215,6 +215,23 @@ public sealed class RDCoreDocumentTests
         Assert.IsNull(document.NameOf(new Uri("file:///c:/ws/Other.vbs")));
     }
 
+    [TestMethod]
+    public void EachModulesKind_IsItsBlocksForABlock_AndTheFilesHeadersForTheFilesOwn()
+    {
+        var file = new Uri("file:///c:/ws/Orders.cls");
+        var logger = RDCoreDocument.BlockUri(file, "Logger");
+        var block = new BlockModule("Logger", ModuleType.StdModule, logger, new SourceRange(5, 0, 8, 9), Module(logger, file, 6, 7));
+        var version = new ModuleHeaderTriviaNode(new SyntaxNodeId(file.AbsolutePath, [-1]), new SourceLocation(file, new SourceRange(0, 0, 0, 17)),
+            "VERSION 1.0 CLASS");
+        var parse = ModuleParseResult.Success(Module(file, file, 0, 9)) with { BlockModules = [block] };
+
+        var withHeader = new RDCoreDocument(file, parse with { Trivia = [version] });
+        Assert.AreEqual(ModuleType.ClassModule, withHeader.KindOf(file));
+        Assert.AreEqual(ModuleType.StdModule, withHeader.KindOf(logger));
+        Assert.AreEqual(ModuleType.StdModule, new RDCoreDocument(file, parse).KindOf(file), "it has no VERSION header, whatever its extension says");
+        Assert.IsNull(withHeader.KindOf(RDCoreDocument.BlockUri(file, "Other")));
+    }
+
     private static CommentTriviaNode Comment(Uri module, int line, int character)
         => new(new SyntaxNodeId(module.AbsolutePath, [line, character]),
             new SourceLocation(File, new SourceRange(line, character, line, character + 5)), "' x");
