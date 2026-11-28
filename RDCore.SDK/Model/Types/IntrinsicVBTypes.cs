@@ -76,6 +76,25 @@ public static class IntrinsicVBTypes
     }
 
     /// <summary>
+    /// The type that <paramref name="type"/> is an alias of: for a <c>LongPtr</c>, <c>LongLong</c> in a 64-bit environment
+    /// (<see cref="VBLongPtrType_x64"/>) and <c>Long</c> in a 32-bit one (<see cref="VBLongPtrType_x86"/>). Any other type is itself.
+    /// </summary>
+    /// <remarks>
+    /// <strong>MS-VBAL §2.2</strong>: "The LongPtr type alias is valid anywhere its underlying declared type is valid." An operator, a conversion or a
+    /// <c>For</c> loop does with a <c>LongPtr</c> what it does with that type, so a semantic with a rule for each numeric type asks for the aliased
+    /// type first instead of adding a <c>LongPtr</c> rule of its own. A declaration keeps its <c>LongPtr</c>: the alias is the type it is converted
+    /// and operated on as, and a value of it is still a <see cref="VBLongPtrValue"/>, as wide as the environment's pointer.
+    /// </remarks>
+    /// <param name="type">The type.</param>
+    /// <returns><see cref="VBLongLongType"/> or <see cref="VBLongType"/> for a <c>LongPtr</c>; <paramref name="type"/> itself otherwise.</returns>
+    public static VBType AliasedTypeOf(VBType type) => type switch
+    {
+        VBLongPtrType_x64 => VBLongLongType.TypeInfo,
+        VBLongPtrType_x86 => VBLongType.TypeInfo,
+        _ => type,
+    };
+
+    /// <summary>
     /// Whether <paramref name="typeName"/> is the name of an intrinsic type, whatever the bitness of the environment: <c>LongPtr</c> is one in every environment.
     /// </summary>
     /// <param name="typeName">The name.</param>
