@@ -32,14 +32,16 @@ public static class ModuleAnalyzerHost
     public static IReadOnlyList<AnalyzerFinding> Run(IEnumerable<IModuleAnalyzer> analyzers, DiagnoseDocumentPayload payload, ILogger logger)
         => Run(analyzers, ContextOf(payload), payload.Phase, logger);
 
-    // what an analyzer is given of a module the language server sent: its codes that are disabled, and its kind when the language server says it.
+    // what an analyzer is given of a module the language server sent: its codes that are disabled, and its kind and its name when the language server says
+    // them.
     internal static ModuleAnalysisContext ContextOf(DiagnoseDocumentPayload payload)
     {
         var context = new ModuleAnalysisContext(payload.DocumentUri, payload.ParseResult, payload.Semantics)
         {
             DisabledCodes = payload.DisabledCodes.ToHashSet(),
         };
-        return payload.ModuleKind is { } kind ? context with { ModuleKind = kind } : context;
+        context = payload.ModuleKind is { } kind ? context with { ModuleKind = kind } : context;
+        return payload.ModuleName is { } name ? context with { ModuleName = name } : context;
     }
 
     /// <summary>

@@ -159,7 +159,10 @@ public sealed class ProjectModulesAnalyzerHostTests
         var analyzer = new Analyzer([Duplicate], []);
         var payload = new DiagnoseProjectModulesPayload(ProjectFile, new RDCoreProject { Name = "Billing" },
         [
-            new DiagnoseDocumentPayload(Orders, 3, new ModuleParseResult()) { ModuleKind = ModuleType.ClassModule, DisabledCodes = [Other] },
+            new DiagnoseDocumentPayload(Orders, 3, new ModuleParseResult())
+            {
+                ModuleKind = ModuleType.ClassModule, ModuleName = "OrderService", DisabledCodes = [Other],
+            },
             new DiagnoseDocumentPayload(Invoices, 4, new ModuleParseResult()) { ModuleKind = ModuleType.DocumentModule },
         ])
         { DisabledCodes = [Other] };
@@ -169,7 +172,8 @@ public sealed class ProjectModulesAnalyzerHostTests
         var given = analyzer.Given!;
         Assert.AreEqual(ProjectFile, given.ProjectFile);
         Assert.AreEqual("Billing", given.Project.Name);
-        Assert.AreEqual((ModuleType.ClassModule, true), (given.ModuleOf(Orders)!.ModuleKind, given.ModuleOf(Orders)!.DisabledCodes.Contains(Other)));
+        Assert.AreEqual((ModuleType.ClassModule, "OrderService", true),
+            (given.ModuleOf(Orders)!.ModuleKind, given.ModuleOf(Orders)!.ModuleName, given.ModuleOf(Orders)!.DisabledCodes.Contains(Other)));
         Assert.AreEqual((ModuleType.DocumentModule, false), (given.ModuleOf(Invoices)!.ModuleKind, given.ModuleOf(Invoices)!.DisabledCodes.Contains(Other)));
         Assert.IsFalse(given.IsEnabled(Other));
         Assert.IsNull(given.ModuleOf(new Uri("file:///c:/ws/Customers.cls")));

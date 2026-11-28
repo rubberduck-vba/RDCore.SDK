@@ -66,6 +66,29 @@ public sealed record class ModuleAnalysisContext(Uri Document, ModuleParseResult
                 || parse.Trivia.OfType<ModuleHeaderTriviaNode>().Any(header => ModuleHeader.IsClassModule(header.Source) == true)
                 ? ModuleType.ClassModule
                 : ModuleType.StdModule;
+
+    private readonly string? _moduleName;
+
+    /// <summary>
+    /// The name of the module, as code refers to it (<see cref="RDCoreDocument.NameOf"/>): what its <c>Attribute VB_Name</c> says
+    /// (<strong>MS-VBAL §4.2</strong>), else its file's name; a block's module is its block's name.
+    /// </summary>
+    /// <remarks>
+    /// The language server says it (<see cref="DiagnoseDocumentPayload.ModuleName"/>). When it does not, it is the name the block's address ends in for a
+    /// block's module (<see cref="RDCoreDocument.BlockUri"/>), and otherwise what the parse's <c>Attribute VB_Name</c> says, else the document's file name
+    /// without its extension.
+    /// </remarks>
+    public string ModuleName
+    {
+        get => _moduleName ?? NameOf(Document, ParseResult);
+        init => _moduleName = value;
+    }
+
+    private static string NameOf(Uri document, ModuleParseResult parse)
+        => RDCoreDocument.FileOf(document) != document
+            ? Uri.UnescapeDataString(document.Segments[^1])
+            : parse.SyntaxTree?.GetDeclaredName()
+                ?? Workspace.ModuleName.FromFileName(document.IsAbsoluteUri ? document.LocalPath : document.OriginalString);
 }
 
 /// <summary>
