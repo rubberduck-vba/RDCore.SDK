@@ -158,6 +158,7 @@ public class ExtensionsClient(
             PublisherWebUrl = string.Empty,
             Description = effectiveDescription,
             FileHash = fileHash,
+            FileHashes = ExtensionFileHashes.Of(extensionFolder.FullName),
             Capabilities = capabilities,
             DiagnosticPrefix = assembly.GetCustomAttribute<DiagnosticPrefixAttribute>()?.Prefix,
             SdkVersion = sdkVersion,
@@ -340,6 +341,7 @@ public class ExtensionsClient(
         AppendValidationFlagMessage(flags, ExtensionValidationFlags.LocationMismatch, builder, Exceptions.ValidationFlags_LocationMismatch);
         AppendValidationFlagMessage(flags, ExtensionValidationFlags.FileNotFound, builder, Exceptions.ValidationFlags_FileNotFound);
         AppendValidationFlagMessage(flags, ExtensionValidationFlags.FileHashMismatch, builder, Exceptions.ValidationFlags_FileHashMismatch);
+        AppendValidationFlagMessage(flags, ExtensionValidationFlags.ContentMismatch, builder, Exceptions.ValidationFlags_ContentMismatch);
         AppendValidationFlagMessage(flags, ExtensionValidationFlags.IncompatibleSdk, builder, Exceptions.ValidationFlags_IncompatibleSdk);
         AppendValidationFlagMessage(flags, ExtensionValidationFlags.InvalidAnnotations, builder, Exceptions.ValidationFlags_InvalidAnnotations);
 

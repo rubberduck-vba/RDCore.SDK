@@ -74,6 +74,29 @@ public sealed class ExtensionsClientDescribeTests
         Assert.AreEqual(typeof(ExtensionsClientDescribeTests).Assembly.GetName().Version, info.Version);
     }
 
+    // its code, its resources and its settings are in the files beside the executable; the manifest, which holds the hashes, is not among them.
+    [TestMethod]
+    public void AnExtension_IsDescribedWithTheHashOfEveryFileOfItsFolder_ButItsManifest()
+    {
+        var executable = OperatingSystem.IsWindows() ? $"{Title}.exe" : Title;
+        File.WriteAllBytes(Path.Combine(_folder, executable), [1, 2, 3]);
+        Directory.CreateDirectory(Path.Combine(_folder, "fr"));
+        File.WriteAllBytes(Path.Combine(_folder, "fr", $"{Title}.resources.dll"), [4, 5]);
+        File.WriteAllText(Path.Combine(_folder, ExtensionPackageManifest.FileName), "{}");
+
+        var info = CreateSut().Describe(executable, "described");
+
+        Assert.IsNotNull(info?.FileHashes);
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                $"{executable}={Convert.ToBase64String(SHA512.HashData([1, 2, 3]))}",
+                $"{Title}.dll={Convert.ToBase64String(SHA512.HashData(File.ReadAllBytes(Path.Combine(_folder, $"{Title}.dll"))))}",
+                $"fr/{Title}.resources.dll={Convert.ToBase64String(SHA512.HashData([4, 5]))}",
+            },
+            info.FileHashes.Select(file => $"{file.Key}={file.Value}").ToArray());
+    }
+
     // the executable named by its path, from a working directory that is not its folder: the folder it is in is the extension's, wherever the describe runs.
     [TestMethod]
     [DataRow(true, DisplayName = "an absolute path")]

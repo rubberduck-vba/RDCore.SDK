@@ -70,7 +70,15 @@ public enum ExtensionValidationFlags
     /// disagree is not started.
     /// </remarks>
     InvalidAnnotations = 1 << 6,
-
+    /// <summary>
+    /// The files of the extension's folder are not the ones the <c>FileHashes</c> of its manifest list (<see cref="ExtensionFileHashes"/>): a file
+    /// is missing, changed or not listed, or the manifest lists none.
+    /// </summary>
+    /// <remarks>
+    /// The extension's code, settings and resources are in the files beside its executable, which <c>FileHash</c> does not cover: they may have been
+    /// changed since the extension was described.
+    /// </remarks>
+    ContentMismatch = 1 << 7,
 }
 
 /// <summary>
@@ -145,6 +153,12 @@ public class ExtensionManifestValidationService(IOptions<SdkAppOptions> options,
 
                 flags |= FlagFileHashMismatch(manifest);
                 // the extension executable matches the file hash specified in the manifest.
+
+                if (flags == ExtensionValidationFlags.NoFlags)
+                {
+                    flags |= FlagContentMismatch(manifest);
+                    // every file of the extension's folder matches the file hashes the manifest lists.
+                }
             }
         }
 
@@ -203,6 +217,12 @@ public class ExtensionManifestValidationService(IOptions<SdkAppOptions> options,
             .SingleOrDefault(file => GetFileHash(file) == manifest.FileHash) != default
                 ? ExtensionValidationFlags.NoFlags
                 : ExtensionValidationFlags.FileHashMismatch;
+
+    private ExtensionValidationFlags FlagContentMismatch(ExtensionInfo manifest)
+        => options.Value.Server.UnsafeDevMode || ExtensionFileHashes.Match(manifest.FileHashes,
+            ExtensionFileHashes.Of(ExtensionsFolder.GetDirectories(manifest.Title, SearchOption.TopDirectoryOnly).Single().FullName))
+                ? ExtensionValidationFlags.NoFlags
+                : ExtensionValidationFlags.ContentMismatch;
 
     // base64(SHA512): must match how ExtensionsClient.Describe writes the manifest's file hash.
     private static string GetFileHash(IFileInfo file)

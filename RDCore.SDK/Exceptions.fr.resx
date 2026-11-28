@@ -159,6 +159,9 @@
   <data name="ValidationFlags_FileHashMismatch" xml:space="preserve">
     <value>Le hachage ('FileHash') spécifié par les métadonnées (manifest) de cette extension ne correspond pas au hachage (SHA-512) du fichier exécutable. L'exécutable a peut-être été modifié depuis son installation.</value>
   </data>
+  <data name="ValidationFlags_ContentMismatch" xml:space="preserve">
+    <value>Les fichiers du dossier de cette extension ne sont pas ceux que listent les hachages ('FileHashes') de ses métadonnées (manifest) : un fichier est absent, modifié ou non listé, ou les métadonnées n'en listent aucun. L'extension a peut-être été modifiée depuis sa description.</value>
+  </data>
   <data name="ValidationFlags_IncompatibleSdk" xml:space="preserve">
     <value>La version du SDK ('SdkVersion') spécifiée par les métadonnées (manifest) de cette extension est absente, ou n'est pas compatible avec le RDCore.SDK de cette plateforme.</value>
   </data>

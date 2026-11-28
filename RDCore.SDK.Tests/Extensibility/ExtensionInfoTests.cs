@@ -21,6 +21,7 @@ public sealed class ExtensionInfoTests
         PublisherWebUrl = "https://example.com",
         Description = "An extension.",
         FileHash = "aGFzaA==",
+        FileHashes = new Dictionary<string, string> { ["Ext.exe"] = "aGFzaA==", ["lib/Ext.dll"] = "bGli" },
         Capabilities = [new PlatformExtensionServerCapability("Diagnostics")],
         DiagnosticPrefix = "EXT",
         IsCoreExtension = true,
@@ -46,7 +47,8 @@ public sealed class ExtensionInfoTests
     // one line of JSON, written here on several.
     private static readonly string Golden = """
         {"Name":"Ext.exe","Title":"Ext","Id":"Ext","Version":"1.2.3","Publisher":"Publisher","PublisherWebUrl":"https://example.com",
-        "Description":"An extension.","FileHash":"aGFzaA==","Capabilities":[{"Name":"Diagnostics","IsSupported":true}],"DiagnosticPrefix":"EXT",
+        "Description":"An extension.","FileHash":"aGFzaA==","FileHashes":{"Ext.exe":"aGFzaA==","lib/Ext.dll":"bGli"},
+        "Capabilities":[{"Name":"Diagnostics","IsSupported":true}],"DiagnosticPrefix":"EXT",
         "SdkVersion":"0.2.1-alpha","RuntimeIdentifier":"linux-x64","Settings":[],"SettingDescriptions":{},
         "Annotations":[{"Name":"Fixture","Aliases":[],"Targets":"Member","ModuleKinds":"All","Repeats":false,
         "Parameters":[{"Name":"Label","Takes":"Text","IsOptional":false,"Repeats":false}],"IsDeprecated":false,"ReplacedBy":null,"IsEntryPoint":false}],
@@ -66,6 +68,7 @@ public sealed class ExtensionInfoTests
         Assert.IsFalse(read.IsCoreExtension);
         Assert.AreEqual("0.2.1-alpha", read.SdkVersion?.Text);
         Assert.AreEqual("linux-x64", read.RuntimeIdentifier);
+        Assert.AreEqual("bGli", read.FileHashes?["lib/Ext.dll"]);
         Assert.AreEqual("Label", Assert.ContainsSingle(Assert.ContainsSingle(read.Annotations).Parameters).Name);
         Assert.AreEqual("Marque un montage.", read.AnnotationDescriptions["fr"]["Fixture"]);
     }

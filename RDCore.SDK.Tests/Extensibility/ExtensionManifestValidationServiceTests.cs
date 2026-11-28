@@ -33,12 +33,16 @@ public sealed class ExtensionManifestValidationServiceTests
     public void DeleteExtensionsFolder()
         => Directory.Delete(_root, recursive: true);
 
-    private ExtensionManifestValidationService Sut()
+    private ExtensionManifestValidationService Sut(bool unsafeDevMode = false)
     {
         var environment = Substitute.For<IPlatformEnvironment>();
         environment.Resolve("Extensions").Returns(Path.Combine(_root, "Extensions"));
-        return new ExtensionManifestValidationService(Options.Create(new SdkAppOptions()), new System.IO.Abstractions.FileSystem(), environment);
+        var options = new SdkAppOptions();
+        options.Server.UnsafeDevMode = unsafeDevMode;
+        return new ExtensionManifestValidationService(Options.Create(options), new System.IO.Abstractions.FileSystem(), environment);
     }
+
+    private string InFolder(params string[] path) => Path.Combine([_root, "Extensions", Title, .. path]);
 
     private static ExtensionInfo Manifest(PlatformVersion? sdk) => new()
     {
@@ -49,6 +53,7 @@ public sealed class ExtensionManifestValidationServiceTests
         PublisherWebUrl = "",
         Description = "",
         FileHash = Convert.ToBase64String(SHA512.HashData(Executable)),
+        FileHashes = new Dictionary<string, string> { [$"{Title}.exe"] = Convert.ToBase64String(SHA512.HashData(Executable)) },
         Capabilities = [],
         SdkVersion = sdk,
     };
@@ -159,5 +164,65 @@ public sealed class ExtensionManifestValidationServiceTests
         };
 
         Assert.AreEqual(ExtensionValidationFlags.InvalidAnnotations, Sut().Validate(manifest));
+    }
+
+    // the extension's code is in the files beside its executable, which FileHash does not cover.
+    [TestMethod]
+    [DataRow("a file the manifest does not list")]
+    [DataRow("a listed file that changed")]
+    [DataRow("a listed file that is missing")]
+    [DataRow("a manifest that lists no file")]
+    public void AnExtensionWhoseFilesAreNotTheOnesItsManifestLists_IsAContentMismatch(string difference)
+    {
+        var library = Convert.ToBase64String(SHA512.HashData("library"u8));
+        var listed = Manifest(Sdk) with { FileHashes = new Dictionary<string, string>(Manifest(Sdk).FileHashes!) { ["lib/Library.dll"] = library } };
+        Directory.CreateDirectory(InFolder("lib"));
+        File.WriteAllText(InFolder("lib", "Library.dll"), "library");
+        var manifest = listed;
+        switch (difference)
+        {
+            case "a file the manifest does not list":
+                File.WriteAllText(InFolder("lib", "Other.dll"), "other");
+                break;
+            case "a listed file that changed":
+                File.WriteAllText(InFolder("lib", "Library.dll"), "library, changed");
+                break;
+            case "a listed file that is missing":
+                File.Delete(InFolder("lib", "Library.dll"));
+                break;
+            case "a manifest that lists no file":
+                manifest = listed with { FileHashes = null };
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(difference));
+        }
+
+        Assert.AreEqual(ExtensionValidationFlags.ContentMismatch, Sut().Validate(manifest), "the executable is the one described: no other flag");
+    }
+
+    [TestMethod]
+    public void AnExtensionWhoseFilesAreTheOnesItsManifestLists_InSubfolders_IsValid()
+    {
+        Directory.CreateDirectory(InFolder("lib", "fr"));
+        File.WriteAllText(InFolder("lib", "fr", "Library.resources.dll"), "ressources");
+        File.WriteAllText(InFolder(ExtensionPackageManifest.FileName), "{}");
+        var manifest = Manifest(Sdk) with
+        {
+            FileHashes = new Dictionary<string, string>(Manifest(Sdk).FileHashes!)
+            {
+                ["lib/fr/Library.resources.dll"] = Convert.ToBase64String(SHA512.HashData("ressources"u8)),
+            },
+        };
+
+        Assert.AreEqual(ExtensionValidationFlags.NoFlags, Sut().Validate(manifest));
+    }
+
+    // a developer's build changes its files after it was described, as UnsafeDevMode already lets its executable do.
+    [TestMethod]
+    public void UnderUnsafeDevMode_AnExtensionsFilesAreNotChecked()
+    {
+        File.WriteAllText(InFolder("Unlisted.dll"), "unlisted");
+
+        Assert.AreEqual(ExtensionValidationFlags.NoFlags, Sut(unsafeDevMode: true).Validate(Manifest(Sdk)));
     }
 }

@@ -187,6 +187,15 @@ namespace RDCore.SDK {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The files of the extension&apos;s folder are not the ones the &apos;FileHashes&apos; of its manifest list..
+        /// </summary>
+        internal static string ValidationFlags_ContentMismatch {
+            get {
+                return ResourceManager.GetString("ValidationFlags_ContentMismatch", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The &apos;SdkVersion&apos; specified in the extension manifest is missing, or is not compatible with the RDCore.SDK this platform runs with..
         /// </summary>
         internal static string ValidationFlags_IncompatibleSdk {

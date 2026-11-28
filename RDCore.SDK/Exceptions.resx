@@ -159,6 +159,9 @@
   <data name="ValidationFlags_FileHashMismatch" xml:space="preserve">
     <value>The 'FileHash' specified in the extension manifest does not match the file hash (SHA-512) of the server executable. The executable file may have been tampered with.</value>
   </data>
+  <data name="ValidationFlags_ContentMismatch" xml:space="preserve">
+    <value>The files of the extension's folder are not the ones the 'FileHashes' of its manifest list: a file is missing, changed or not listed, or the manifest lists none. The extension may have been changed since it was described.</value>
+  </data>
   <data name="ValidationFlags_IncompatibleSdk" xml:space="preserve">
     <value>The 'SdkVersion' specified in the extension manifest is missing, or is not compatible with the RDCore.SDK this platform runs with.</value>
   </data>
