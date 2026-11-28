@@ -88,11 +88,17 @@ public class ExtensionsClient(
     /// The executable must be in a folder of the extensions folder (<c>&lt;ExtensionsRoot&gt;/&lt;Title&gt;/</c>), whose name is the extension's title,
     /// wherever the working directory is. The folder the executable's folder is in and the extensions folder are compared as their
     /// <see cref="PlatformRootConfinement.RealPath">real paths</see>, and an extension is not described when a link on the way to either cannot be followed.
+    /// <para>
+    /// The extension's assembly, and those of its folder it references, are read into a collectible <see cref="System.Runtime.Loader.AssemblyLoadContext"/>
+    /// that is unloaded before the method returns. No file of the extension's folder stays open, so the caller can delete or replace the folder at once,
+    /// on Windows too. An assembly the caller's process can load, such as RDCore.SDK and the .NET libraries, is the caller's: an RDCore.SDK attribute
+    /// the extension declares is read as the caller's type.
+    /// </para>
     /// </remarks>
     /// <returns><c>null</c> if the specified extension cannot be described.</returns>
     public ExtensionInfo? Describe(string name, string description, string? runtimeIdentifier = null)
     {
-        // the executable as a full path: Assembly.LoadFrom and the hash both need one, and a bare file name names it in the working directory.
+        // the executable as a full path: the assembly beside it and the hash both need one, and a bare file name names it in the working directory.
         var executablePath = fileSystem.Path.GetFullPath(name);
 
         // guard: the executable must be in <ExtensionsRoot>/<ExtensionFolder>/, so that the folder's name is the extension's title. Compare the
@@ -129,7 +135,9 @@ public class ExtensionsClient(
         // RDCore.Diagnostics elsewhere, and its assembly is RDCore.Diagnostics.dll on both. Only an .exe is taken off: Path.ChangeExtension
         // would take the ".Diagnostics" of RDCore.Diagnostics for an extension, and load RDCore.dll.
         var assemblyStem = executablePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? executablePath[..^4] : executablePath;
-        var assembly = Assembly.LoadFrom(assemblyStem + ".dll");
+        // read into a context of its own, unloaded as the method returns: no file of the extension's folder stays open, and the caller can delete it.
+        using var context = new DescribedExtensionLoadContext(assemblyStem + ".dll");
+        var assembly = context.LoadExtension();
         var assemblyName = assembly.GetName();
 
         var version = assemblyName.Version ?? new Version(0, 0, 0);

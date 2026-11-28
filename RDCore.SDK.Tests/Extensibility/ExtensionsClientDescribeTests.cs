@@ -7,6 +7,9 @@ using RDCore.SDK.Platform;
 using RDCore.SDK.Server.Configuration;
 using System.Globalization;
 using System.IO.Abstractions;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -161,6 +164,30 @@ public sealed class ExtensionsClientDescribeTests
         Assert.AreEqual("The fixture's label.", info.AnnotationDescriptions["en"]["Fixture_Label"]);
         Assert.AreEqual("Marque un montage.", info.AnnotationDescriptions["fr"]["Fixture"]);
         Assert.AreEqual("Marque un montage.", new AnnotationCatalogue([info.AnnotationSet]).DescriptionOf(fixture, CultureInfo.GetCultureInfo("fr-CA")));
+    }
+
+    // an assembly the process has not loaded, made for the test under a name of its own: describe leaves no file of its folder open, which on Windows
+    // is what lets the folder be deleted, and leaves the assembly loaded in no context of the caller's. The RDCore.SDK attribute it declares is the
+    // caller's type.
+    [TestMethod]
+    public void ADescribedExtensionsFolder_CanBeDeleted_AndItsAssemblyIsNotLeftLoaded()
+    {
+        var name = "Described." + Guid.NewGuid().ToString("N");
+        var built = new PersistedAssemblyBuilder(new AssemblyName(name) { Version = new Version(1, 2, 3, 0) }, typeof(object).Assembly);
+        built.SetCustomAttribute(new CustomAttributeBuilder(typeof(DiagnosticPrefixAttribute).GetConstructor([typeof(string)])!, ["XYZ"]));
+        built.DefineDynamicModule(name).DefineType("Fixture", TypeAttributes.Public).CreateType();
+        built.Save(Path.Combine(_folder, $"{Title}.dll"));
+        File.WriteAllBytes(Path.Combine(_folder, $"{Title}.exe"), [1, 2, 3]);
+
+        var info = CreateSut().Describe($"{Title}.exe", "described");
+
+        Assert.IsNotNull(info);
+        Assert.AreEqual(new Version(1, 2, 3, 0), info.Version);
+        Assert.AreEqual("XYZ", info.DiagnosticPrefix);
+        Assert.IsFalse(AssemblyLoadContext.Default.Assemblies.Any(assembly => assembly.GetName().Name == name));
+        Directory.SetCurrentDirectory(_root);
+        Directory.Delete(_folder, recursive: true);
+        Assert.IsFalse(Directory.Exists(_folder));
     }
 
     // the manifest describe writes is the one an extension package carries: installing reads its runtime identifier from it.
