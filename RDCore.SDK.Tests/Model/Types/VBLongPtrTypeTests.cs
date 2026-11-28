@@ -1,4 +1,5 @@
 using RDCore.SDK.Model.Types;
+using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Intrinsic;
 using RDCore.SDK.Model.Values.Runtime;
@@ -37,5 +38,25 @@ public sealed class VBLongPtrTypeTests
     {
         Assert.AreEqual(4, new VBLongPtrValue(7).Size);
         Assert.AreEqual(8, new VBLongPtrValue(7L).Size);
+    }
+
+    // the type a LongPtr is an alias of: LongLong in a 64-bit environment, Long in a 32-bit one.
+    [TestMethod]
+    public void ALongPtr_IsAnAliasOfLongLongIn64Bit_AndOfLongIn32Bit()
+    {
+        Assert.AreSame(VBLongLongType.TypeInfo, IntrinsicVBTypes.AliasedTypeOf(VBLongPtrType_x64.TypeInfo));
+        Assert.AreSame(VBLongType.TypeInfo, IntrinsicVBTypes.AliasedTypeOf(VBLongPtrType_x86.TypeInfo));
+    }
+
+    // a type that is no alias is itself, the types a LongPtr is an alias of among them.
+    [TestMethod]
+    public void AnyOtherType_IsItself()
+    {
+        VBType[] types = [VBLongType.TypeInfo, VBLongLongType.TypeInfo, VBIntegerType.TypeInfo, VBVariantType.TypeInfo, VBStringType.TypeInfo];
+
+        foreach (var type in types)
+        {
+            Assert.AreSame(type, IntrinsicVBTypes.AliasedTypeOf(type), type.Name);
+        }
     }
 }
