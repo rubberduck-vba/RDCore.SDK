@@ -60,6 +60,26 @@ public sealed record class ProcedureSemanticModel(SemanticId Procedure, Immutabl
     public ImmutableArray<Flow.UnreadAssignmentFact> UnreadAssignments { get; init; } = [];
 
     /// <summary>
+    /// The reads of the procedure's <c>Variant</c> automatic local variables, with the subtypes of the values that may reach each
+    /// (<see cref="Flow.VariantReadFact"/>), in the order they are written in. The list is empty when the language core could not tell, so an empty list
+    /// says nothing about the procedure's reads.
+    /// </summary>
+    public ImmutableArray<Flow.VariantReadFact> VariantReads { get; init; } = [];
+
+    /// <summary>
+    /// The names the procedure uses that nothing declares, with how each is used and the types its uses give it (<see cref="DeferredSymbolFact"/>), in the
+    /// order of their first use. Empty when the procedure uses none, and when the pass had no workspace to resolve names in.
+    /// </summary>
+    public ImmutableArray<DeferredSymbolFact> DeferredSymbols { get; init; } = [];
+
+    /// <summary>
+    /// The members the procedure accesses on objects whose declared type does not say they have them, with how each is used and the types its uses give
+    /// its value (<see cref="DeferredMemberFact"/>), by receiver and member, in the order of their first access. Empty when there are none, and when the
+    /// pass had no workspace to resolve names in.
+    /// </summary>
+    public ImmutableArray<DeferredMemberFact> DeferredMembers { get; init; } = [];
+
+    /// <summary>
     /// The statements of the procedure that jump from outside a <c>For</c> or a <c>For Each</c> loop to a label inside it
     /// (<see cref="Flow.JumpIntoLoopFact"/>), in the order they are written in. The list is empty when there is none, and when the language core could not
     /// tell.

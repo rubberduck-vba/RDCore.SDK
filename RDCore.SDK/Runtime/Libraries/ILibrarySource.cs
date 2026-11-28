@@ -70,6 +70,36 @@ public interface ILibrarySource
         description = null;
         return false;
     }
+
+    /// <summary>
+    /// Gets the class a programmatic identifier names (<see cref="ProgIds.Matches"/>), and the library that describes it: first in the library the
+    /// identifier's first part names (<c>Scripting</c>, for <c>Scripting.Dictionary</c>), then in every other library of the source, for a library whose name
+    /// is not the first part of the identifiers of its classes (<c>VBScript_RegExp_55</c>, for <c>VBScript.RegExp</c>).
+    /// </summary>
+    /// <param name="progId">The identifier, as code writes it.</param>
+    /// <param name="library">The description of the library; the first of its descriptions that has the class.</param>
+    /// <param name="described">The class.</param>
+    /// <returns><see langword="false"/> when no description of the source has a class of that identifier.</returns>
+    /// <exception cref="InvalidDataException">A description the source has cannot be read.</exception>
+    bool TryGetByProgId(string progId, [NotNullWhen(true)] out LibraryDescription? library, [NotNullWhen(true)] out ClassDescription? described)
+    {
+        foreach (var name in Names.Prepend(progId.Split('.')[0]).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var description in DescriptionsOf(name))
+            {
+                if (description.Classes.FirstOrDefault(each => each.ProgId is { } id && ProgIds.Matches(id, progId)) is { } found)
+                {
+                    library = description;
+                    described = found;
+                    return true;
+                }
+            }
+        }
+
+        library = null;
+        described = null;
+        return false;
+    }
 }
 
 /// <summary>
