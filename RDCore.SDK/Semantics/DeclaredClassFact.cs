@@ -6,7 +6,9 @@ using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
+using RDCore.SDK.Runtime.Hosting;
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Semantics;
 
@@ -63,7 +65,7 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
         }
     }
 
-    private static VBClassModuleSymbol? WorkspaceClassOf(VBType? type, Func<VBClassType, VBClassModuleSymbol?> classModuleOf)
+    internal static VBClassModuleSymbol? WorkspaceClassOf(VBType? type, Func<VBClassType, VBClassModuleSymbol?> classModuleOf)
         => ElementTypeOf(type) is VBClassType classType && classModuleOf(classType) is { } classModule
             && classModule.GetProperty(SymbolProperties.Library) is null
                 ? classModule
@@ -83,7 +85,7 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
         => IsVariable(member) || member is IVBPropertyMemberSymbol or VBFunctionMemberSymbol or VBProcedureMemberSymbol;
 
     // the parameters a call gives: all of them but the Me every member of a class has.
-    private static VBParameterSymbol[] Given(VBTypeMemberSymbol member)
+    internal static VBParameterSymbol[] Given(VBTypeMemberSymbol member)
         => [.. (member switch
         {
             VBReturningMemberSymbol returning => returning.Parameters,
@@ -103,7 +105,8 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
             : member.First() is IVBPropertyMemberSymbol ? Given(member.First()).LastOrDefault()?.ResolvedType
             : member.First().ResolvedType;
 
-    private static IEnumerable<(ClassMemberFact Fact, VBType? Type)> MembersOf(
+    // each member of the class's public interface, with its declared type: what it is read as, or given for a property with no Get.
+    internal static IEnumerable<(ClassMemberFact Fact, VBType? Type)> MembersOf(
         VBClassModuleSymbol classModule, Func<VBClassType, VBClassModuleSymbol?> classModuleOf)
     {
         foreach (var member in PublicMembersOf(classModule))
@@ -174,4 +177,19 @@ public sealed record class ClassMemberFact(
     /// <see langword="null"/> for a class of the workspace, and for any type that is not a class.
     /// </summary>
     public string? TypeLibrary { get; init; }
+
+    /// <summary>
+    /// Whether the JSON of an object of its class has it, as a host converts an object to JSON (<see cref="JsonSchemaSet"/>): it is a variable, or a
+    /// property whose <c>Property Get</c> takes no argument.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsWrittenToJson => Classification is ExpressionClassification.Variable || Accessors.HasFlag(PropertyAccessors.Get) && Parameters == 0;
+
+    /// <summary>
+    /// Whether a key of a JSON object gives it a value, as a host fills an object of its class from JSON (<see cref="JsonSchemaSet"/>): it is a variable,
+    /// or a property whose <c>Property Let</c> or <c>Property Set</c> takes only the value.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsGivenAValueFromJson => Classification is ExpressionClassification.Variable
+        || (Accessors & (PropertyAccessors.Let | PropertyAccessors.Set)) != 0 && Parameters == 0;
 }
