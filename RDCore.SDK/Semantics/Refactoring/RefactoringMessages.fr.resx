@@ -201,6 +201,26 @@
   <data name="Hover_DefaultInstance" xml:space="preserve">
     <value>{0} (instance par défaut)</value>
   </data>
+  <!-- What a hover says a name may hold (SymbolTexts.Candidates): {0} is the name, {1} the types, Integer or String. -->
+  <data name="Hover_Candidates" xml:space="preserve">
+    <value>{0} : {1}</value>
+  </data>
+  <!-- The same, when the name may hold types the code does not say: {0} is the name, {1} the types it says. -->
+  <data name="Hover_CandidatesOpen" xml:space="preserve">
+    <value>{0} : au moins {1}</value>
+  </data>
+  <!-- The last two of the types a name may hold (SymbolTexts.Candidates): {0} is the types before the last, joined by commas; {1} is the last. -->
+  <data name="Hover_CandidatesOr" xml:space="preserve">
+    <value>{0} ou {1}</value>
+  </data>
+  <!-- The types a name is inferred to hold, from how the code uses it (SymbolTexts.Candidates): {0} is the types. -->
+  <data name="Hover_CandidatesInferred" xml:space="preserve">
+    <value>{0} (inféré)</value>
+  </data>
+  <!-- What a completion item says of a member it offers because of the classes an object is inferred to be of (SymbolTexts.Inferred). -->
+  <data name="Completion_Inferred" xml:space="preserve">
+    <value>inféré</value>
+  </data>
   <!-- What a completion item or a hover says of a member RD-VBA adds to a library (SymbolTexts.LibraryAddition, SymbolProperties.LibraryAddition):
        {0} is the library, VB. -->
   <data name="Symbol_LibraryAddition" xml:space="preserve">

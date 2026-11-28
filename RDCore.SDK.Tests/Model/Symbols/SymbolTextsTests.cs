@@ -39,6 +39,31 @@ public sealed class SymbolTextsTests
         => Assert.AreEqual(expected, SymbolTexts.ReferencesIncomplete("Foo", "Module1 4:12", CultureInfo.GetCultureInfo(language)));
 
     [TestMethod]
+    [DataRow("en", "Integer", true, false, "v: Integer")]
+    [DataRow("en", "Integer|String", true, false, "v: Integer or String")]
+    [DataRow("en", "Integer|Long|String", true, false, "v: Integer, Long or String")]
+    [DataRow("en", "Integer|String", false, false, "v: at least Integer or String")]
+    [DataRow("en", "Integer|String", true, true, "v: Integer or String (inferred)")]
+    [DataRow("en", "Integer", false, true, "v: at least Integer (inferred)")]
+    [DataRow("fr", "Integer|Long|String", true, false, "v : Integer, Long ou String")]
+    [DataRow("fr", "Integer|String", false, false, "v : au moins Integer ou String")]
+    [DataRow("fr", "Integer", true, true, "v : Integer (inféré)")]
+    [DataRow("de", "Integer|String", false, true, "v: at least Integer or String (inferred)")]
+    public void Candidates_NameEveryType_SayingWhenTheSetIsOpen_OrInferred(string language, string types, bool isComplete, bool isInferred, string expected)
+        => Assert.AreEqual(expected, SymbolTexts.Candidates("v", types.Split('|'), isComplete, isInferred, CultureInfo.GetCultureInfo(language)));
+
+    [TestMethod]
+    public void Candidates_WithNoType_AreRefused()
+        => Assert.ThrowsExactly<ArgumentException>(() => SymbolTexts.Candidates("v", [], isComplete: true, isInferred: false));
+
+    [TestMethod]
+    [DataRow("en", "inferred")]
+    [DataRow("fr", "inféré")]
+    [DataRow("de", "inferred")]
+    public void Inferred_IsInTheLanguageOfTheReader(string language, string expected)
+        => Assert.AreEqual(expected, SymbolTexts.Inferred(CultureInfo.GetCultureInfo(language)));
+
+    [TestMethod]
     public void TheTexts_AreInTheCurrentUICulture_WhenNoCultureIsGiven()
     {
         var current = CultureInfo.CurrentUICulture;
@@ -49,6 +74,8 @@ public sealed class SymbolTextsTests
             Assert.AreEqual("Groupe de contrôles de type VB.Label", SymbolTexts.ControlArrayOf("VB.Label"));
             Assert.AreEqual("Form1 (instance par défaut)", SymbolTexts.DefaultInstance("Form1"));
             Assert.AreEqual("Ajout de RD-VBA : la bibliothèque de types de VB ne le déclare pas.", SymbolTexts.LibraryAddition("VB"));
+            Assert.AreEqual("d : Scripting.Dictionary (inféré)", SymbolTexts.Candidates("d", ["Scripting.Dictionary"], true, true));
+            Assert.AreEqual("inféré", SymbolTexts.Inferred());
         }
         finally
         {

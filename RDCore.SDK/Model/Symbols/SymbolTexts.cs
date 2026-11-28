@@ -38,6 +38,44 @@ public static class SymbolTexts
     public static string DefaultInstance(string className, CultureInfo? culture = null) => Say("Hover_DefaultInstance", culture, className);
 
     /// <summary>
+    /// What a hover says a name may hold a value of, where its declaration does not say: <c>v: Integer or String</c>; <c>v: at least Integer or String</c>
+    /// when the code also gives it values of types it does not know; <c>d: Scripting.Dictionary (inferred)</c> when the types are inferred from how the code
+    /// creates or uses the value.
+    /// </summary>
+    /// <param name="name">The name, as the hover writes it.</param>
+    /// <param name="candidates">The types, in order: the last two are joined by "or", any others by commas.</param>
+    /// <param name="isComplete">Whether the types are every type the name may hold; when <see langword="false"/>, the text says "at least".</param>
+    /// <param name="isInferred">Whether the types are inferred from how the code creates or uses the value, which its declaration does not say.</param>
+    /// <param name="culture">The language of the reader; the current UI culture by default.</param>
+    /// <returns>The text, formatted with <paramref name="culture"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="candidates"/> is empty.</exception>
+    public static string Candidates(string name, IReadOnlyList<string> candidates, bool isComplete, bool isInferred, CultureInfo? culture = null)
+    {
+        if (candidates.Count == 0)
+        {
+            throw new ArgumentException("A hover says at least one type.", nameof(candidates));
+        }
+
+        var types = candidates.Count == 1
+            ? candidates[0]
+            : Say("Hover_CandidatesOr", culture, string.Join(", ", candidates.Take(candidates.Count - 1)), candidates[^1]);
+        if (isInferred)
+        {
+            types = Say("Hover_CandidatesInferred", culture, types);
+        }
+
+        return Say(isComplete ? "Hover_Candidates" : "Hover_CandidatesOpen", culture, name, types);
+    }
+
+    /// <summary>
+    /// What a completion item says of a member offered because of what the name before the dot is inferred to be
+    /// (<see cref="Completion.CompletionCandidate.IsInferred"/>): <c>inferred</c>.
+    /// </summary>
+    /// <param name="culture">The language of the reader; the current UI culture by default.</param>
+    /// <returns>The text, in the language of the reader.</returns>
+    public static string Inferred(CultureInfo? culture = null) => Say("Completion_Inferred", culture);
+
+    /// <summary>
     /// What a hover or a completion item (ahead of its documentation) says of a member RD-VBA adds to a library
     /// (<see cref="Abstract.SymbolProperties.LibraryAddition"/>): <c>RD-VBA addition: the type library of VB does not declare it.</c>
     /// </summary>
