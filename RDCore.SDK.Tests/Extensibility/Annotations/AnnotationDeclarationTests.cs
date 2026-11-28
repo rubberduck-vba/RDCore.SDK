@@ -152,6 +152,14 @@ public sealed class AnnotationDeclarationTests
     public void AListThatIsNotTheLastParameter_IsNotWellFormed()
         => Assert.IsFalse((Declared("Bad") with { Parameters = [Parameter("Items", repeats: true), Parameter("B", optional: true)] }).IsWellFormed);
 
+    [TestMethod]
+    [DataRow(AnnotationTargets.Member, true, DisplayName = "a member")]
+    [DataRow(AnnotationTargets.Member | AnnotationTargets.Module, true, DisplayName = "a member or the module")]
+    [DataRow(AnnotationTargets.Module, false, DisplayName = "the module")]
+    [DataRow(AnnotationTargets.Line, false, DisplayName = "a line")]
+    public void AnEntryPoint_IsWellFormed_OnlyWhenItAnnotatesAMember(AnnotationTargets targets, bool wellFormed)
+        => Assert.AreEqual(wellFormed, (Declared("TestMethod", targets) with { IsEntryPoint = true }).IsWellFormed);
+
     // the shape an extension's manifest carries and the language server reads: both sides rely on it.
     [TestMethod]
     public void ADeclaration_IsWrittenInAManifestAsItsFields_AndReadBackAsItself()
@@ -160,21 +168,50 @@ public sealed class AnnotationDeclarationTests
         {
             Name = "IgnoreModule",
             Aliases = ["IgnoreModuleAlias"],
-            Targets = AnnotationTargets.Module,
+            Targets = AnnotationTargets.Module | AnnotationTargets.Member,
             ModuleKinds = AnnotationModuleKinds.Standard | AnnotationModuleKinds.Class,
             Repeats = true,
             Parameters = [new AnnotationParameter { Name = "Codes", Takes = AnnotationArgumentKind.DiagnosticCode, IsOptional = true, Repeats = true }],
             IsDeprecated = true,
             ReplacedBy = "Ignore",
+            IsEntryPoint = true,
         };
 
         var json = JsonSerializer.Serialize(annotation);
 
-        Assert.AreEqual(
-            """{"Name":"IgnoreModule","Aliases":["IgnoreModuleAlias"],"Targets":"Module","ModuleKinds":"Standard, Class","Repeats":true,"Parameters":"""
-            + """[{"Name":"Codes","Takes":"DiagnosticCode","IsOptional":true,"Repeats":true}],"IsDeprecated":true,"ReplacedBy":"Ignore"}""",
-            json);
+        // one line of JSON, written here over several.
+        var expected = """
+            {"Name":"IgnoreModule","Aliases":["IgnoreModuleAlias"],"Targets":"Module, Member","ModuleKinds":"Standard, Class","Repeats":true,
+            "Parameters":[{"Name":"Codes","Takes":"DiagnosticCode","IsOptional":true,"Repeats":true}],
+            "IsDeprecated":true,"ReplacedBy":"Ignore","IsEntryPoint":true}
+            """;
+        Assert.AreEqual(expected.ReplaceLineEndings(string.Empty), json);
         var read = JsonSerializer.Deserialize<AnnotationDeclaration>(json)!;
         Assert.AreEqual(json, JsonSerializer.Serialize(read));
     }
+
+    // a manifest names what a parameter takes, and the language server reads the name back: each kind is written as its name, and a manifest written by an
+    // extension on this SDK is read as it was written.
+    [TestMethod]
+    [DataRow(AnnotationArgumentKind.Text, "Text")]
+    [DataRow(AnnotationArgumentKind.Number, "Number")]
+    [DataRow(AnnotationArgumentKind.Identifier, "Identifier")]
+    [DataRow(AnnotationArgumentKind.DiagnosticCode, "DiagnosticCode")]
+    [DataRow(AnnotationArgumentKind.Literal, "Literal")]
+    [DataRow(AnnotationArgumentKind.ErrorNumber, "ErrorNumber")]
+    public void WhatAParameterTakes_IsWrittenInAManifestAsItsName_AndReadBack(AnnotationArgumentKind kind, string name)
+    {
+        var json = JsonSerializer.Serialize(new AnnotationParameter { Name = "Error", Takes = kind });
+
+        Assert.AreEqual($$"""{"Name":"Error","Takes":"{{name}}","IsOptional":false,"Repeats":false}""", json);
+        Assert.AreEqual(kind, JsonSerializer.Deserialize<AnnotationParameter>(json)!.Takes);
+    }
+
+    // every kind has a row above: a kind added without one is a kind whose manifest name nothing checks.
+    [TestMethod]
+    public void EveryArgumentKind_HasARow()
+        => CollectionAssert.AreEquivalent(
+            Enum.GetValues<AnnotationArgumentKind>(),
+            typeof(AnnotationDeclarationTests).GetMethod(nameof(WhatAParameterTakes_IsWrittenInAManifestAsItsName_AndReadBack))!
+                .GetCustomAttributes(typeof(DataRowAttribute), false).Cast<DataRowAttribute>().Select(row => (AnnotationArgumentKind)row.Data[0]!).ToArray());
 }

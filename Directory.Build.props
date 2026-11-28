@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- the single version source of this repository: its package and assemblies; a release tag must equal v<VersionPrefix>[-suffix], the suffix passed as -p:VersionSuffix. -->
-    <VersionPrefix>0.2.3</VersionPrefix>
+    <VersionPrefix>0.2.5</VersionPrefix>
     <!-- the RDCore.SDK.Protocols package the SDK depends on, a version of its own that is tagged first; a build may name another one, a local pack say. -->
     <RDCoreSdkProtocolsVersion Condition="'$(RDCoreSdkProtocolsVersion)' == ''">0.2.1-alpha</RDCoreSdkProtocolsVersion>
   </PropertyGroup>
@@ -37,5 +37,22 @@
     <None Include="$(MSBuildThisFileDirectory)NOTICE.md" Pack="true" PackagePath="" Visible="false" />
     <None Include="$(MSBuildThisFileDirectory)assets/nuget-readme.md" Pack="true" PackagePath="README.md" Visible="false" />
   </ItemGroup>
+
+  <!-- restore audits every package, the transitive ones included, against nuget.org's advisories of every severity: an advisory is NU1901 (low) to NU1904
+       (critical), naming the package, its version and the advisory. The fix is a version bump of the package, or a pin of the transitive one above it. -->
+  <PropertyGroup>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+  </PropertyGroup>
+
+  <!-- in CI (GitHub Actions sets GITHUB_ACTIONS), RDCore.SDK ships with no known vulnerability in any package it uses, and an advisory fails the build.
+       Elsewhere it is a warning, which a build reports without failing: an advisory published after a commit is news of a package, not of the code. -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' != 'true'">
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
 
 </Project>
