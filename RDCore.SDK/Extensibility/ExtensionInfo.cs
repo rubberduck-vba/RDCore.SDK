@@ -60,6 +60,17 @@ public record class ExtensionInfo
     public required string FileHash { get; init; }
 
     /// <summary>
+    /// The base64-encoded SHA-512 hash of each file of the extension's folder, the executable among them, by its path relative to the folder
+    /// with <c>/</c> between its folders; <c>null</c> when the manifest lists none.
+    /// </summary>
+    /// <remarks>
+    /// <c>rdc describe-ext</c> lists every file of the folder but the manifest (<see cref="ExtensionFileHashes"/>). An extension whose folder
+    /// does not hold exactly these files, each with its hash, is not started (<see cref="ExtensionValidationFlags.ContentMismatch"/>), and its
+    /// package is neither packed nor installed (<see cref="ExtensionPackage"/>).
+    /// </remarks>
+    public IReadOnlyDictionary<string, string>? FileHashes { get; init; }
+
+    /// <summary>
     /// The <em>advertised capabilities</em> of the extension.
     /// </summary>
     public required PlatformExtensionServerCapability[] Capabilities { get; init; }
