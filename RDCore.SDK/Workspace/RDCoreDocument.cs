@@ -109,6 +109,24 @@ public sealed record class RDCoreDocument(Uri File, ModuleParseResult Parse)
             ? Parse.SyntaxTree?.GetDeclaredName() ?? ModuleName.FromFileName(File.IsAbsoluteUri ? File.LocalPath : File.OriginalString)
             : Parse.BlockModules.FirstOrDefault(block => block.Uri == module)?.Name;
 
+    /// <summary>
+    /// The kind of one of the file's modules: a block's module is its block's (<see cref="BlockModule.Kind"/>), and the file's own module is read from the
+    /// file's parse (<see cref="ModuleKinds.Of(ModuleParseResult, string?)"/>): a class module when the file has a <c>VERSION</c> header or a designer, or
+    /// is the code of an RDForms form, and a standard module otherwise.
+    /// </summary>
+    /// <remarks>
+    /// A document holds no project entry, so a host's document module reads as its header says. A host that has the project and the text asks
+    /// <see cref="ModuleKinds.Of(RDCoreModule?, string?)"/>, which knows a document module.
+    /// </remarks>
+    /// <param name="module">The address of the module: the file's (<see cref="File"/>), or a block's (<see cref="BlockUri"/>).</param>
+    /// <returns>
+    /// The module's kind; <see langword="null"/> when the file holds no module at that address. When two blocks have one name, the first block's.
+    /// </returns>
+    public ModuleType? KindOf(Uri module)
+        => module == File
+            ? ModuleKinds.Of(Parse, File.IsAbsoluteUri ? File.LocalPath : File.OriginalString)
+            : Parse.BlockModules.FirstOrDefault(block => block.Uri == module)?.Kind;
+
     // whether a position is on a line between a block's header and its end.
     private static bool IsInside(BlockModule block, SourcePosition position)
         => position.Line > block.Range.Start.Line && position.Line < block.Range.End.Line;
