@@ -26,4 +26,18 @@ public interface IComposedProgram : IAsyncDisposable
     /// <exception cref="OperationCanceledException">The token was cancelled before the machine was made.</exception>
     /// <exception cref="ObjectDisposedException">The program was disposed.</exception>
     ValueTask<IProgramMachine> CreateMachineAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The JSON Schemas of the program's procedures, as the binding of its modules has their parameters and their types: what an invocation gives
+    /// each parameter, and what it receives. An RDWeb host describes its endpoints with them.
+    /// </summary>
+    /// <param name="referencePrefix">What a reference to a definition is, before its name (<see cref="JsonSchemaSet"/>).</param>
+    /// <param name="cancellationToken">Cancels reading the program's symbols.</param>
+    /// <returns>
+    /// The schemas; <see langword="null"/> from a program that does not state them, which is what this member returns unless a program implements it.
+    /// </returns>
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    /// <exception cref="ObjectDisposedException">The program was disposed.</exception>
+    ValueTask<ProgramJsonSchemas?> JsonSchemasAsync(string referencePrefix, CancellationToken cancellationToken)
+        => ValueTask.FromResult<ProgramJsonSchemas?>(null);
 }
