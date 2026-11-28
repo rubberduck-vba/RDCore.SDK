@@ -13,8 +13,9 @@ namespace RDCore.SDK.Runtime.Hosting;
 
 /// <summary>
 /// The JSON Schemas (draft 2020-12, the dialect of OpenAPI 3.1) of the JSON values the declared types of a program take where a host passes arguments
-/// (<see cref="ProgramInvocation.Arguments"/>) and receives a returned value (<see cref="ProgramInvocationResult.Value"/>). Each class of the workspace that
-/// a schema reaches has one definition (<see cref="Definitions"/>), which the schemas refer to.
+/// (<see cref="ProgramInvocation.Arguments"/>) and receives a returned value
+/// (<see cref="RDCore.SDK.Platform.Protocol.ProgramInvocationResult.Value"/>). Each class of the workspace that a schema reaches has one definition
+/// (<see cref="Definitions"/>), which the schemas refer to.
 /// </summary>
 /// <remarks>
 /// <para>A schema states the JSON a value of the type converts to, which is also the JSON to give a parameter of the type:</para>
