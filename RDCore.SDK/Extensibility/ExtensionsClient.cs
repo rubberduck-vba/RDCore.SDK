@@ -135,25 +135,13 @@ public class ExtensionsClient(
         // RDCore.Diagnostics elsewhere, and its assembly is RDCore.Diagnostics.dll on both. Only an .exe is taken off: Path.ChangeExtension
         // would take the ".Diagnostics" of RDCore.Diagnostics for an extension, and load RDCore.dll.
         var assemblyStem = executablePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? executablePath[..^4] : executablePath;
-
-        // read into a context of its own, which is unloaded after: no file of the extension's folder stays open, and the caller can delete the folder.
-        var context = new DescribedExtensionLoadContext(assemblyStem + ".dll");
-        try
-        {
-            return DescribeAssembly(context.LoadExtension(), fileSystem.Path.GetFileName(executablePath), extensionFolder.Name, description, fileHash,
-                runtimeIdentifier);
-        }
-        finally
-        {
-            context.Unload();
-        }
-    }
-
-    private static ExtensionInfo DescribeAssembly(Assembly assembly, string name, string title, string description, string fileHash, string? runtimeIdentifier)
-    {
+        // read into a context of its own, unloaded as the method returns: no file of the extension's folder stays open, and the caller can delete it.
+        using var context = new DescribedExtensionLoadContext(assemblyStem + ".dll");
+        var assembly = context.LoadExtension();
         var assemblyName = assembly.GetName();
 
         var version = assemblyName.Version ?? new Version(0, 0, 0);
+        var title = extensionFolder.Name;
         var publisher = assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company ?? string.Empty;
         var effectiveDescription = string.IsNullOrWhiteSpace(description)
             ? assembly.GetCustomAttribute<AssemblyDescriptionAttribute>()?.Description ?? string.Empty
@@ -171,7 +159,7 @@ public class ExtensionsClient(
 
         return new ExtensionInfo
         {
-            Name = name,
+            Name = fileSystem.Path.GetFileName(executablePath),
             Title = title,
             Version = version,
             Publisher = publisher,

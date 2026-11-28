@@ -5,12 +5,17 @@ namespace RDCore.SDK.Extensibility;
 
 /// <summary>
 /// The collectible context <see cref="ExtensionsClient.Describe"/> reads an extension's assembly into. Each assembly of the extension's folder is read
-/// into memory, so no file of the folder stays open; an assembly the caller's process can load is the caller's.
+/// into memory, so no file of the folder stays open; an assembly the caller's process can load is the caller's. Disposing it unloads it.
 /// </summary>
 /// <param name="assemblyPath">The full path of the extension's assembly.</param>
-internal sealed class DescribedExtensionLoadContext(string assemblyPath) : AssemblyLoadContext("RDCore.SDK describe", isCollectible: true)
+internal sealed class DescribedExtensionLoadContext(string assemblyPath) : AssemblyLoadContext("RDCore.SDK describe", isCollectible: true), IDisposable
 {
     private readonly string _folder = Path.GetDirectoryName(assemblyPath)!;
+
+    /// <summary>
+    /// Unloads the context: the runtime frees its assemblies once nothing refers to them.
+    /// </summary>
+    public void Dispose() => Unload();
 
     /// <summary>
     /// Reads the extension's assembly.
