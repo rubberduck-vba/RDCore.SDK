@@ -120,6 +120,8 @@ public sealed class JsonSchemaSetTests
         [VBIntegerType.TypeInfo, """{"type":"integer","format":"int32","minimum":-32768,"maximum":32767}"""],
         [VBLongType.TypeInfo, """{"type":"integer","format":"int32","minimum":-2147483648,"maximum":2147483647}"""],
         [VBLongLongType.TypeInfo, """{"type":"integer","format":"int64","minimum":-9223372036854775808,"maximum":9223372036854775807}"""],
+        [VBLongPtrType_x64.TypeInfo, """{"type":"integer","format":"int64","minimum":-9223372036854775808,"maximum":9223372036854775807}"""],
+        [VBLongPtrType_x86.TypeInfo, """{"type":"integer","format":"int32","minimum":-2147483648,"maximum":2147483647}"""],
         [VBSingleType.TypeInfo, """{"type":"number","format":"float"}"""],
         [VBDoubleType.TypeInfo, """{"type":"number","format":"double"}"""],
         [VBCurrencyType.TypeInfo, """{"type":"number"}"""],

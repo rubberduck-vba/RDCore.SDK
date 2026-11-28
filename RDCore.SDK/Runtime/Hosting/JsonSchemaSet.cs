@@ -22,9 +22,10 @@ namespace RDCore.SDK.Runtime.Hosting;
 /// <listheader><term>Declared type</term><description>Schema</description></listheader>
 /// <item><term><c>Boolean</c></term><description><c>boolean</c>.</description></item>
 /// <item>
-/// <term><c>Byte</c>, <c>Integer</c>, <c>Long</c>, <c>LongLong</c>, an <c>Enum</c></term>
+/// <term><c>Byte</c>, <c>Integer</c>, <c>Long</c>, <c>LongLong</c>, <c>LongPtr</c>, an <c>Enum</c></term>
 /// <description>
-/// <c>integer</c>, from the type's least value to its greatest (an <c>Enum</c> is a <c>Long</c>); format <c>int32</c>, or <c>int64</c>.
+/// <c>integer</c>, from the type's least value to its greatest (an <c>Enum</c> is a <c>Long</c>, and a <c>LongPtr</c> a <c>LongLong</c> in a 64-bit
+/// environment and a <c>Long</c> in a 32-bit one); format <c>int32</c>, or <c>int64</c>.
 /// </description>
 /// </item>
 /// <item><term><c>Single</c>, <c>Double</c></term><description><c>number</c>, format <c>float</c> or <c>double</c>.</description></item>
@@ -41,7 +42,7 @@ namespace RDCore.SDK.Runtime.Hosting;
 /// <item><term>Another class</term><description><c>null</c>: <c>Nothing</c> is the only value that converts.</description></item>
 /// <item><term>A dynamic array</term><description>An <c>array</c> of its elements' schema.</description></item>
 /// <item>
-/// <term>A UDT, a fixed-size array, an array of UDTs, <c>LongPtr</c>, and any other type</term>
+/// <term>A UDT, a fixed-size array, an array of UDTs, and any other type</term>
 /// <description>None (<see cref="SchemaOf"/> is <see langword="null"/>): no JSON value converts to it.</description>
 /// </item>
 /// </list>
@@ -92,7 +93,8 @@ public sealed class JsonSchemaSet(Func<VBClassType, VBClassModuleSymbol?> classM
         VBByteType => Integer(byte.MinValue, byte.MaxValue, "int32"),
         VBIntegerType => Integer(short.MinValue, short.MaxValue, "int32"),
         VBLongType or VBEnumType => Integer(int.MinValue, int.MaxValue, "int32"),
-        VBLongLongType => Integer(long.MinValue, long.MaxValue, "int64"),
+        VBLongLongType or VBLongPtrType_x64 => Integer(long.MinValue, long.MaxValue, "int64"),
+        VBLongPtrType_x86 => Integer(int.MinValue, int.MaxValue, "int32"),
         VBSingleType => Formatted("number", "float"),
         VBDoubleType => Formatted("number", "double"),
         VBCurrencyType or VBDecimalType => Typed("number"),
