@@ -1,6 +1,5 @@
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Model.AST;
-using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Platform.Protocol;
@@ -47,10 +46,9 @@ public sealed record class ModuleAnalysisContext(Uri Document, ModuleParseResult
     /// </summary>
     /// <remarks>
     /// The language server says it (<see cref="DiagnoseDocumentPayload.ModuleKind"/>). When it does not, the module is a document module when the
-    /// environment host says so (<see cref="ModuleSemanticsDto.Document"/>), a class module when the host says so (<see cref="ModuleSemanticsDto.Class"/>) or
-    /// when its parse has a designer, a <c>VERSION</c> header (<see cref="ModuleHeader.IsClassModule"/>) or the file is an RDForms form's code
-    /// (<see cref="ProjectModuleKinds.IsRDFormsModule"/>), and a standard module otherwise, as a document module or a class block is when none of these
-    /// says it.
+    /// environment host says so (<see cref="ModuleSemanticsDto.Document"/>), a class module when the host says so (<see cref="ModuleSemanticsDto.Class"/>),
+    /// and otherwise the kind its parse and its file say (<see cref="ModuleKinds.Of(ModuleParseResult, string?)"/>): a class module for a designer, a
+    /// <c>VERSION</c> header or an RDForms form's code, and a standard module otherwise, as a document module or a class block is when none of these says it.
     /// </remarks>
     public ModuleType ModuleKind
     {
@@ -60,12 +58,8 @@ public sealed record class ModuleAnalysisContext(Uri Document, ModuleParseResult
 
     private static ModuleType KindOf(Uri document, ModuleParseResult parse, ModuleSemanticsDto? semantics)
         => semantics?.Document is not null ? ModuleType.DocumentModule
-            : semantics?.Class is not null
-                || parse.Designer is not null
-                || ProjectModuleKinds.IsRDFormsModule(document.IsAbsoluteUri ? document.LocalPath : document.OriginalString)
-                || parse.Trivia.OfType<ModuleHeaderTriviaNode>().Any(header => ModuleHeader.IsClassModule(header.Source) == true)
-                ? ModuleType.ClassModule
-                : ModuleType.StdModule;
+            : semantics?.Class is not null ? ModuleType.ClassModule
+            : ModuleKinds.Of(parse, document.IsAbsoluteUri ? document.LocalPath : document.OriginalString);
 }
 
 /// <summary>
