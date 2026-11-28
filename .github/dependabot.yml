@@ -1,6 +1,6 @@
 # Dependabot opens pull requests each week for the packages and actions of RDCore.SDK that have a newer version: one per group below, and one per
 # package otherwise. An action is pinned by its commit, with its version in the comment beside it.
-# Left out: RDCore.SDK.Protocols, whose version moves with a Protocols release (Directory.Build.props).
+# Left out: RDCore.SDK.Protocols, whose version Directory.Build.props sets when RDCore.SDK takes a new Protocols release.
 version: 2
 updates:
   - package-ecosystem: nuget
