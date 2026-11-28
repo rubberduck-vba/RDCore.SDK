@@ -4,10 +4,12 @@ using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
+using RDCore.SDK.Model.AST.Directives;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Semantics;
 using RDCore.SDK.Semantics.Flags;
+using RDCore.SDK.Workspace;
 using RDCore.SDK.Workspace.Forms;
 
 namespace RDCore.Tests.Extensibility;
@@ -200,18 +202,55 @@ public sealed class ModuleAnalyzerHostTests
         Assert.IsTrue(new ModuleAnalysisContext(Document, new ModuleParseResult(), null).IsEnabled(Named));
     }
 
-    // an analyzer that keeps the kind of the module it is given.
+    // an analyzer that keeps the kind and the name of the module it is given.
     private sealed class KindReader : IModuleAnalyzer
     {
         public ModuleType? Kind { get; private set; }
+
+        public string? Name { get; private set; }
 
         public IReadOnlyList<RDCoreDiagnosticCode> Codes => [];
 
         public IEnumerable<AnalyzerFinding> Analyze(ModuleAnalysisContext context)
         {
-            Kind = context.ModuleKind;
+            (Kind, Name) = (context.ModuleKind, context.ModuleName);
             return [];
         }
+    }
+
+    [TestMethod]
+    public void TheNameTheLanguageServerSays_TravelsWithItsPayload_ToTheAnalyzersContext()
+    {
+        var sent = new DiagnoseDocumentPayload(Document, 1, new ModuleParseResult()) { ModuleName = "OrderService" };
+        var payload = PlatformJson.Deserialize<DiagnoseDocumentPayload>(PlatformJson.Serialize(sent));
+        var reader = new KindReader();
+
+        ModuleAnalyzerHost.Run([reader], payload, _logger);
+
+        Assert.AreEqual("OrderService", reader.Name);
+    }
+
+    [TestMethod]
+    [DataRow("a file", "Module1", DisplayName = "a file is named after itself")]
+    [DataRow("a file that says its name", "Orders", DisplayName = "a file that says its name is named so")]
+    [DataRow("a block", "OrderService", DisplayName = "a block's module is named after its block")]
+    public void WhenTheLanguageServerDoesNotSay_TheNameIsReadFromWhatTheAnalyzerIsGiven(string given, string name)
+    {
+        var tree = new ModuleNode(new SyntaxNodeId(Document.ToString(), [Interlocked.Increment(ref _node)]),
+            new SourceLocation { Uri = Document, Range = new(0, 0, 1, 0) },
+            [new AttributeDirectiveNode(new SyntaxNodeId(Document.ToString(), [Interlocked.Increment(ref _node)]),
+                new SourceLocation { Uri = Document, Range = new(0, 0, 0, 1) }, "VB_Name", "\"Orders\"")]);
+        var context = given switch
+        {
+            "a file that says its name" => Context() with { ParseResult = new() { SyntaxTree = tree } },
+            "a block" => Context() with { Document = RDCoreDocument.BlockUri(Document, "OrderService"), ParseResult = new() { SyntaxTree = tree } },
+            _ => Context(),
+        };
+        var reader = new KindReader();
+
+        ModuleAnalyzerHost.Run([reader], new DiagnoseDocumentPayload(context.Document, 1, context.ParseResult, context.Semantics), _logger);
+
+        Assert.AreEqual(name, reader.Name);
     }
 
     [TestMethod]

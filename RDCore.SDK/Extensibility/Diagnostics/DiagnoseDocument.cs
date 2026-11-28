@@ -67,6 +67,13 @@ public record class DiagnoseDocumentPayload(
     /// not say: the analyzers' context reads it from what it is given (<see cref="ModuleAnalysisContext.ModuleKind"/>).
     /// </summary>
     public Model.AST.Declarations.ModuleType? ModuleKind { get; init; }
+
+    /// <summary>
+    /// The name of the module, as the language server's workspace has it (<see cref="Workspace.RDCoreDocument.NameOf"/>): what the module's
+    /// <c>Attribute VB_Name</c> says, else its file's name, and a block's name for a block's module. <see langword="null"/> when the language server does not
+    /// say: the analyzers' context reads it from what it is given (<see cref="ModuleAnalysisContext.ModuleName"/>).
+    /// </summary>
+    public string? ModuleName { get; init; }
 }
 
 /// <summary>
