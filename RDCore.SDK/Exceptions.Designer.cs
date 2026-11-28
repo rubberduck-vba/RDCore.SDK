@@ -187,7 +187,7 @@ namespace RDCore.SDK {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The files of the extension&apos;s folder are not the ones the &apos;FileHashes&apos; of its manifest list..
+        ///   Looks up a localized string similar to The files of the extension&apos;s folder are not the ones the &apos;FileHashes&apos; of its manifest list: a file is missing, changed or not listed, or the manifest lists none. The extension may have been changed since it was described..
         /// </summary>
         internal static string ValidationFlags_ContentMismatch {
             get {
