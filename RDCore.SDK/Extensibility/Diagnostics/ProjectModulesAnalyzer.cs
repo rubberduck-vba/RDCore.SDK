@@ -48,8 +48,8 @@ public sealed record class ProjectModulesAnalysisContext(Uri ProjectFile, RDCore
 }
 
 /// <summary>
-/// Looks at every module of a project at once and says what is worth saying of one module for what another one is (<strong>RD-VBAL §2.6.4</strong>): two
-/// modules that declare one thing that must be declared once, say.
+/// Looks at every module of a project at once and says what is worth saying of one module for what another one is (<strong>RD-VBAL §2.6.4</strong>): for
+/// example, two modules that declare a name that must be declared once.
 /// </summary>
 /// <remarks>
 /// <para>
