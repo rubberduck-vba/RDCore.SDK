@@ -51,6 +51,12 @@ public sealed record class CompletionCandidate(string Label, CompletionItemKind 
     public InsertTextMode? InsertTextMode { get; init; }
 
     /// <summary>
+    /// Whether the candidate is offered because of what the name before the dot is inferred to be, from how the code uses it: a member of a class the code
+    /// <c>Set</c>s an object declared <c>Object</c> or <c>Variant</c> to, which its declaration does not say.
+    /// </summary>
+    public bool IsInferred { get; init; }
+
+    /// <summary>
     /// The candidate as an item of an LSP completion list (<strong>LSP 3.17</strong> §Completion Request).
     /// </summary>
     /// <remarks>
@@ -66,6 +72,10 @@ public sealed record class CompletionCandidate(string Label, CompletionItemKind 
     /// <para>
     /// A snippet's item says <c>insertTextFormat</c> <c>Snippet</c>, and its <see cref="InsertTextMode"/> when it has one; a plain item says neither, as plain
     /// text is what a client inserts when nothing says otherwise.
+    /// </para>
+    /// <para>
+    /// An item <see cref="IsInferred"/> says so in its <c>labelDetails.description</c> (<see cref="SymbolTexts.Inferred"/>), in the current UI culture: the
+    /// slot a client shows after the label, apart from the <c>detail</c> that holds the type or the signature. Any other item has no <c>labelDetails</c>.
     /// </para>
     /// </remarks>
     /// <param name="match">How the label matches the word typed (<see cref="CompletionCandidates.MatchOf"/>).</param>
@@ -84,6 +94,11 @@ public sealed record class CompletionCandidate(string Label, CompletionItemKind 
         if (IsSnippet)
         {
             item = item with { InsertTextFormat = InsertTextFormat.Snippet };
+        }
+
+        if (IsInferred)
+        {
+            item = item with { LabelDetails = new CompletionItemLabelDetails { Description = SymbolTexts.Inferred() } };
         }
 
         return InsertTextMode is { } mode ? item with { InsertTextMode = mode } : item;
