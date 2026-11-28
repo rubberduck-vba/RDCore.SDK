@@ -36,4 +36,39 @@ public sealed class VariantSubtypesTests
     [TestMethod]
     public void SubtypesThatAreComplete_AreNotTheSameAsTheSameSubtypesThatAreNot()
         => Assert.AreNotEqual(VariantSubtypes.Of(["Long"], isComplete: true), VariantSubtypes.Of(["Long"], isComplete: false));
+
+    [TestMethod]
+    [DataRow("Integer", "Integer", DisplayName = "one subtype keeps its exact type")]
+    [DataRow("Byte Integer", "Integer", DisplayName = "the widest number")]
+    [DataRow("Integer Long", "Long")]
+    [DataRow("Long Single", "Single")]
+    [DataRow("Byte Integer Long Single Double", "Double")]
+    [DataRow("Boolean", "Boolean")]
+    [DataRow("Boolean Integer", null, DisplayName = "Boolean is never widened to a number")]
+    [DataRow("Boolean Double", null)]
+    [DataRow("String", "String")]
+    [DataRow("Date", "Date")]
+    [DataRow("Currency", "Currency")]
+    [DataRow("Decimal", "Decimal")]
+    [DataRow("LongLong", "LongLong")]
+    [DataRow("String Integer", null, DisplayName = "any other mix")]
+    [DataRow("Currency Long", null)]
+    [DataRow("LongLong Long", null, DisplayName = "LongLong is all-or-nothing")]
+    [DataRow("Scripting.Dictionary", "Scripting.Dictionary", DisplayName = "one class")]
+    [DataRow("Collection Scripting.Dictionary", "Object", DisplayName = "several classes")]
+    [DataRow("Collection Object", "Object")]
+    [DataRow("Collection Long", null, DisplayName = "a class and a value")]
+    [DataRow("Empty", null, DisplayName = "the initial value alone is not a type")]
+    [DataRow("Integer Empty", null, DisplayName = "the initial value on one path")]
+    [DataRow("Null", null)]
+    public void Resolve_GivesTheTypeADeclarationStates(string subtypes, string? resolved)
+        => Assert.AreEqual(resolved, VariantSubtypes.Of(subtypes.Split(' '), isComplete: true).Resolve());
+
+    [TestMethod]
+    public void Resolve_GivesNoType_WhenAValueOfNoKnownSubtypeAlsoReachesIt()
+        => Assert.IsNull(VariantSubtypes.Of(["Integer"], isComplete: false).Resolve());
+
+    [TestMethod]
+    public void Resolve_GivesNoType_WhenThereAreNoSubtypes()
+        => Assert.IsNull(VariantSubtypes.Of([], isComplete: true).Resolve());
 }

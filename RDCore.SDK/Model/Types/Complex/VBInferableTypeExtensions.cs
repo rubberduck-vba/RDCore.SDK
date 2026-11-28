@@ -11,7 +11,7 @@ namespace RDCore.SDK.Model.Types.Complex;
 public static class IVBInferableTypeExtensions
 {
     /// <summary>
-    /// The one type the candidates of an inferable type resolve to; <see langword="null"/> when they resolve to none.
+    /// The one type the candidates of an inferable type resolve to (<strong>RD-VBAL §2.4.4</strong>); <see langword="null"/> when they resolve to none.
     /// </summary>
     /// <param name="inferable">The inferable type.</param>
     /// <returns>
@@ -25,25 +25,34 @@ public static class IVBInferableTypeExtensions
     /// </list>
     /// </returns>
     public static VBType? Resolve(this IVBInferableType inferable)
+        => inferable.CandidateTypes.Count == 0
+            ? null
+            : Resolve(
+                inferable.CandidateTypes,
+                WideningRank,
+                candidate => candidate is VBObjectType or VBClassType or VBDeferredClassType,
+                VBObjectType.TypeInfo,
+                VBVariantType.TypeInfo);
+
+    // the rules of RD-VBAL §2.4.4 over one or more candidates of any form (a type, or the name of one): the one candidate; the widest, when every candidate
+    // is a number that widens; the object type, when every candidate is an object; the variant type otherwise.
+    internal static T Resolve<T>(IReadOnlyCollection<T> candidates, Func<T, int> rank, Func<T, bool> isObject, T objectType, T variantType)
     {
-        var candidates = inferable.CandidateTypes;
-        if (candidates.Count <= 1)
+        if (candidates.Count == 1)
         {
-            return candidates.SingleOrDefault();
+            return candidates.Single();
         }
 
-        if (candidates.All(candidate => WideningRank(candidate) > 0))
+        if (candidates.All(candidate => rank(candidate) > 0))
         {
-            return candidates.MaxBy(WideningRank);
+            return candidates.MaxBy(rank)!;
         }
 
-        return candidates.All(candidate => candidate is VBObjectType or VBClassType or VBDeferredClassType)
-            ? VBObjectType.TypeInfo
-            : VBVariantType.TypeInfo;
+        return candidates.All(isObject) ? objectType : variantType;
     }
 
     // the numeric types several candidates resolve to the widest of, narrowest first; 0 for any other type. Boolean is not one: True held by a number is -1.
-    private static int WideningRank(VBType type) => type switch
+    internal static int WideningRank(VBType type) => type switch
     {
         VBByteType => 1,
         VBIntegerType => 2,

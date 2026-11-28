@@ -1,4 +1,7 @@
-﻿using System.Collections.Immutable;
+﻿using RDCore.SDK.Model.Types;
+using RDCore.SDK.Model.Types.Abstract;
+using RDCore.SDK.Model.Types.Complex;
+using System.Collections.Immutable;
 
 namespace RDCore.SDK.Semantics.Flow;
 
@@ -33,6 +36,49 @@ public sealed record class VariantSubtypes(ImmutableArray<string> Subtypes, bool
     /// The one subtype the variable holds, when the subtypes are complete and there is one; <see langword="null"/> otherwise.
     /// </summary>
     public string? OnlySubtype => IsComplete && Subtypes.Length == 1 ? Subtypes[0] : null;
+
+    /// <summary>
+    /// The name of the one type a declaration of the variable can state for these subtypes (<strong>RD-VBAL §2.4.4</strong>), by the rules that resolve the
+    /// candidates of a deferred type (<see cref="IVBInferableTypeExtensions.Resolve"/>): <c>Integer</c> and <c>Long</c> give <c>Long</c>,
+    /// two classes give <c>Object</c>, and a <c>Boolean</c> with any other subtype gives none.
+    /// </summary>
+    /// <returns>
+    /// The name of the type (a class is its name as the subtype states it); <see langword="null"/> when the subtypes are not complete, when there are none,
+    /// when they resolve to <c>Variant</c>, and when the one subtype is a value no declaration states, such as <c>Empty</c> or <c>Null</c>.
+    /// </returns>
+    public string? Resolve()
+    {
+        if (!IsComplete || Subtypes.IsDefaultOrEmpty)
+        {
+            return null;
+        }
+
+        var resolved = IVBInferableTypeExtensions.Resolve(
+            Subtypes,
+            name => IntrinsicOf(name) is { } type ? IVBInferableTypeExtensions.WideningRank(type) : 0,
+            name => IntrinsicOf(name) is { } type ? type is VBObjectType : !IsNoType(name),
+            VBTypeNames.VBObject,
+            VBTypeNames.VBVariant);
+        return IntrinsicOf(resolved) is { } declared
+            ? declared is VBVariantType ? null : declared.Name
+            : IsNoType(resolved) ? null : resolved;
+    }
+
+    private static VBType? IntrinsicOf(string name) => IntrinsicVBTypes.TryResolve(name, is64Bit: true, out var type) ? type : null;
+
+    // the subtypes that are values no declaration states as a type, and are not classes either.
+    private static bool IsNoType(string name) => NoTypes.Contains(name);
+
+    private static readonly ImmutableHashSet<string> NoTypes = ImmutableHashSet.Create(
+        StringComparer.OrdinalIgnoreCase,
+        VBTypeNames.VBEmpty,
+        VBTypeNames.VBNull,
+        VBTypeNames.VBError,
+        VBTypeNames.VBMissing,
+        VBTypeNames.VBUnknown,
+        VBTypeNames.VBVoid,
+        VBTypeNames.VBAny,
+        VBTypeNames.VBArray);
 
     /// <summary>
     /// Whether the specified subtypes are the same as these: the same names, and both complete or neither.
