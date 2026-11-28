@@ -20,20 +20,23 @@ internal static class ClientConfigurationOptions
     // A client that declares the latter but answers no workspace/configuration is not asked: OmniSharp would ask it as it starts, and set its settings to the
     // answer when the answer comes (nothing, or an error) over the settings the client pushed in the meantime. With no section to ask for, it asks nothing,
     // and still takes the settings the client pushes.
+    // The section is added once the client said it answers, never added and then removed: OmniSharp asks again 50 ms after its sections change, on a timer,
+    // and a section added as the server is built could be asked for while it initializes, after it read the capabilities and before a removal.
     internal static LanguageServerOptions WithClientConfiguration(this LanguageServerOptions options, string section) => options
-        .WithConfigurationSection(section)
         .WithServices(services => services.AddTransient<IPipelineBehavior<DidChangeConfigurationParams, Unit>, ConfigurationChangedBehavior>())
         .OnInitialize((server, request, _) =>
         {
             if (!Answers(request.Capabilities))
             {
-                server.Configuration.RemoveConfigurationItems([new ConfigurationItem { Section = section }]);
+                return Task.CompletedTask;
             }
-            else if (!server.Configuration.IsSupported && server.Configuration is ICapability<DidChangeConfigurationCapability> configuration)
+
+            if (!server.Configuration.IsSupported && server.Configuration is ICapability<DidChangeConfigurationCapability> configuration)
             {
                 configuration.SetCapability(new DidChangeConfigurationCapability(), request.Capabilities);
             }
 
+            server.Configuration.AddConfigurationItems([new ConfigurationItem { Section = section }]);
             return Task.CompletedTask;
         });
 
