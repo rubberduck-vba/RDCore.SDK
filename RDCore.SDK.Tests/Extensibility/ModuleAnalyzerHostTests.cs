@@ -218,6 +218,24 @@ public sealed class ModuleAnalyzerHostTests
         }
     }
 
+    // a module of the workspace the language server answers an extension with (rdcore/workspace/modules) is read as an analyzer reads it, without a run.
+    [TestMethod]
+    public void TheContextOfAPayload_IsTheOneAnAnalyzerIsGiven()
+    {
+        var sent = new DiagnoseDocumentPayload(Document, 1, new ModuleParseResult())
+        {
+            ModuleName = "OrderService",
+            ModuleKind = ModuleType.ClassModule,
+            DisabledCodes = [Hungarian],
+        };
+
+        var context = ModuleAnalyzerHost.ContextOf(PlatformJson.Deserialize<DiagnoseDocumentPayload>(PlatformJson.Serialize(sent)));
+
+        Assert.AreEqual((Document, "OrderService", (ModuleType?)ModuleType.ClassModule), (context.Document, context.ModuleName, context.ModuleKind));
+        Assert.IsFalse(context.IsEnabled(Hungarian));
+        Assert.IsTrue(context.IsEnabled(Named));
+    }
+
     [TestMethod]
     public void TheNameTheLanguageServerSays_TravelsWithItsPayload_ToTheAnalyzersContext()
     {
