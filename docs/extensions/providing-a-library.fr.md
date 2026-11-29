@@ -137,7 +137,7 @@ Voir [ProvidesLibraryAttribute&lt;TFactory&gt;](xref:RDCore.SDK.Extensibility.Li
     "Description": "Symbols/RDTest.json",
     "Assembly": "RDCore.UnitTesting.Runtime.dll",
     "Factory": "RDCore.UnitTesting.Runtime.RDTestLibraryFactory",
-    "SdkVersion": "0.2.7"
+    "SdkVersion": "0.2.8"
   }
 ]
 ```
@@ -152,7 +152,7 @@ Voir [ProvidesLibraryAttribute&lt;TFactory&gt;](xref:RDCore.SDK.Extensibility.Li
 
 ## La version du SDK
 
-La plateforme n'offre une bibliothèque que si son `SdkVersion` est compatible avec le `RDCore.SDK` qu'exécute la plateforme ([PlatformVersion](xref:RDCore.SDK.Platform.PlatformVersion), `IsCompatibleWith`). Avant la 1.0, les versions majeure et mineure doivent correspondre : un fournisseur construit avec la 0.2.7 s'exécute sur une 0.2.x, et non sur la 0.3.0. Quand l'entrée n'a pas de `SdkVersion`, c'est le `SdkVersion` de l'extension qui décide.
+La plateforme n'offre une bibliothèque que si son `SdkVersion` est compatible avec le `RDCore.SDK` qu'exécute la plateforme ([PlatformVersion](xref:RDCore.SDK.Platform.PlatformVersion), `IsCompatibleWith`). Avant la 1.0, les versions majeure et mineure doivent correspondre : un fournisseur construit avec la 0.2.8 s'exécute sur une 0.2.x, et non sur la 0.3.0. Quand l'entrée n'a pas de `SdkVersion`, c'est le `SdkVersion` de l'extension qui décide.
 
 Une bibliothèque incompatible est refusée avec un avertissement qui nomme les deux versions, et ni ses symboles ni ses appels ne sont offerts.
 

@@ -137,7 +137,7 @@ See [ProvidesLibraryAttribute&lt;TFactory&gt;](xref:RDCore.SDK.Extensibility.Lib
     "Description": "Symbols/RDTest.json",
     "Assembly": "RDCore.UnitTesting.Runtime.dll",
     "Factory": "RDCore.UnitTesting.Runtime.RDTestLibraryFactory",
-    "SdkVersion": "0.2.7"
+    "SdkVersion": "0.2.8"
   }
 ]
 ```
@@ -152,7 +152,7 @@ See [ProvidesLibraryAttribute&lt;TFactory&gt;](xref:RDCore.SDK.Extensibility.Lib
 
 ## The SDK version
 
-The platform offers a library only when its `SdkVersion` is compatible with the `RDCore.SDK` the platform runs ([PlatformVersion](xref:RDCore.SDK.Platform.PlatformVersion), `IsCompatibleWith`). Before 1.0, the major and minor versions must match: a provider built against 0.2.7 runs on 0.2.x, and not on 0.3.0. When the entry has no `SdkVersion`, the extension's own `SdkVersion` decides.
+The platform offers a library only when its `SdkVersion` is compatible with the `RDCore.SDK` the platform runs ([PlatformVersion](xref:RDCore.SDK.Platform.PlatformVersion), `IsCompatibleWith`). Before 1.0, the major and minor versions must match: a provider built against 0.2.8 runs on 0.2.x, and not on 0.3.0. When the entry has no `SdkVersion`, the extension's own `SdkVersion` decides.
 
 A library that is not compatible is refused with a warning that names both versions, and neither its symbols nor its calls are offered.
 
