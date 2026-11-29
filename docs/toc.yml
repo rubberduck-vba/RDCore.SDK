@@ -1,4 +1,6 @@
 - name: Home
   href: index.md
+- name: Extensions
+  href: extensions/
 - name: API
   href: api/
