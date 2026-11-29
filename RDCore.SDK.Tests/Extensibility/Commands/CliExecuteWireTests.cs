@@ -13,8 +13,8 @@ namespace RDCore.Tests.Extensibility.Commands;
 
 /// <summary>
 /// A verb an extension contributes to <c>rdc</c>, run in the extension's process over the wire (<see cref="CliVerbRequests.Execute"/>): it is made with the
-/// services of the connection, given the arguments, and what it writes comes back as notifications of the run, a line at a time and the rest when it
-/// ends; their count and its exit code are the answer. A verb the extension does not have is refused.
+/// services of the connection, given the arguments, the workspace and the working folder, and what it writes comes back as notifications of the run, a line
+/// at a time and the rest when it ends; their count and its exit code are the answer. A verb the extension does not have is refused.
 /// </summary>
 [TestClass]
 public sealed class CliExecuteWireTests
@@ -34,7 +34,7 @@ public sealed class CliExecuteWireTests
             ArgumentNullException.ThrowIfNull(server);
             run.Out.Write("first\nsec");
             run.Out.WriteLine("ond");
-            run.Error.Write($"partial {string.Join(" ", run.Arguments)}");
+            run.Error.Write($"partial {string.Join(" ", run.Arguments)} of {run.Workspace} in {run.WorkingFolder}");
             return Task.FromResult(run.Arguments.Count);
         }
     }
@@ -90,7 +90,7 @@ public sealed class CliExecuteWireTests
         using var __ = languageServer;
 
         var answer = await languageServer.SendRequest<CliExecuteResult>(
-            new CliExecuteParams { RunId = "run-1", Verb = "C", Arguments = ["a", "b"] }, timeout.Token);
+            new CliExecuteParams { RunId = "run-1", Verb = "C", Arguments = ["a", "b"], Workspace = "/work/space", WorkingFolder = "/work" }, timeout.Token);
 
         // the notifications were sent before the answer; the client may hand them over after it.
         await all.Task.WaitAsync(timeout.Token);
@@ -101,7 +101,8 @@ public sealed class CliExecuteWireTests
         Assert.IsTrue(said.All(output => output.RunId == "run-1"));
         CollectionAssert.AreEqual(
             new[] { "first\n", "second" + Environment.NewLine }, said.Where(output => !output.IsError).Select(output => output.Text).ToArray());
-        CollectionAssert.AreEqual(new[] { "partial a b" }, said.Where(output => output.IsError).Select(output => output.Text).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "partial a b of /work/space in /work" }, said.Where(output => output.IsError).Select(output => output.Text).ToArray());
     }
 
     [TestMethod]
