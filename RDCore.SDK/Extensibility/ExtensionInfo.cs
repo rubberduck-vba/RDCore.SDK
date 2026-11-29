@@ -167,6 +167,12 @@ public record class ExtensionInfo
     public Dictionary<string, Dictionary<string, string>> AnnotationDescriptions { get; init; } = [];
 
     /// <summary>
+    /// The verbs the extension contributes to <c>rdc</c>, as its assembly declares them (<see cref="Commands.ProvidesCliVerbAttribute{TVerb}"/>);
+    /// none for an extension that contributes none.
+    /// </summary>
+    public Commands.ExtensionVerb[] Verbs { get; init; } = [];
+
+    /// <summary>
     /// The annotations the extension provides, with their descriptions, as a catalogue takes them
     /// (<see cref="AnnotationCatalogue(IEnumerable{AnnotationSet})"/>).
     /// </summary>

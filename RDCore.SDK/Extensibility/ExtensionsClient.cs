@@ -169,6 +169,7 @@ public class ExtensionsClient(
             FileHashes = ExtensionFileHashes.Of(extensionFolder.FullName),
             Capabilities = capabilities,
             DiagnosticPrefix = assembly.GetCustomAttribute<DiagnosticPrefixAttribute>()?.Prefix,
+            Verbs = [.. Commands.ProvidedCliVerbs.Reflect(assembly)],
             SdkVersion = sdkVersion,
             RuntimeIdentifier = runtimeIdentifier,
             Libraries = [.. Libraries.ProvidedLibraries.Reflect(assembly)],

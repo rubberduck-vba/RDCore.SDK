@@ -1,0 +1,41 @@
+using OmniSharp.Extensions.JsonRpc;
+using RDCore.SDK.Extensibility.Diagnostics;
+using RDCore.SDK.Platform.Protocol;
+
+namespace RDCore.SDK.Extensibility;
+
+/// <summary>
+/// The modules of the projects of the workspace, as the language server has them: <see cref="WorkspaceModulesParams"/>. What a test runner finds its tests
+/// in when no document is being diagnosed, as when it runs a verb (<see cref="Commands.ICliVerb"/>).
+/// </summary>
+public sealed class WorkspaceModules : PlatformService
+{
+    /// <summary>
+    /// The method of <see cref="WorkspaceModulesParams"/>.
+    /// </summary>
+    public const string Method = "rdcore/workspace/modules";
+}
+
+/// <summary>
+/// Request for <c>rdcore/workspace/modules</c>, which an extension sends the language server: the modules of each project of the workspace, parsed, with
+/// what the environment host's static pass found out about each.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The answer is a <see cref="PlatformJsonEnvelope"/> of a <see cref="WorkspaceModulesPayload"/>: a parse result's tree is polymorphic, and only
+/// <see cref="PlatformJson"/> round-trips it. Each project's modules are the ones the extension is sent when the project is diagnosed
+/// (<see cref="DiagnoseProjectModulesPayload"/>), for the static phase (<see cref="AnalysisPhase.Static"/>).
+/// </para>
+/// <para>
+/// The language server answers once the workspace is defined in the environment host, and refuses the request of an extension that does not declare the
+/// <see cref="WorkspaceModules"/> platform service (<see cref="UsesPlatformServiceAttribute{TService}"/>).
+/// </para>
+/// </remarks>
+[Method(WorkspaceModules.Method, Direction.ServerToClient)]
+public record class WorkspaceModulesParams : MediatR.IRequest<PlatformJsonEnvelope>;
+
+/// <summary>
+/// The modules of the projects of the workspace (<see cref="WorkspaceModulesParams"/>).
+/// </summary>
+/// <param name="Projects">Each project of the workspace, the primary one first, with its project file and its modules.</param>
+public record class WorkspaceModulesPayload(IReadOnlyList<DiagnoseProjectModulesPayload> Projects);

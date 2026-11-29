@@ -32,9 +32,19 @@ public static class ModuleAnalyzerHost
     public static IReadOnlyList<AnalyzerFinding> Run(IEnumerable<IModuleAnalyzer> analyzers, DiagnoseDocumentPayload payload, ILogger logger)
         => Run(analyzers, ContextOf(payload), payload.Phase, logger);
 
-    // what an analyzer is given of a module the language server sent: its codes that are disabled, and its kind and its name when the language server says
-    // them.
-    internal static ModuleAnalysisContext ContextOf(DiagnoseDocumentPayload payload)
+    /// <summary>
+    /// What an analyzer is given of a module the language server sent: its parse result and its semantics, the codes that are disabled for it, and its kind
+    /// and its name when the language server says them (<see cref="DiagnoseDocumentPayload.ModuleKind"/>, <see cref="DiagnoseDocumentPayload.ModuleName"/>).
+    /// </summary>
+    /// <remarks>
+    /// Each module the language server answers an extension's <see cref="WorkspaceModulesParams"/> with is read with it, as an analyzer reads it.
+    /// </remarks>
+    /// <param name="payload">What the language server sent of the module.</param>
+    /// <returns>
+    /// The module's context; when the payload gives no kind or no name, the context works it out from the module's parse, its semantics and its file
+    /// (<see cref="ModuleAnalysisContext.ModuleKind"/>, <see cref="ModuleAnalysisContext.ModuleName"/>).
+    /// </returns>
+    public static ModuleAnalysisContext ContextOf(DiagnoseDocumentPayload payload)
     {
         var context = new ModuleAnalysisContext(payload.DocumentUri, payload.ParseResult, payload.Semantics)
         {
