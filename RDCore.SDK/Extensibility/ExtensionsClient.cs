@@ -172,6 +172,8 @@ public class ExtensionsClient(
             Verbs = [.. Commands.ProvidedCliVerbs.Reflect(assembly)],
             SdkVersion = sdkVersion,
             RuntimeIdentifier = runtimeIdentifier,
+            Libraries = [.. Libraries.ProvidedLibraries.Reflect(assembly)],
+            PlatformServices = [.. UsedPlatformServices.Reflect(assembly)],
         }.WithSettingsOf(assembly).WithAnnotationsOf(assembly);
     }
 

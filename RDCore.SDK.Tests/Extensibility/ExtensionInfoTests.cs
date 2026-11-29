@@ -28,6 +28,8 @@ public sealed class ExtensionInfoTests
         IsCoreExtension = true,
         SdkVersion = PlatformVersion.Parse("0.2.1-alpha"),
         RuntimeIdentifier = "linux-x64",
+        Libraries = [new("RDTest", "Symbols/RDTest.json", "Ext.Runtime.dll", "Ext.Runtime.RDTestFactory") { SdkVersion = PlatformVersion.Parse("0.2.8") }],
+        PlatformServices = ["RunProcedures"],
         Annotations =
         [
             new AnnotationDeclaration
@@ -61,6 +63,9 @@ public sealed class ExtensionInfoTests
         "Description":"An extension.","FileHash":"aGFzaA==","FileHashes":{"Ext.exe":"aGFzaA==","lib/Ext.dll":"bGli"},
         "Capabilities":[{"Name":"Diagnostics","IsSupported":true}],"DiagnosticPrefix":"EXT",
         "SdkVersion":"0.2.1-alpha","RuntimeIdentifier":"linux-x64","Settings":[],"SettingDescriptions":{},
+        "Libraries":[{"Name":"RDTest","Description":"Symbols/RDTest.json","Assembly":"Ext.Runtime.dll",
+        "Factory":"Ext.Runtime.RDTestFactory","SdkVersion":"0.2.8"}],
+        "PlatformServices":["RunProcedures"],
         "Annotations":[{"Name":"Fixture","Aliases":[],"Targets":"Member","ModuleKinds":"All","Repeats":false,
         "Parameters":[{"Name":"Label","Takes":"Text","IsOptional":false,"Repeats":false}],"IsDeprecated":false,"ReplacedBy":null,"IsEntryPoint":false}],
         "AnnotationDescriptions":{"en":{"Fixture":"Marks a fixture.","Fixture_Label":"The label."},"fr":{"Fixture":"Marque un montage."}},
@@ -85,5 +90,8 @@ public sealed class ExtensionInfoTests
         Assert.AreEqual("bGli", read.FileHashes?["lib/Ext.dll"]);
         Assert.AreEqual("Label", Assert.ContainsSingle(Assert.ContainsSingle(read.Annotations).Parameters).Name);
         Assert.AreEqual("Marque un montage.", read.AnnotationDescriptions["fr"]["Fixture"]);
+        Assert.AreEqual(Manifest.Libraries[0], Assert.ContainsSingle(read.Libraries));
+        Assert.IsTrue(read.Uses<RunProcedures>());
+        Assert.IsFalse(read.Uses<StaticSemantics>());
     }
 }

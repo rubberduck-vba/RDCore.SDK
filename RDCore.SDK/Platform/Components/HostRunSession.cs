@@ -113,6 +113,12 @@ public record class HostRunSessionExecuteResult : ExecuteResult
     public IReadOnlyList<FakeInvocationRecord> Invocations { get; init; } = [];
 
     /// <summary>
+    /// What the providers of extensions' libraries reported during the run (<see cref="Extensibility.Libraries.IExtensionRuntime.Report"/>), in the order of
+    /// the calls; empty when nothing reported. Each run starts with none.
+    /// </summary>
+    public IReadOnlyList<RunReport> Reports { get; init; } = [];
+
+    /// <summary>
     /// Whether the run reset the session's module-level variables and closed its files: an <c>End</c> statement, or the request being cancelled. A runner then
     /// initializes the module again before it runs the next procedure that depends on them. An unhandled error does not reset the session.
     /// </summary>
