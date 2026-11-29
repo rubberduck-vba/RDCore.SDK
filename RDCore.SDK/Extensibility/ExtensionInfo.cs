@@ -115,6 +115,12 @@ public record class ExtensionInfo
     public string? RuntimeIdentifier { get; init; }
 
     /// <summary>
+    /// The verbs the extension contributes to <c>rdc</c>, as its assembly declares them (<see cref="Commands.ProvidesCliVerbAttribute{TVerb}"/>);
+    /// none for an extension that contributes none.
+    /// </summary>
+    public Commands.ExtensionVerb[] Verbs { get; init; } = [];
+
+    /// <summary>
     /// The settings the extension is configured with (<see cref="ExtensionSettingsAttribute"/>), without their descriptions, which are in
     /// <see cref="SettingDescriptions"/>; none for an extension that has none.
     /// </summary>

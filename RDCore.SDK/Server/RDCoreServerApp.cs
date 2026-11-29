@@ -341,10 +341,21 @@ public abstract class RDCoreServerApp(
         // everything else the app wants to do:
         ConfigureHandlers(new RDCoreLanguageServerHandlersConfigurationBuilder(serverOptions));
 
+        // the verbs an extension contributes to rdc, which the language server asks it to run: the ones its assembly declares.
+        var verbs = PlatformComponent is CoreServerComponent.Extension ? Extensibility.Commands.ProvidedCliVerbs.Of(GetType().Assembly) : [];
+        if (verbs.Count > 0)
+        {
+            serverOptions.WithHandler<Extensibility.Commands.CliExecuteHandler>();
+        }
+
         serverOptions.WithServices(services =>
         {
             services.AddScoped<ILanguageServerFacade>(provider => Server!);
             services.AddSingleton(new PlatformComponentContext(PlatformComponent));
+            if (verbs.Count > 0)
+            {
+                services.AddSingleton(new Extensibility.Commands.ExtensionCliVerbs(verbs));
+            }
             services.AddSingleton(_incomingChanges);
             if (DocumentSelector is { } selector)
             {
