@@ -4,13 +4,14 @@ using System.Reflection;
 namespace RDCore.SDK.Extensibility.Libraries;
 
 /// <summary>
-/// Says that an extension provides a library to RD-VBA, whose calls the provider <typeparamref name="TFactory"/> makes runs (<see cref="ExtensionLibrary"/>).
+/// Says that an extension provides a library to RD-VBA, whose calls run through the provider that <typeparamref name="TFactory"/> makes
+/// (<see cref="ExtensionLibrary"/>).
 /// </summary>
 /// <remarks>
 /// <para>
 /// Applied to the extension's assembly, the one beside its executable that <c>rdc describe-ext</c> reads. <typeparamref name="TFactory"/> may be a type of
-/// another assembly of the extension's folder: the environment host loads that assembly, and only it, into a load context of the extension's own, so the
-/// provider needs nothing of the extension's server.
+/// another assembly of the extension's folder: the environment host loads that assembly and the ones it depends on, not the extension's server, into a
+/// load context of the extension's own, so the provider needs nothing of the extension's server.
 /// </para>
 /// <para>
 /// <c>[assembly: ProvidesLibrary&lt;RDTestLibraryFactory&gt;("RDTest")]</c> provides the library <c>RDTest</c>, described in <c>Symbols/RDTest.json</c>.
