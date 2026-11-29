@@ -7,6 +7,7 @@ namespace RDCore.SDK.Extensibility.Commands;
 /// <summary>
 /// Where the platform that runs an extension's verb gets its workspace from.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<CliVerbWorkspace>))]
 public enum CliVerbWorkspace
 {
     /// <summary>
