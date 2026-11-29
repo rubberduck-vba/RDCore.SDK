@@ -59,6 +59,12 @@ public record class CliExecuteResult
     /// The verb's exit code: <c>0</c> for a verb that did what it was asked.
     /// </summary>
     public int ExitCode { get; init; }
+
+    /// <summary>
+    /// How many <c>rdcore/cli/output</c> notifications the run sent before this answer. A requester may handle the answer before the notifications that
+    /// came ahead of it; one that has handled fewer waits for the rest before it ends the run.
+    /// </summary>
+    public int Outputs { get; init; }
 }
 
 /// <summary>

@@ -13,8 +13,8 @@ namespace RDCore.Tests.Extensibility.Commands;
 
 /// <summary>
 /// A verb an extension contributes to <c>rdc</c>, run in the extension's process over the wire (<see cref="CliVerbRequests.Execute"/>): it is made with the
-/// services of the connection, given the arguments, and what it writes comes back as notifications of the run, a line at a time and the rest when it ends; its
-/// exit code is the answer. A verb the extension does not have is refused.
+/// services of the connection, given the arguments, and what it writes comes back as notifications of the run, a line at a time and the rest when it
+/// ends; their count and its exit code are the answer. A verb the extension does not have is refused.
 /// </summary>
 [TestClass]
 public sealed class CliExecuteWireTests
@@ -96,6 +96,7 @@ public sealed class CliExecuteWireTests
         await all.Task.WaitAsync(timeout.Token);
 
         Assert.AreEqual(2, answer.ExitCode);
+        Assert.AreEqual(3, answer.Outputs, "the answer counts what the run sent before it");
         var said = heard.ToArray();
         Assert.IsTrue(said.All(output => output.RunId == "run-1"));
         CollectionAssert.AreEqual(

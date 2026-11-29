@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Protocol.Server;
 using RDCore.SDK.Platform.Commands;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace RDCore.SDK.Extensibility.Commands;
@@ -26,11 +27,13 @@ internal sealed class CliExecuteHandler(IServiceProvider services, ILanguageServ
         var provided = verbs.Find(request.Verb)
             ?? throw new RpcErrorException(RequestFailedCode, error: null!, $"The extension has no verb '{request.Verb}'.");
         var verb = (ICliVerb)ActivatorUtilities.CreateInstance(services, provided.VerbType);
-        using var output = new CliOutputWriter(server, request.RunId, isError: false);
-        using var error = new CliOutputWriter(server, request.RunId, isError: true);
+        var sent = new StrongBox<int>();
+        using var output = new CliOutputWriter(server, request.RunId, isError: false, sent);
+        using var error = new CliOutputWriter(server, request.RunId, isError: true, sent);
+        int exitCode;
         try
         {
-            return new CliExecuteResult { ExitCode = await verb.ExecuteAsync(new CliVerbRun(request.Arguments, output, error), cancellationToken) };
+            exitCode = await verb.ExecuteAsync(new CliVerbRun(request.Arguments, output, error), cancellationToken);
         }
         finally
         {
@@ -38,11 +41,13 @@ internal sealed class CliExecuteHandler(IServiceProvider services, ILanguageServ
             output.Flush();
             error.Flush();
         }
+
+        return new CliExecuteResult { ExitCode = exitCode, Outputs = Volatile.Read(ref sent.Value) };
     }
 }
 
-// sends what the verb writes a line at a time, and what is left of a line when it is flushed.
-internal sealed class CliOutputWriter(ILanguageServerFacade server, string runId, bool isError) : TextWriter
+// sends what the verb writes a line at a time, and what is left of a line when it is flushed; and counts what it sent, with the run's other writer.
+internal sealed class CliOutputWriter(ILanguageServerFacade server, string runId, bool isError, StrongBox<int> sent) : TextWriter
 {
     private readonly Lock _gate = new();
     private readonly StringBuilder _pending = new();
@@ -113,6 +118,7 @@ internal sealed class CliOutputWriter(ILanguageServerFacade server, string runId
         if (text is not null)
         {
             server.SendNotification(new CliOutputParams { RunId = runId, Text = text, IsError = isError });
+            _ = Interlocked.Increment(ref sent.Value);
         }
     }
 }
