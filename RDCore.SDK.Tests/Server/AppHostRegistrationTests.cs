@@ -85,9 +85,18 @@ public class AppHostRegistrationTests
         Assert.IsTrue(logger.IsEnabled(LogLevel.Error));
     }
 
+    // the platform's Symbols folder, then the libraries of its extensions, so that a core library is never shadowed.
+    private static void AssertIsSymbolsThenExtensions(RDCore.SDK.Runtime.Libraries.ILibrarySource? source)
+    {
+        var sources = Assert.IsInstanceOfType<RDCore.SDK.Runtime.Libraries.CompositeLibrarySource>(source).Sources;
+        Assert.HasCount(2, sources);
+        Assert.IsInstanceOfType<RDCore.SDK.Runtime.Libraries.DirectoryLibrarySource>(sources[0]);
+        Assert.IsInstanceOfType<RDCore.SDK.Extensibility.Libraries.ExtensionLibraries>(sources[1]);
+    }
+
     [TestMethod]
-    public void TheLibrarySource_ReadsThePlatformsSymbolsFolder()
-        => Assert.IsInstanceOfType<RDCore.SDK.Runtime.Libraries.DirectoryLibrarySource>(BuildExternalServices().GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>());
+    public void TheLibrarySource_ReadsThePlatformsSymbolsFolder_ThenItsExtensionsLibraries()
+        => AssertIsSymbolsThenExtensions(BuildExternalServices().GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>());
 
     [TestMethod]
     public void AnApplicationsLibrarySource_IsGivenTheSymbolsFolders_AndIsTheOneEveryServiceGets()
@@ -101,7 +110,7 @@ public class AppHostRegistrationTests
 
         var source = provider.GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>();
 
-        Assert.IsInstanceOfType<RDCore.SDK.Runtime.Libraries.DirectoryLibrarySource>(given);
+        AssertIsSymbolsThenExtensions(given);
         CollectionAssert.AreEqual(new[] { given }, ((RDCore.SDK.Runtime.Libraries.CompositeLibrarySource)source).Sources.ToArray());
         Assert.AreSame(source, provider.GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>());
     }

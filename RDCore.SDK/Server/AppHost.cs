@@ -443,9 +443,14 @@ public abstract class AppHost<TApp>() : IDisposable
             .AddSingleton<IPlatformEnvironment, PlatformEnvironment>()
             // the calls the execution policy decides are recorded where the platform's Audit settings say, from every component alike.
             .AddAuditLog()
-            // the descriptions of the libraries a project can reference ship with the platform, in its Symbols folder, and with what the application adds.
-            .AddSingleton(provider => LibrarySource(provider, new RDCore.SDK.Runtime.Libraries.DirectoryLibrarySource(
-                provider.GetRequiredService<IFileSystem>(), provider.GetRequiredService<IPlatformEnvironment>().Resolve(PlatformEnvironment.SymbolsDirectory))))
+            // the descriptions of the libraries a project can reference ship with the platform, in its Symbols folder, with its extensions after it, and
+            // with what the application adds.
+            .AddSingleton<Extensibility.Libraries.ExtensionLibraries>()
+            .AddSingleton(provider => LibrarySource(provider, new RDCore.SDK.Runtime.Libraries.CompositeLibrarySource(
+                new RDCore.SDK.Runtime.Libraries.DirectoryLibrarySource(
+                    provider.GetRequiredService<IFileSystem>(),
+                    provider.GetRequiredService<IPlatformEnvironment>().Resolve(PlatformEnvironment.SymbolsDirectory)),
+                provider.GetRequiredService<Extensibility.Libraries.ExtensionLibraries>())))
             .AddSingleton<IPlatformCompositionService, PlatformCompositionService>()
             .AddSingleton<IExtensionsProvider, ExtensionsClient>()
             .AddSingleton<IExtensionManifestValidationService, ExtensionManifestValidationService>()
@@ -507,7 +512,10 @@ public abstract class AppHost<TApp>() : IDisposable
     /// source ahead of <paramref name="symbols"/>, with a <see cref="RDCore.SDK.Runtime.Libraries.CompositeLibrarySource"/>.
     /// </remarks>
     /// <param name="provider">The external services, to resolve what the source needs.</param>
-    /// <param name="symbols">The descriptions in the platform's <see cref="PlatformEnvironment.SymbolsDirectory"/> folder.</param>
+    /// <param name="symbols">
+    /// The descriptions in the platform's <see cref="PlatformEnvironment.SymbolsDirectory"/> folder, then those of the libraries the platform's extensions
+    /// provide (<see cref="Extensibility.Libraries.ExtensionLibraries"/>), so that a core library is never shadowed.
+    /// </param>
     /// <returns>The source the external services register.</returns>
     protected virtual RDCore.SDK.Runtime.Libraries.ILibrarySource LibrarySource(IServiceProvider provider, RDCore.SDK.Runtime.Libraries.ILibrarySource symbols) => symbols;
 

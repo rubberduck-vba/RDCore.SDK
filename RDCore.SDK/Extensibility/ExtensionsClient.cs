@@ -171,6 +171,8 @@ public class ExtensionsClient(
             DiagnosticPrefix = assembly.GetCustomAttribute<DiagnosticPrefixAttribute>()?.Prefix,
             SdkVersion = sdkVersion,
             RuntimeIdentifier = runtimeIdentifier,
+            Libraries = [.. Libraries.ProvidedLibraries.Reflect(assembly)],
+            PlatformServices = [.. UsedPlatformServices.Reflect(assembly)],
         }.WithSettingsOf(assembly).WithAnnotationsOf(assembly);
     }
 
