@@ -80,7 +80,8 @@ internal sealed class AssertCallProvider(IExtensionRuntime runtime) : IExternalC
     }
 
     // MS-VBAL §5.3.1.11: an argument passed by reference is the variable, read as the parameter declares it.
-    private static VBTypedValue ArgumentOf(ExternalCallRequest request, ImmutableArray<VBParameterSymbol> parameters, int index, IRuntimeSymbolResolver resolver)
+    private static VBTypedValue ArgumentOf(
+        ExternalCallRequest request, ImmutableArray<VBParameterSymbol> parameters, int index, IRuntimeSymbolResolver resolver)
     {
         var argument = request.Arguments[index];
         var declared = parameters[index].ResolvedType;
