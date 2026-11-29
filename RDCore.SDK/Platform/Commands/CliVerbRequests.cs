@@ -48,6 +48,16 @@ public record class CliExecuteParams : IRequest, IRequest<CliExecuteResult>
     /// The arguments after the verb, as they were written on the command line.
     /// </summary>
     public IReadOnlyList<string> Arguments { get; init; } = [];
+
+    /// <summary>
+    /// The full path of the workspace folder the platform was brought up with (<see cref="Extensibility.Commands.CliVerbWorkspace"/>).
+    /// </summary>
+    public string Workspace { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The full path of the folder <c>rdc</c> was run in, which a relative path among <see cref="Arguments"/> is relative to.
+    /// </summary>
+    public string WorkingFolder { get; init; } = string.Empty;
 }
 
 /// <summary>

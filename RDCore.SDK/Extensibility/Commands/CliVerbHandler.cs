@@ -33,7 +33,8 @@ internal sealed class CliExecuteHandler(IServiceProvider services, ILanguageServ
         int exitCode;
         try
         {
-            exitCode = await verb.ExecuteAsync(new CliVerbRun(request.Arguments, output, error), cancellationToken);
+            var run = new CliVerbRun(request.Arguments, output, error) { Workspace = request.Workspace, WorkingFolder = request.WorkingFolder };
+            exitCode = await verb.ExecuteAsync(run, cancellationToken);
         }
         finally
         {

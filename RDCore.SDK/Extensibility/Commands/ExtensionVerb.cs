@@ -78,7 +78,21 @@ public interface ICliVerb
 /// <summary>
 /// One run of an extension's verb: its arguments, and the writers of what it says, which <c>rdc</c> writes to its standard output and error as they come.
 /// </summary>
+/// <remarks>
+/// The modules of the workspace are the language server's: a verb asks for them (<see cref="WorkspaceModulesParams"/>).
+/// </remarks>
 /// <param name="Arguments">The arguments after the verb, as they were written on the command line.</param>
 /// <param name="Out">What the verb writes to standard output.</param>
 /// <param name="Error">What the verb writes to standard error.</param>
-public sealed record class CliVerbRun(IReadOnlyList<string> Arguments, TextWriter Out, TextWriter Error);
+public sealed record class CliVerbRun(IReadOnlyList<string> Arguments, TextWriter Out, TextWriter Error)
+{
+    /// <summary>
+    /// The full path of the workspace folder the platform was brought up with.
+    /// </summary>
+    public string Workspace { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The full path of the folder <c>rdc</c> was run in, which a relative path among <see cref="Arguments"/> is relative to.
+    /// </summary>
+    public string WorkingFolder { get; init; } = string.Empty;
+}
