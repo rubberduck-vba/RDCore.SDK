@@ -24,7 +24,7 @@ namespace RDCore.SDK.Extensibility.Libraries;
 /// library of one name, the first extension's is offered.
 /// </para>
 /// <para>
-/// <see cref="AppHost"/> composes the descriptions after those of the platform's <c>Symbols</c> folder, so that a core library is never shadowed.
+/// <see cref="AppHost{TApp}"/> composes the descriptions after those of the platform's <c>Symbols</c> folder, so that a core library is never shadowed.
 /// </para>
 /// </remarks>
 /// <param name="extensions">Discovers the platform's extensions.</param>
