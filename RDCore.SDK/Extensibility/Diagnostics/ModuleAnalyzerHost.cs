@@ -40,7 +40,10 @@ public static class ModuleAnalyzerHost
     /// Each module the language server answers an extension's <see cref="WorkspaceModulesParams"/> with is read with it, as an analyzer reads it.
     /// </remarks>
     /// <param name="payload">What the language server sent of the module.</param>
-    /// <returns>The module's context; when the payload gives no kind or no name, the context reads it from the parse result and the semantics.</returns>
+    /// <returns>
+    /// The module's context; when the payload gives no kind or no name, the context works it out from the module's parse, its semantics and its file
+    /// (<see cref="ModuleAnalysisContext.ModuleKind"/>, <see cref="ModuleAnalysisContext.ModuleName"/>).
+    /// </returns>
     public static ModuleAnalysisContext ContextOf(DiagnoseDocumentPayload payload)
     {
         var context = new ModuleAnalysisContext(payload.DocumentUri, payload.ParseResult, payload.Semantics)
