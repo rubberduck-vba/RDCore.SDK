@@ -170,6 +170,7 @@ public class ExtensionsClient(
             Capabilities = capabilities,
             DiagnosticPrefix = assembly.GetCustomAttribute<DiagnosticPrefixAttribute>()?.Prefix,
             Verbs = [.. Commands.ProvidedCliVerbs.Reflect(assembly)],
+            ClientRequests = [.. ProvidedClientRequests.Reflect(assembly)],
             SdkVersion = sdkVersion,
             RuntimeIdentifier = runtimeIdentifier,
             Libraries = [.. Libraries.ProvidedLibraries.Reflect(assembly)],

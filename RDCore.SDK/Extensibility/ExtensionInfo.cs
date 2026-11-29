@@ -173,6 +173,12 @@ public record class ExtensionInfo
     public Commands.ExtensionVerb[] Verbs { get; init; } = [];
 
     /// <summary>
+    /// The protocols of the extension's own that the language server relays between a client and the extension, as its assembly declares them
+    /// (<see cref="ProvidesClientRequestsAttribute"/>); none for an extension that declares none.
+    /// </summary>
+    public ExtensionClientRequests[] ClientRequests { get; init; } = [];
+
+    /// <summary>
     /// The annotations the extension provides, with their descriptions, as a catalogue takes them
     /// (<see cref="AnnotationCatalogue(IEnumerable{AnnotationSet})"/>).
     /// </summary>

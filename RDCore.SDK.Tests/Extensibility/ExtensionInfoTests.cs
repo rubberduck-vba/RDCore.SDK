@@ -54,6 +54,16 @@ public sealed class ExtensionInfoTests
                 Workspace = CliVerbWorkspace.FirstArgument,
             },
         ],
+        ClientRequests =
+        [
+            new ExtensionClientRequests
+            {
+                Prefix = "rdcore/test/",
+                Requests = ["rdcore/test/discover", "rdcore/test/run"],
+                ClientNotifications = ["rdcore/test/stop"],
+                Notifications = ["rdcore/test/result"],
+            },
+        ],
     };
 
     // IsCoreExtension is the platform's to say, and is never written. The annotation's JSON is the declaration's own (AnnotationDeclarationTests).
@@ -69,7 +79,9 @@ public sealed class ExtensionInfoTests
         "Annotations":[{"Name":"Fixture","Aliases":[],"Targets":"Member","ModuleKinds":"All","Repeats":false,
         "Parameters":[{"Name":"Label","Takes":"Text","IsOptional":false,"Repeats":false}],"IsDeprecated":false,"ReplacedBy":null,"IsEntryPoint":false}],
         "AnnotationDescriptions":{"en":{"Fixture":"Marks a fixture.","Fixture_Label":"The label."},"fr":{"Fixture":"Marque un montage."}},
-        "Verbs":[{"Name":"test","Aliases":["t"],"Summaries":{"en":"Runs the tests.","fr":"Ex\u00E9cute les tests."},"Workspace":"FirstArgument"}]}
+        "Verbs":[{"Name":"test","Aliases":["t"],"Summaries":{"en":"Runs the tests.","fr":"Ex\u00E9cute les tests."},"Workspace":"FirstArgument"}],
+        "ClientRequests":[{"Prefix":"rdcore/test/","Requests":["rdcore/test/discover","rdcore/test/run"],"ClientNotifications":["rdcore/test/stop"],
+        "Notifications":["rdcore/test/result"]}]}
         """.ReplaceLineEndings(string.Empty);
 
     [TestMethod]
@@ -85,6 +97,10 @@ public sealed class ExtensionInfoTests
         Assert.IsFalse(read.IsCoreExtension);
         Assert.AreEqual(CliVerbWorkspace.FirstArgument, Assert.ContainsSingle(read.Verbs).Workspace);
         Assert.IsTrue(read.Verbs[0].IsCalled("t"));
+        var protocol = Assert.ContainsSingle(read.ClientRequests);
+        CollectionAssert.AreEqual(
+            new[] { "rdcore/test/discover", "rdcore/test/run", "rdcore/test/stop", "rdcore/test/result" }, protocol.Methods.ToArray());
+        Assert.IsNull(protocol.Refusal());
         Assert.AreEqual("0.2.1-alpha", read.SdkVersion?.Text);
         Assert.AreEqual("linux-x64", read.RuntimeIdentifier);
         Assert.AreEqual("bGli", read.FileHashes?["lib/Ext.dll"]);
