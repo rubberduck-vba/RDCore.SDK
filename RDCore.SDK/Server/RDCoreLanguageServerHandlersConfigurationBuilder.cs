@@ -24,7 +24,7 @@ public interface IRDCoreLSPHandlerConfigurationBuilder
     /// </summary>
     /// <remarks>
     /// The requests are answered as they come, beside the app's other requests, and the token is cancelled when the peer cancels the request
-    /// (<c>$/cancelRequest</c>). A handler refuses a request by throwing an <see cref="OmniSharp.Extensions.JsonRpc.Server.RpcErrorException"/>, whose
+    /// (<c>$/cancelRequest</c>). A handler refuses a request by throwing an <see cref="RpcErrorException"/>, whose
     /// code and message the peer is answered with.
     /// </remarks>
     /// <param name="method">The method of the requests.</param>
