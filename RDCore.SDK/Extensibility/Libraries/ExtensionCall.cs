@@ -73,17 +73,18 @@ public sealed class ExtensionCall
                 : null;
 
     /// <summary>
-    /// Gets the argument at <paramref name="position"/> as its parameter declares it, and a <c>Variant</c> argument as the value it holds, through every
-    /// <c>Variant</c> that holds another.
+    /// Gets the argument at <paramref name="position"/> as its parameter declares it: a <c>Variant</c> parameter's argument is the <c>Variant</c>, which
+    /// an operator on two <c>Variant</c> values, such as a comparison (<strong>MS-VBAL §5.6.9.5</strong>), reads differently from the value it holds.
     /// </summary>
     /// <remarks>
     /// An argument passed by reference is the variable, and is read as the parameter declares it (<strong>MS-VBAL §5.3.1.11</strong>).
     /// </remarks>
     /// <param name="position">The position of the parameter among the member's.</param>
     /// <returns>
-    /// The value; <see langword="null"/> for an argument that is omitted (<c>Missing</c>), and for a position the member has no parameter at.
+    /// The value, which for an omitted <c>Variant</c> argument is a <c>Variant</c> that holds <c>Missing</c>; <see langword="null"/> for a position the
+    /// member has no parameter at.
     /// </returns>
-    public VBTypedValue? Value(int position)
+    public VBTypedValue? Declared(int position)
     {
         if (position < 0 || position >= Request.Arguments.Length || position >= _parameters.Count)
         {
@@ -97,8 +98,21 @@ public sealed class ExtensionCall
             argument = cell.Value;
         }
 
+        return declared.CreateValue(new ValueBindingHandle(argument));
+    }
+
+    /// <summary>
+    /// Gets the argument at <paramref name="position"/> as its parameter declares it (<see cref="Declared"/>), and a <c>Variant</c> argument as the value
+    /// it holds, through every <c>Variant</c> that holds another.
+    /// </summary>
+    /// <param name="position">The position of the parameter among the member's.</param>
+    /// <returns>
+    /// The value; <see langword="null"/> for an argument that is omitted (<c>Missing</c>), and for a position the member has no parameter at.
+    /// </returns>
+    public VBTypedValue? Value(int position)
+    {
         // a Variant holds a value of another type, which may itself be a Variant's: the provider is given the value at the end of them.
-        var value = declared.CreateValue(new ValueBindingHandle(argument));
+        var value = Declared(position);
         while (value is VBVariantValue variant)
         {
             value = variant.TypedValue;

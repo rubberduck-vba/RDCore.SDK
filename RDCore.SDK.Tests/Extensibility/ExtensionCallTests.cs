@@ -80,6 +80,20 @@ public sealed class ExtensionCallTests
         Assert.AreEqual(3, ((VBLongValue)call.Value(1)!).Value);
     }
 
+    // MS-VBAL §5.6.9.5: "1" = 1 compares two Variants as Variants, which a String and a Long are not; a provider that compares is given the Variant.
+    [TestMethod]
+    public void AVariantArgument_AsItsParameterDeclaresIt_IsTheVariant()
+    {
+        var call = Call("Make", new VBStringValue("x").RuntimeValue, new VBVariantValue(new VBLongValue(3)).RuntimeValue);
+
+        var declared = call.Declared(1);
+
+        Assert.IsInstanceOfType<VBVariantValue>(declared);
+        Assert.AreEqual(3, ((VBLongValue)((VBVariantValue)declared).TypedValue).Value);
+        Assert.AreEqual("x", ((VBStringValue)call.Declared(0)!).Value);
+        Assert.IsNull(call.Declared(2), "no parameter");
+    }
+
     [TestMethod]
     public void AVariantThatHoldsAVariant_IsTheValueAtTheEndOfThem()
     {
