@@ -13,7 +13,7 @@ public sealed record class RDCoreInitializationOptions
 {
     /// <summary>
     /// The identifier of the language the workspace is written in (<see cref="Workspace.SupportedLanguage.Id"/>), or <see langword="null"/>
-    /// when the client does not say, which leaves the server's own setting.
+    /// when the client does not say, which leaves the language of the project file, or the server's own setting when the project names none.
     /// </summary>
     public string? Language { get; init; }
 

@@ -1,6 +1,10 @@
+using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json.Linq;
+using RDCore.SDK.Client;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Server;
+using RDCore.SDK.Server.Configuration;
+using System.Globalization;
 
 namespace RDCore.Tests.Server;
 
@@ -123,4 +127,26 @@ public sealed class ServerInitializationOptionsTests
     [TestMethod]
     public void AClientThatSendsNoOptions_NamesNoLanguage()
         => Assert.IsNull(RDCoreServerApp.ClientLanguage(new OmniSharp.Extensions.LanguageServer.Protocol.Models.InitializeParams()));
+
+    // what a client given this command line says in its initializationOptions: the setting as the parser writes it, and the options bound from it.
+    private static string? LanguageTheClientNames(params string[] args)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(SdkCommandLine.Parse(["--workspace", "C:/ws", .. args]).ToConfigurationOverrides())
+            .Build();
+        var options = new SdkAppOptions();
+        configuration.GetSection(SettingsSchema.Root).Bind(options);
+        var given = RDCoreClientApp.GivenLanguage(configuration, options.Workspace);
+        return RDCoreClientApp.InitializationOptionsOf(given, CultureInfo.InvariantCulture, new()).Language;
+    }
+
+    [TestMethod]
+    public void AClientGivenNoLanguage_NamesNone_SoThatTheServerTakesTheProjectFiles()
+        => Assert.IsNull(LanguageTheClientNames());
+
+    [TestMethod]
+    [DataRow("vb6")]
+    [DataRow("vba", DisplayName = "vba, the default, given all the same")]
+    public void AClientGivenALanguage_NamesIt(string language)
+        => Assert.AreEqual(language, LanguageTheClientNames("--language", language));
 }

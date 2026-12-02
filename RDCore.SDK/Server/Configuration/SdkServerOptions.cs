@@ -612,8 +612,10 @@ public record class SdkWorkspaceOptions
     /// <remarks>
     /// The language is what the platform's components agree on about the dialect, so a client says it of the servers it starts - and of the
     /// server it connects to, in the <c>initializationOptions</c> of its <c>initialize</c> request
-    /// (<see cref="Platform.Protocol.RDCoreInitializationOptions"/>). It decides what is built from the workspace: where the variable an
-    /// undeclared name declares lives (<see cref="Workspace.SupportedLanguage.ImplicitDeclarationScope"/>), and which statements exist.
+    /// (<see cref="Platform.Protocol.RDCoreInitializationOptions"/>). A client names it there only when it is set; when it is not, the project file's
+    /// language is taken (a project imported from a <c>.vbp</c> is Visual Basic 6.0), and this default only when the project names none.
+    /// It decides what is built from the workspace: where the variable an undeclared name declares lives
+    /// (<see cref="Workspace.SupportedLanguage.ImplicitDeclarationScope"/>), and which statements exist.
     /// The standard library is not one of them: it is <c>VBA</c> whatever the language (<see cref="Runtime.StdLib.StandardLibrary.LibraryName"/>).
     /// </remarks>
     public string Language { get; set; } = Workspace.SupportedLanguages.RDVBA.Id;
