@@ -296,8 +296,11 @@ public abstract class AppHost<TApp>() : IDisposable
     /// It returns once the application has exited. A server's entry point returns <see cref="RunMainAsync(string[])"/>, which runs it, arms the
     /// <see cref="ProcessWatchdog"/> and disposes of the host.
     /// </remarks>
-    /// <exception cref="OperationCanceledException">Signals a <strong>normal exit</strong>; host application process should exit with code 0.</exception>
-    /// <exception cref="Exception">Any other exception type is unexpected and if it is fatal, the host application process should exit with a non-zero error code.</exception>
+    /// <param name="args">The process's command-line arguments.</param>
+    /// <returns>
+    /// The exit code: the application's (<see cref="ExitCode"/>), at least 1 when it faulted, or -1 when it could not be configured or started. A cancellation
+    /// is its normal exit.
+    /// </returns>
     public async Task<int> RunAsync(string[] args)
     {
         // UTF-8 for console output: correct for a terminal and for a redirected pipe alike
