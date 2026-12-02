@@ -89,6 +89,12 @@ public static class LineEdits
     /// No other blank line is removed, and a comment is not blank. The last line of a text that does not end with a line end has no line end to remove,
     /// so it stays.
     /// </para>
+    /// <para>
+    /// In a file of blocks, only the module's own lines are blank (<see cref="Workspace.RDCoreDocument.ParseOf"/>): a block's header and end lines are no
+    /// module's, and a block's lines are not its file's own module's (<see cref="ModuleParseResult.BlockLines"/>). A block's module starts after its header
+    /// and ends before its end line (<see cref="ModuleParseResult.BlockRange"/>). For the file's own module, a block before or after the lines is written
+    /// there, as code is: one blank line stays between the block and what is left.
+    /// </para>
     /// </remarks>
     /// <param name="parse">The parse of the module the lines are in.</param>
     /// <param name="lines">
@@ -109,8 +115,16 @@ public static class LineEdits
         var written = WrittenNodes(parse).Where(node => node.SourceLocation.Range.Start != node.SourceLocation.Range.End).ToArray();
         var end = EndOfText(parse);
 
-        // a line that a line end ends, with nothing written on it.
-        bool IsBlank(int line) => line >= 0 && line < end.Line && On(written, line).Length == 0;
+        // a line of the module that a line end ends, with nothing written on it. In a file of blocks, a block's header and end lines are no module's, and
+        // the lines of a block are not its file's own module's, though nothing of that module is written on them.
+        var notItsLines = parse.BlockLines.Concat(parse.BlockModules.Select(block => block.Range)).ToArray();
+        bool IsTheModules(int line) => parse.BlockRange is { } block
+            ? line > block.Start.Line && line < block.End.Line
+            : !notItsLines.Any(range => line >= range.Start.Line && line <= range.End.Line);
+        bool IsBlank(int line) => line >= 0 && line < end.Line && IsTheModules(line) && On(written, line).Length == 0;
+
+        // where the module's lines start: a block's module's after its header, which the comments above it come before.
+        var start = parse.BlockRange is { } own ? new SourcePosition(own.Start.Line + 1, 0) : SourcePosition.Zero;
 
         var merged = new List<SourceRange> { ordered[0] };
         foreach (var range in ordered.Skip(1))
@@ -130,8 +144,10 @@ public static class LineEdits
         {
             var first = range.Start.Line;
             var endsALine = range.End.Character == 0 && range.End.Line < end.Line;
-            var atTheStart = !written.Any(node => node.SourceLocation.Range.Start < new SourcePosition(first, 0));
-            var atTheEnd = !endsALine || !written.Any(node => node.SourceLocation.Range.End > range.End);
+            var atTheStart = !written.Any(node => node.SourceLocation.Range.Start >= start && node.SourceLocation.Range.Start < new SourcePosition(first, 0))
+                && !notItsLines.Any(other => other.End.Line < first);
+            var atTheEnd = (!endsALine || !written.Any(node => node.SourceLocation.Range.End > range.End))
+                && !notItsLines.Any(other => endsALine && other.Start.Line >= range.End.Line);
             var blankBefore = IsBlank(first - 1);
             var blankAfter = endsALine && IsBlank(range.End.Line);
 

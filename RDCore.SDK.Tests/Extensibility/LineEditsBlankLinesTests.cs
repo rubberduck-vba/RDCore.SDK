@@ -13,7 +13,7 @@ namespace RDCore.Tests.Extensibility;
 /// <remarks>
 /// A row's layout is the module, one character per line: <c>D</c> a declaration, <c>M</c> a member that stays, <c>X</c> a member that is removed (two
 /// <c>X</c> together are one member of two lines), <c>C</c> a comment, <c>_</c> a blank line. The text ends with a line end after its last line, unless the
-/// row says it does not.
+/// row says it does not. In a file of blocks, <c>H</c> is a block's header, <c>E</c> its end line, and <c>B</c> a line that is not the module's.
 /// </remarks>
 [TestClass]
 public sealed class LineEditsBlankLinesTests
@@ -27,8 +27,9 @@ public sealed class LineEditsBlankLinesTests
     private static SourceLocation At(int startLine, int startCharacter, int endLine, int endCharacter)
         => new() { Uri = Module, Range = new SourceRange(startLine, startCharacter, endLine, endCharacter) };
 
-    // the module a layout describes, and the lines of each member it removes.
-    private static (ModuleParseResult Parse, SourceRange[] Removed) Of(string layout, bool endsWithALineEnd)
+    // the module a layout describes, and the lines of each member it removes. In a file of blocks, H is a block's header, E its end line and B a line of the
+    // block that is not the module's: of the block's module, the module is what is between H and E; else, it is the file's own module, and H to E its block.
+    private static (ModuleParseResult Parse, SourceRange[] Removed) Of(string layout, bool endsWithALineEnd, bool ofTheBlock = false)
     {
         var nodes = new List<SyntaxNode>();
         var comments = new List<CommentTriviaNode>();
@@ -64,11 +65,14 @@ public sealed class LineEditsBlankLinesTests
         }
 
         var end = endsWithALineEnd ? new SourcePosition(layout.Length, 0) : new SourcePosition(layout.Length - 1, LineLength);
+        SourceRange? block = layout.Contains('H') ? new SourceRange(layout.IndexOf('H'), 0, layout.IndexOf('E'), LineLength) : null;
         var parse = new ModuleParseResult
         {
             SyntaxTree = new ModuleNode(Id(), new SourceLocation { Uri = Module, Range = new SourceRange(SourcePosition.Zero, end) }, [.. nodes]),
             Trivia = [.. comments],
             LineEnding = "\r\n",
+            BlockRange = ofTheBlock ? block : null,
+            BlockLines = !ofTheBlock && block is { } lines ? [lines] : [],
         };
         return (parse, [.. removed.Select(member => LineEdits.WholeLinesOf(parse, member) ?? throw new AssertFailedException("premise: whole lines"))]);
     }
@@ -116,6 +120,34 @@ public sealed class LineEditsBlankLinesTests
         var ranges = LineEdits.WithTheBlankLinesTheyLeave(parse, removed);
 
         CollectionAssert.AreEqual(new[] { new SourceRange(2, 0, 4, 0), new SourceRange(5, 0, 7, 0) }, ranges.ToArray());
+    }
+
+    // a block's header and end lines are no module's: they are never blank, and they are the start and the end of the block's module.
+    [TestMethod]
+    [DataRow("BHX_MEB", new[] { 2, 0, 4, 0 }, DisplayName = "the first member of a block: the blank line after it goes, the header stays")]
+    [DataRow("BHM_XEB", new[] { 3, 0, 5, 0 }, DisplayName = "the last member of a block: the blank line before it goes, the end line stays")]
+    [DataRow("BHXEB", new[] { 2, 0, 3, 0 }, DisplayName = "the only member of a block: its header and its end line stay")]
+    public void InABlocksModule_TheHeaderAndTheEndLineStay(string layout, int[] expected)
+    {
+        var (parse, removed) = Of(layout, endsWithALineEnd: true, ofTheBlock: true);
+
+        var ranges = LineEdits.WithTheBlankLinesTheyLeave(parse, removed);
+
+        Assert.AreEqual(new SourceRange(expected[0], expected[1], expected[2], expected[3]), ranges.Single());
+    }
+
+    // the lines of a block are not the file's own module's: none is blank, and a block next to the lines is written there, as code is.
+    [TestMethod]
+    [DataRow("M_XHBE", new[] { 2, 0, 3, 0 }, DisplayName = "before a block: the blank line between them stays, and the header")]
+    [DataRow("HBE_X_M", new[] { 4, 0, 6, 0 }, DisplayName = "after a block, before a member: one blank line stays")]
+    [DataRow("HBE_X", new[] { 3, 0, 5, 0 }, DisplayName = "the last member, after a block: the blank line before it goes")]
+    public void InTheFilesOwnModule_TheLinesOfABlockStay(string layout, int[] expected)
+    {
+        var (parse, removed) = Of(layout, endsWithALineEnd: true);
+
+        var ranges = LineEdits.WithTheBlankLinesTheyLeave(parse, removed);
+
+        Assert.AreEqual(new SourceRange(expected[0], expected[1], expected[2], expected[3]), ranges.Single());
     }
 
     [TestMethod]

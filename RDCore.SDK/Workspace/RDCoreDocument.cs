@@ -91,6 +91,9 @@ public sealed record class RDCoreDocument(Uri File, ModuleParseResult Parse)
             LineEnding = Parse.LineEnding,
             Designer = block is null ? Parse.Designer : null,
             BlockRange = block?.Range,
+            BlockLines = block is null
+                ? [.. Parse.BlockModules.Select(each => new SourceRange(new SourcePosition(headerComments[each], 0), each.Range.End))]
+                : [],
         };
     }
 
