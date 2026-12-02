@@ -60,7 +60,9 @@ public record class CompileErrorDto(RDCoreDiagnosticCode Code, SourceLocation Lo
 /// </summary>
 /// <param name="Node">The expression.</param>
 /// <param name="Location">Where it is written.</param>
-/// <param name="DeclaredType">The name of its declared type, or <see langword="null"/> when it is an error.</param>
+/// <param name="DeclaredType">
+/// The name of its declared type, or of its elements' type for an array (<see cref="DeclaredTypeKinds.NameOf"/>); <see langword="null"/> when it is an error.
+/// </param>
 /// <param name="Classification">What it names.</param>
 /// <param name="Binding">The address of the symbol it refers to, when it resolved to one.</param>
 /// <param name="Flags">What else is the case of it.</param>
@@ -128,7 +130,7 @@ public record class ExpressionFactDto(
     public static ExpressionFactDto From(ExpressionFact fact)
     {
         var (kind, isArray) = DeclaredTypeKinds.Of(fact.DeclaredType);
-        return new(fact.Node, fact.Location, fact.DeclaredType?.Name, fact.Classification, fact.Binding?.Uri, fact.Flags,
+        return new(fact.Node, fact.Location, DeclaredTypeKinds.NameOf(fact.DeclaredType), fact.Classification, fact.Binding?.Uri, fact.Flags,
             fact.Error is null ? null : CompileErrorDto.From(fact.Error), fact.Creates, kind, isArray, fact.ConstantValue,
             fact.Accessors, fact.LetValueType?.Name, fact.DefaultMember, fact.IsLetCoerced, DeclaredTypeKinds.Of(fact.LetValueType).Kind, fact.NativeCall,
             fact.SetCoercion, fact.StringForm);
