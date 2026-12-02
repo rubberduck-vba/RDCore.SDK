@@ -10,7 +10,7 @@ namespace RDCore.SDK.Extensibility;
 /// <see cref="RDCorePlatformRequests"/>).
 /// </summary>
 /// <remarks>
-/// The server app of an extension (<see cref="Server.RDCoreServerApp"/> as <see cref="Platform.CoreServerComponent.Extension"/>) registers
+/// The server app of an extension (<see cref="Server.RDCoreServerApp"/> as <see cref="Client.CoreServerComponent.Extension"/>) registers
 /// <see cref="LanguageServerPlatformRequests"/> as this service, for its handlers and verbs to be made with.
 /// </remarks>
 public interface IPlatformRequests
