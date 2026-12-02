@@ -2,6 +2,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
+using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Semantics;
 
@@ -95,6 +96,10 @@ public static class LineEdits
     /// and ends before its end line (<see cref="ModuleParseResult.BlockRange"/>). For the file's own module, a block before or after the lines is written
     /// there, as code is: one blank line stays between the block and what is left.
     /// </para>
+    /// <para>
+    /// The lines of an <c>#If</c> block's directives are written. Lines in a branch of the block start and end where the branch does, at the directives
+    /// before and after it (<strong>MS-VBAL §3.4</strong>), as lines of a module start and end where the module does.
+    /// </para>
     /// </remarks>
     /// <param name="parse">The parse of the module the lines are in.</param>
     /// <param name="lines">
@@ -112,7 +117,17 @@ public static class LineEdits
             return ordered;
         }
 
-        var written = WrittenNodes(parse).Where(node => node.SourceLocation.Range.Start != node.SourceLocation.Range.End).ToArray();
+        // an #If block and its branches span the lines between their directives, which are written where the directives are: the lines of each block's
+        // directives, its #If, each #ElseIf, its #Else and its #End If, in order.
+        var ifBlocks = parse.PrecompilerTrivia.SelectMany(root => root.Descendants()).OfType<PrecompilerIfBlockStatementNode>()
+            .Select(DirectiveLinesOf)
+            .ToArray();
+        var directives = ifBlocks.SelectMany(lines => lines).ToHashSet();
+        var written = WrittenNodes(parse)
+            .Where(node => node.SourceLocation.Range.Start != node.SourceLocation.Range.End
+                && node is not (PrecompilerTriviaNode or PrecompilerIfBlockStatementNode
+                    or PrecompilerElseIfBlockStatementNode or PrecompilerElseBlockStatementNode))
+            .ToArray();
         var end = EndOfText(parse);
 
         // a line of the module that a line end ends, with nothing written on it. In a file of blocks, a block's header and end lines belong to no module, and
@@ -121,10 +136,10 @@ public static class LineEdits
         bool IsTheModules(int line) => parse.BlockRange is { } block
             ? line > block.Start.Line && line < block.End.Line
             : !notItsLines.Any(range => line >= range.Start.Line && line <= range.End.Line);
-        bool IsBlank(int line) => line >= 0 && line < end.Line && IsTheModules(line) && On(written, line).Length == 0;
+        bool IsBlank(int line) => line >= 0 && line < end.Line && IsTheModules(line) && !directives.Contains(line) && On(written, line).Length == 0;
 
         // where the module's lines start: a block's module's after its header, which the comments above it come before.
-        var start = parse.BlockRange is { } own ? new SourcePosition(own.Start.Line + 1, 0) : SourcePosition.Zero;
+        var start = parse.BlockRange is { } own ? own.Start.Line + 1 : 0;
 
         var merged = new List<SourceRange> { ordered[0] };
         foreach (var range in ordered.Skip(1))
@@ -144,10 +159,18 @@ public static class LineEdits
         {
             var first = range.Start.Line;
             var endsALine = range.End.Character == 0 && range.End.Line < end.Line;
-            var atTheStart = !written.Any(node => node.SourceLocation.Range.Start >= start && node.SourceLocation.Range.Start < new SourcePosition(first, 0))
-                && !notItsLines.Any(other => other.End.Line < first);
-            var atTheEnd = (!endsALine || !written.Any(node => node.SourceLocation.Range.End > range.End))
-                && !notItsLines.Any(other => endsALine && other.Start.Line >= range.End.Line);
+
+            // a branch of an #If block that holds the lines is where they start and end, as a module is: from the directive before them to the one after.
+            var around = ifBlocks.Where(lines => lines[0] < first && lines[^1] >= range.End.Line).ToArray();
+            var from = Math.Max(start, around.SelectMany(lines => lines.Where(line => line < first)).DefaultIfEmpty(-1).Max() + 1);
+            var to = around.SelectMany(lines => lines.Where(line => line >= range.End.Line)).DefaultIfEmpty(int.MaxValue).Min();
+            var atTheStart = !written.Any(node => node.SourceLocation.Range.Start.Line >= from && node.SourceLocation.Range.Start.Line < first)
+                && !directives.Any(line => line >= from && line < first)
+                && !notItsLines.Any(other => other.End.Line >= from && other.End.Line < first);
+            var atTheEnd = !endsALine
+                || !written.Any(node => node.SourceLocation.Range.End > range.End && node.SourceLocation.Range.Start.Line < to)
+                    && !directives.Any(line => line >= range.End.Line && line < to)
+                    && !notItsLines.Any(other => other.Start.Line >= range.End.Line && other.Start.Line < to);
             var blankBefore = IsBlank(first - 1);
             var blankAfter = endsALine && IsBlank(range.End.Line);
 
@@ -274,6 +297,17 @@ public static class LineEdits
 
         var procedureFollows = On(WrittenNodes(parse).ToArray(), at.Line).Length > 0;
         return SyntaxEdits.Insert(at, string.Concat(lines.Select(line => line + parse.LineEnding)) + (procedureFollows ? parse.LineEnding : string.Empty));
+    }
+
+    // the lines of an #If block's directives, in order: its #If, each #ElseIf, its #Else, and its #End If, the last line the block has characters on.
+    private static int[] DirectiveLinesOf(PrecompilerIfBlockStatementNode block)
+    {
+        var range = block.SourceLocation.Range;
+        var endIf = range.End.Character == 0 && range.End.Line > range.Start.Line ? range.End.Line - 1 : range.End.Line;
+        return [range.Start.Line,
+            .. block.Children.Where(child => child is PrecompilerElseIfBlockStatementNode or PrecompilerElseBlockStatementNode)
+                .Select(child => child.SourceLocation.Range.Start.Line),
+            endIf];
     }
 
     // the nodes that have characters on a line.

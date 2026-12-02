@@ -66,10 +66,28 @@ public sealed class LineEditsBlankLinesTests
 
         var end = endsWithALineEnd ? new SourcePosition(layout.Length, 0) : new SourcePosition(layout.Length - 1, LineLength);
         SourceRange? block = layout.Contains('H') ? new SourceRange(layout.IndexOf('H'), 0, layout.IndexOf('E'), LineLength) : null;
+
+        // an #If block from I to F, its #Else at L, as the parser has it: each node from the start of its directive's line to the start of the line after.
+        SyntaxNode[] ifBlocks = [];
+        if (layout.IndexOf('I') is var ifLine and >= 0 && layout.IndexOf('F') is var endIfLine)
+        {
+            var elseLine = layout.IndexOf('L');
+            var bodyEnd = elseLine >= 0 ? elseLine : endIfLine;
+            SyntaxNode[] branches =
+            [
+                new PrecompilerInlineIfStatementNode(Id(), At(ifLine, 0, ifLine + 1, 0), []),
+                new PrecompilerTriviaNode(Id(), At(ifLine + 1, 0, bodyEnd, 0), [], string.Empty),
+                .. elseLine >= 0 ? [new PrecompilerElseBlockStatementNode(Id(), At(elseLine, 0, endIfLine, 0), [])] : Array.Empty<SyntaxNode>(),
+            ];
+            var ifBlock = new PrecompilerIfBlockStatementNode(Id(), At(ifLine, 0, endIfLine + 1, 0), [.. branches]);
+            ifBlocks = [new PrecompilerTriviaNode(Id(), At(0, 0, end.Line, end.Character), [ifBlock], string.Empty)];
+        }
+
         var parse = new ModuleParseResult
         {
             SyntaxTree = new ModuleNode(Id(), new SourceLocation { Uri = Module, Range = new SourceRange(SourcePosition.Zero, end) }, [.. nodes]),
             Trivia = [.. comments],
+            PrecompilerTrivia = [.. ifBlocks],
             LineEnding = "\r\n",
             BlockRange = ofTheBlock ? block : null,
             BlockLines = !ofTheBlock && block is { } lines ? [lines] : [],
@@ -142,6 +160,22 @@ public sealed class LineEditsBlankLinesTests
     [DataRow("HBE_X_M", new[] { 4, 0, 6, 0 }, DisplayName = "after a block, before a member: one blank line stays")]
     [DataRow("HBE_X", new[] { 3, 0, 5, 0 }, DisplayName = "the last member, after a block: the blank line before it goes")]
     public void InTheFilesOwnModule_TheLinesOfABlockStay(string layout, int[] expected)
+    {
+        var (parse, removed) = Of(layout, endsWithALineEnd: true);
+
+        var ranges = LineEdits.WithTheBlankLinesTheyLeave(parse, removed);
+
+        Assert.AreEqual(new SourceRange(expected[0], expected[1], expected[2], expected[3]), ranges.Single());
+    }
+
+    // a branch of an #If block starts and ends at its directives, as a module does; the blank lines in it are blank, though the block spans them.
+    [TestMethod]
+    [DataRow("MIX_MF_M", new[] { 2, 0, 4, 0 }, DisplayName = "the first member of a branch: the blank line after it goes")]
+    [DataRow("MIM_XF_M", new[] { 3, 0, 5, 0 }, DisplayName = "the last member of a branch: the blank line before it goes, the #End If stays")]
+    [DataRow("MIM_X_MF", new[] { 4, 0, 6, 0 }, DisplayName = "between two members of a branch: the blank line after it goes, one stays")]
+    [DataRow("MIM_XL_MF", new[] { 3, 0, 5, 0 }, DisplayName = "the last member before the #Else: the blank line before it goes, the #Else stays")]
+    [DataRow("MIMF_X_M", new[] { 5, 0, 7, 0 }, DisplayName = "after an #If block: the block is written before it, one blank line stays")]
+    public void InABranchOfAnIfBlock_TheBranchStartsAndEndsAtItsDirectives(string layout, int[] expected)
     {
         var (parse, removed) = Of(layout, endsWithALineEnd: true);
 
