@@ -393,9 +393,9 @@ public abstract class AppHost<TApp>() : IDisposable
     /// client's.
     /// </para>
     /// <para>
-    /// Once the application has run, <see cref="ProcessWatchdog"/> is armed with the exit code before this host is disposed. The shutdown is bounded and
-    /// returns promptly; the watchdog ends the process if a background thread that does not stop (a logger's, a connection's) keeps it alive past it. An
-    /// exception the disposal throws is written to the standard error, and the exit code stays the run's.
+    /// Once the application has run, <see cref="ProcessWatchdog"/> is armed with the exit code before this host is disposed: if a background thread that
+    /// does not stop (a logger's, a connection's) keeps the process alive 10 seconds later, the watchdog ends it with that code. An exception the disposal
+    /// throws is written to the standard error, and the exit code stays the run's.
     /// </para>
     /// </remarks>
     /// <param name="args">The process's command-line arguments.</param>
