@@ -122,7 +122,7 @@ public sealed class LineEditsBlankLinesTests
         CollectionAssert.AreEqual(new[] { new SourceRange(2, 0, 4, 0), new SourceRange(5, 0, 7, 0) }, ranges.ToArray());
     }
 
-    // a block's header and end lines are no module's: they are never blank, and they are the start and the end of the block's module.
+    // a block's header and end lines belong to no module: they are never blank, and they are the start and the end of the block's module.
     [TestMethod]
     [DataRow("BHX_MEB", new[] { 2, 0, 4, 0 }, DisplayName = "the first member of a block: the blank line after it goes, the header stays")]
     [DataRow("BHM_XEB", new[] { 3, 0, 5, 0 }, DisplayName = "the last member of a block: the blank line before it goes, the end line stays")]

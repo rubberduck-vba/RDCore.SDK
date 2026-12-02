@@ -90,8 +90,8 @@ public static class LineEdits
     /// so it stays.
     /// </para>
     /// <para>
-    /// In a file of blocks, only the module's own lines are blank (<see cref="Workspace.RDCoreDocument.ParseOf"/>): a block's header and end lines are no
-    /// module's, and a block's lines are not its file's own module's (<see cref="ModuleParseResult.BlockLines"/>). A block's module starts after its header
+    /// In a file of blocks, only the module's own lines are blank (<see cref="Workspace.RDCoreDocument.ParseOf"/>): a block's header and end lines belong to
+    /// no module, and a block's lines are not its file's own module's (<see cref="ModuleParseResult.BlockLines"/>). A block's module starts after its header
     /// and ends before its end line (<see cref="ModuleParseResult.BlockRange"/>). For the file's own module, a block before or after the lines is written
     /// there, as code is: one blank line stays between the block and what is left.
     /// </para>
@@ -115,7 +115,7 @@ public static class LineEdits
         var written = WrittenNodes(parse).Where(node => node.SourceLocation.Range.Start != node.SourceLocation.Range.End).ToArray();
         var end = EndOfText(parse);
 
-        // a line of the module that a line end ends, with nothing written on it. In a file of blocks, a block's header and end lines are no module's, and
+        // a line of the module that a line end ends, with nothing written on it. In a file of blocks, a block's header and end lines belong to no module, and
         // the lines of a block are not its file's own module's, though nothing of that module is written on them.
         var notItsLines = parse.BlockLines.Concat(parse.BlockModules.Select(block => block.Range)).ToArray();
         bool IsTheModules(int line) => parse.BlockRange is { } block
