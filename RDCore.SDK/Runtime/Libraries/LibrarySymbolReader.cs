@@ -611,10 +611,13 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit = true)
                 continue;
             }
 
-            builder.Add(new VBParameterSymbol(
+            var parameter = new VBParameterSymbol(
                 workspaceRoot, memberUri, description.Name, SourceRange.Empty, SourceRange.Empty,
                 description.IsByVal ? ParameterKind.ExplicitByVal : ParameterKind.ExplicitByRef,
-                types.Resolve(description.Type, library), description.IsOptional, DefaultValueOf(description, memberUri)));
+                types.Resolve(description.Type, library), description.IsOptional, DefaultValueOf(description, memberUri));
+
+            // a parameter given the name of a procedure that the member calls by it: a rename of the procedure renames it in a string given to the parameter.
+            builder.Add(description.IsProcedureName ? (VBParameterSymbol)parameter.With(SymbolProperties.ProcedureName, true) : parameter);
         }
 
         return builder.ToImmutable();

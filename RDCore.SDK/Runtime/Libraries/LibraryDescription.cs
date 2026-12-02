@@ -109,6 +109,48 @@ public sealed record class LibraryDescription
     }
 
     /// <summary>
+    /// This description, with what <paramref name="replaced"/> states that a type library cannot: each parameter that is given the name of a procedure there
+    /// (<see cref="ParameterDescription.IsProcedureName"/>) is given one here, matched by its class's name, its member's name and kind, and its own name,
+    /// ignoring case.
+    /// </summary>
+    /// <remarks>
+    /// Call it on a description exported from a type library that replaces the file of an earlier export, as <see cref="KeepingDesignTimeOnly"/> is.
+    /// </remarks>
+    /// <param name="replaced">The description this one replaces; <see langword="null"/> for none, which leaves this one as it is.</param>
+    /// <param name="lost">
+    /// The parameters that are given the name of a procedure in <paramref name="replaced"/> and that this description does not declare, as
+    /// <c>Class.Member(Parameter)</c>, sorted; empty when none.
+    /// </param>
+    /// <returns>The description, with the parameters that are given the name of a procedure in <paramref name="replaced"/> stated as such.</returns>
+    public LibraryDescription KeepingProcedureNames(LibraryDescription? replaced, out IReadOnlyList<string> lost)
+    {
+        if (replaced is null)
+        {
+            lost = [];
+            return this;
+        }
+
+        var stated = replaced.Classes
+            .SelectMany(owner => owner.Members.SelectMany(member => member.Parameters.Where(parameter => parameter.IsProcedureName)
+                .Select(parameter => (Key: KeyOf(owner, member, parameter), Shown: $"{owner.Name}.{member.Name}({parameter.Name})"))))
+            .ToDictionary(entry => entry.Key, entry => entry.Shown, StringComparer.OrdinalIgnoreCase);
+        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        ImmutableArray<ClassDescription> classes = [.. Classes.Select(owner => owner with
+        {
+            Members = [.. owner.Members.Select(member => member with
+            {
+                Parameters = [.. member.Parameters.Select(parameter => KeyOf(owner, member, parameter) is var key && stated.ContainsKey(key) && kept.Add(key)
+                    ? parameter with { IsProcedureName = true }
+                    : parameter)],
+            })],
+        })];
+
+        lost = [.. stated.Where(entry => !kept.Contains(entry.Key)).Select(entry => entry.Value).Order(StringComparer.OrdinalIgnoreCase)];
+        return this with { Classes = classes };
+    }
+
+    /// <summary>
     /// This description, with what <paramref name="replaced"/> states that a type library cannot: the members each hidden default member stands for
     /// (<see cref="MemberDescription.WrittenAs"/>), taken from the member of <paramref name="replaced"/> of the same class, name and kind, ignoring case.
     /// </summary>
@@ -148,6 +190,9 @@ public sealed record class LibraryDescription
 
     // the accessors of a property share its name: the kind tells them apart.
     private static string KeyOf(ClassDescription owner, MemberDescription member) => $"{owner.Name}.{member.Name}/{member.Kind}";
+
+    private static string KeyOf(ClassDescription owner, MemberDescription member, ParameterDescription parameter)
+        => $"{KeyOf(owner, member)}({parameter.Name})";
 }
 
 /// <summary>
@@ -490,6 +535,18 @@ public sealed record class ParameterDescription
 
     /// <summary>Whether it is a <c>ParamArray</c>.</summary>
     public bool IsParamArray { get; init; }
+
+    /// <summary>
+    /// Whether the parameter is given, as a string, the name of a procedure that its member calls by that name: Excel's <c>Application.Run</c> is given it
+    /// in <c>Macro</c>, Word's in <c>MacroName</c>, and the <c>Property Let</c> of an <c>OnAction</c> in <c>Value</c>. A rename of the procedure renames
+    /// it in a string given to the parameter.
+    /// </summary>
+    /// <remarks>
+    /// A type library cannot state it, so it is stated in the file (<c>"isProcedureName": true</c>), which a description exported again keeps through
+    /// <see cref="LibraryDescription.KeepingProcedureNames"/>, and is left out where it is <see langword="false"/>. A file states it from format version 8
+    /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
+    /// </remarks>
+    public bool IsProcedureName { get; init; }
 }
 
 /// <summary>
