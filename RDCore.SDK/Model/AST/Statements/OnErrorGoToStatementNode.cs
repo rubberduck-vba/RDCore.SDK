@@ -29,8 +29,8 @@ public record class OnErrorGoToStatementNode(SyntaxNodeId Identity, SourceLocati
     /// </summary>
     /// <remarks>
     /// A number is an <c>Integer</c>, <c>Long</c> or <c>LongLong</c> literal, or the negation of one: a line number is an <c>INTEGER</c> token
-    /// (<strong>MS-VBAL §5.4.1.1</strong>), and <c>-1</c> is written with a minus. A <c>Double</c> literal such as <c>0#</c> is a label the procedure has to define.
-    /// A computed view over <see cref="LabelExpression"/>, ignored on the wire.
+    /// (<strong>MS-VBAL §5.4.1.1</strong>), and <c>-1</c> is written with a minus. A <c>Double</c> literal such as <c>0#</c> is a label the procedure has
+    /// to define. A computed view over <see cref="LabelExpression"/>, ignored on the wire.
     /// </remarks>
     [JsonIgnore]
     public OnErrorGoToBehavior Behavior => NumberOf(LabelExpression) switch
