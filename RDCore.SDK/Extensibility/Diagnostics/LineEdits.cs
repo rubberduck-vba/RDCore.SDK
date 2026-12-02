@@ -64,6 +64,84 @@ public static class LineEdits
     }
 
     /// <summary>
+    /// The ranges a fix removes to remove whole lines (<see cref="WholeLinesOf(ModuleParseResult, SourceRange)"/>), with the blank lines next to them that
+    /// would otherwise be left behind: once they are removed, the module reads as if the lines had never been written, such as a member removed with its
+    /// blank lines.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A blank line is one that nothing the parse has a range for is written on. Ranges that only blank lines separate are merged into one, with those
+    /// blank lines. Then, for each merged range:
+    /// </para>
+    /// <list type="table">
+    /// <listheader><term>Where the lines are</term><description>The blank lines removed with them</description></listheader>
+    /// <item>
+    /// <term>At the start or the end of the module: nothing is written before them, or nothing after them</term>
+    /// <description>The blank line directly before them and the blank line directly after them.</description>
+    /// </item>
+    /// <item>
+    /// <term>Between a blank line directly before them and a blank line directly after them</term>
+    /// <description>The blank line after them: one blank line stays between what was before them and what was after them.</description>
+    /// </item>
+    /// <item><term>Anywhere else</term><description>None.</description></item>
+    /// </list>
+    /// <para>
+    /// No other blank line is removed, and a comment is not blank. The last line of a text that does not end with a line end has no line end to remove,
+    /// so it stays.
+    /// </para>
+    /// </remarks>
+    /// <param name="parse">The parse of the module the lines are in.</param>
+    /// <param name="lines">
+    /// The ranges of the whole lines to remove, each one from the start of a line to the start of the line after its last, or to the end of the text
+    /// (<see cref="WholeLinesOf(ModuleParseResult, SourceRange)"/>).
+    /// </param>
+    /// <returns>
+    /// The ranges to remove, in the order of where they start; the given ranges, in that order, when the parse has no syntax tree.
+    /// </returns>
+    public static IReadOnlyList<SourceRange> WithTheBlankLinesTheyLeave(ModuleParseResult parse, IEnumerable<SourceRange> lines)
+    {
+        var ordered = lines.OrderBy(range => range.Start).ToList();
+        if (parse.SyntaxTree is null || ordered.Count == 0)
+        {
+            return ordered;
+        }
+
+        var written = WrittenNodes(parse).Where(node => node.SourceLocation.Range.Start != node.SourceLocation.Range.End).ToArray();
+        var end = EndOfText(parse);
+
+        // a line that a line end ends, with nothing written on it.
+        bool IsBlank(int line) => line >= 0 && line < end.Line && On(written, line).Length == 0;
+
+        var merged = new List<SourceRange> { ordered[0] };
+        foreach (var range in ordered.Skip(1))
+        {
+            var last = merged[^1];
+            if (last.End.Character == 0 && Enumerable.Range(last.End.Line, Math.Max(0, range.Start.Line - last.End.Line)).All(IsBlank))
+            {
+                merged[^1] = new SourceRange(last.Start, range.End > last.End ? range.End : last.End);
+            }
+            else
+            {
+                merged.Add(range);
+            }
+        }
+
+        return [.. merged.Select(range =>
+        {
+            var first = range.Start.Line;
+            var endsALine = range.End.Character == 0 && range.End.Line < end.Line;
+            var atTheStart = !written.Any(node => node.SourceLocation.Range.Start < new SourcePosition(first, 0));
+            var atTheEnd = !endsALine || !written.Any(node => node.SourceLocation.Range.End > range.End);
+            var blankBefore = IsBlank(first - 1);
+            var blankAfter = endsALine && IsBlank(range.End.Line);
+
+            return new SourceRange(
+                blankBefore && (atTheStart || atTheEnd) ? new SourcePosition(first - 1, 0) : range.Start,
+                blankAfter && (atTheStart || atTheEnd || blankBefore) ? new SourcePosition(range.End.Line + 1, 0) : range.End);
+        })];
+    }
+
+    /// <summary>
     /// Lines of their own, written before the line a node starts on.
     /// </summary>
     /// <param name="parse">The parse of the module the node is in.</param>
