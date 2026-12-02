@@ -68,7 +68,8 @@ public sealed class ClientCapabilityGateTests
         foreach (var refused in new[] { listing, calling })
         {
             Assert.AreEqual(ErrorCodes.RequestFailed, refused.ErrorCode);
-            Assert.AreEqual("The client did not advertise the 'AssistantTools' platform capability.", refused.Message);
+            // the message is in the language of the user interface, whichever it is here: it names the capability in any of them.
+            StringAssert.Contains(refused.Message, nameof(AssistantTools));
         }
     }
 
