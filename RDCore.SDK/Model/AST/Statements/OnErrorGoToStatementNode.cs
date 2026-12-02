@@ -14,7 +14,7 @@ namespace RDCore.SDK.Model.AST.Statements;
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
 /// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
 /// <param name="LabelExpression">
-/// Whatever expression followed <c>GoTo</c>: a label, or one of the two numbers that are not one. <see cref="Behavior"/> says which.
+/// Whatever expression followed <c>GoTo</c>: a label, or the number <c>0</c> or <c>-1</c>, which names no label. <see cref="Behavior"/> says which.
 /// </param>
 /// <param name="IsLocal">
 /// <c>true</c> when the statement is written <c>On Local Error</c>, the archaic form of <c>On Error</c> (<strong>MS-VBAL §5.4.4.1</strong>): every error is local to the
