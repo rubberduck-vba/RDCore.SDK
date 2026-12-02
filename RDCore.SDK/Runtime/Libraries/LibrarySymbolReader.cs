@@ -11,6 +11,7 @@ using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace RDCore.SDK.Runtime.Libraries;
@@ -580,14 +581,62 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit = true)
     public static string ExternalTargetOf(LibraryDescription library, ModuleDescription owner, MemberDescription member)
         => ExternalTargetOf(library.Name, owner.Name, member);
 
-    private static string ExternalTargetOf(string library, string owner, MemberDescription member)
-        => $"{library}.{owner}.{member.Name}/{member.Kind switch
+    /// <summary>
+    /// Reads the key a member of a library carries as <see cref="SymbolProperties.ExternalTarget"/>, in the format
+    /// <see cref="ExternalTargetOf(LibraryDescription, ClassDescription, MemberDescription)"/> writes it.
+    /// </summary>
+    /// <remarks>
+    /// The key is read from its end: a name of a member or of its owner has no <c>.</c>, and the library's name is all that comes before them.
+    /// </remarks>
+    /// <param name="key">The key; <see langword="null"/> for a member that carries none.</param>
+    /// <param name="target">The member the key names; <see langword="null"/> when the method returns <see langword="false"/>.</param>
+    /// <returns><see langword="false"/> for a key that is not in that format, such as one of the standard library's or of a type library's.</returns>
+    public static bool TryParseExternalTarget(string? key, [NotNullWhen(true)] out ExternalLibraryTarget? target)
+    {
+        target = null;
+        var slash = key?.LastIndexOf('/') ?? -1;
+        if (key is null || slash < 1 || KindOf(key[(slash + 1)..]) is not { } kind)
         {
-            MemberKind.PropertyGet => "get",
-            MemberKind.PropertyLet => "let",
-            MemberKind.PropertySet => "set",
-            _ => "method",
-        }}";
+            return false;
+        }
+
+        var memberDot = key.LastIndexOf('.', slash - 1);
+        var ownerDot = memberDot < 1 ? -1 : key.LastIndexOf('.', memberDot - 1);
+        if (ownerDot < 1 || memberDot - ownerDot < 2 || slash - memberDot < 2)
+        {
+            return false;
+        }
+
+        target = new ExternalLibraryTarget(key[..ownerDot], key[(ownerDot + 1)..memberDot], key[(memberDot + 1)..slash], kind);
+        return true;
+    }
+
+    private static string ExternalTargetOf(string library, string owner, MemberDescription member)
+        => $"{library}.{owner}.{member.Name}/{TextOf(member.Kind switch
+        {
+            MemberKind.PropertyGet => ExternalTargetKind.Get,
+            MemberKind.PropertyLet => ExternalTargetKind.Let,
+            MemberKind.PropertySet => ExternalTargetKind.Set,
+            _ => ExternalTargetKind.Method,
+        })}";
+
+    // the kind as the key writes it, and back: one switch each way, so that the writer and the reader cannot disagree.
+    private static string TextOf(ExternalTargetKind kind) => kind switch
+    {
+        ExternalTargetKind.Get => "get",
+        ExternalTargetKind.Let => "let",
+        ExternalTargetKind.Set => "set",
+        _ => "method",
+    };
+
+    private static ExternalTargetKind? KindOf(string text) => text switch
+    {
+        "method" => ExternalTargetKind.Method,
+        "get" => ExternalTargetKind.Get,
+        "let" => ExternalTargetKind.Let,
+        "set" => ExternalTargetKind.Set,
+        _ => null,
+    };
 
     private ImmutableArray<VBParameterSymbol> ReadParameters(
         LibraryDescription library, ImmutableArray<ParameterDescription> descriptions, Uri memberUri, bool withMe, TypeNames types)
