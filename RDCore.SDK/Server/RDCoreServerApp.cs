@@ -393,6 +393,13 @@ public abstract class RDCoreServerApp(
             ConfigureServices(services);
         });
 
+        // a server whose services hold a catalog of assistant tools serves them, to a client that advertises them, and declares them as it is initialized.
+        if (serverOptions.Services.Any(service => service.ServiceType == typeof(Assistant.AssistantToolCatalog))
+            || ExternalServices?.GetService<Assistant.AssistantToolCatalog>() is not null)
+        {
+            serverOptions.WithHandler<Assistant.ToolsListHandler>().WithHandler<Assistant.ToolsCallHandler>();
+        }
+
         LogIfEnabled(LogLevel.Information, TraceMessages.LanguageServerConfigurationCompleted);
     }
 

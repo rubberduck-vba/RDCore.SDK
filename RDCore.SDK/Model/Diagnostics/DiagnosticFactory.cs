@@ -6,6 +6,7 @@ using RDCore.SDK.Model.Errors;
 using RDCore.SDK.Model.Errors.Abstract;
 using RDCore.SDK.Server.ProtocolExtensions;
 using RDCore.SDK.Extensibility.Diagnostics;
+using System.Reflection;
 
 namespace RDCore.SDK.Model.Diagnostics;
 
@@ -65,8 +66,22 @@ public interface ICoreDiagnosticsFactory
     Diagnostic FromAnalyzerFinding(AnalyzerFinding finding);
 }
 
+/// <summary>
+/// Makes the platform's diagnostics, and those of an extension's analyzers.
+/// </summary>
 public class DiagnosticFactory : ICoreDiagnosticsFactory
 {
+    /// <summary>
+    /// The factory of the diagnostics of an extension: of the prefix its assembly declares (<see cref="DiagnosticPrefixAttribute"/>), or of none.
+    /// </summary>
+    /// <param name="assembly">The extension's assembly.</param>
+    /// <returns>A factory whose <see cref="DeclaredPrefix"/> is the assembly's.</returns>
+    public static DiagnosticFactory DeclaredBy(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        return new() { DeclaredPrefix = assembly.GetCustomAttribute<DiagnosticPrefixAttribute>() };
+    }
+
     /// <summary>
     /// The prefix that the extension making the diagnostics declares (<see cref="DiagnosticPrefixAttribute"/>): a finding of that prefix links to the
     /// extension's page of its code (<see cref="DiagnosticPrefixAttribute.HelpBaseUri"/>). <see langword="null"/>, as for the core extension, whose codes all
