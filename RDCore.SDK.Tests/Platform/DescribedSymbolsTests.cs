@@ -66,7 +66,8 @@ public sealed class DescribedSymbolsTests
         var symbol = SymbolUri.Member(Procedure, "count");
         var fact = new DeclarationFactDto(
             symbol, "count", DeclarationKind.Variable, AccessModifier.Implicit, IsImplicit: true, new SourceLocation(Module, Range), new DeclarationReferences(2, 1, 0),
-            Role: DeclarationRole.InterfaceImplementation, Hides: new HiddenDeclaration(SymbolUri.Member(Module, "count"), "Module1.count"),
+            Role: DeclarationRole.InterfaceImplementation,
+            Hides: new HiddenDeclaration(SymbolUri.Member(Module, "count"), "Module1.count", DescribedSymbolKind.Variable),
             AutoInstantiates: SymbolUri.Module(Root, "Class1"));
 
         var described = Description(symbol).WithFacts(fact);

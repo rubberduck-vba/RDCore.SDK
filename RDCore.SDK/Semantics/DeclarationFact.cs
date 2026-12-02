@@ -2,6 +2,7 @@ using RDCore.SDK.Model;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime;
 using System.Collections.Immutable;
 
@@ -390,4 +391,8 @@ public sealed record class DeclarationFact(
 /// </summary>
 /// <param name="Symbol">The identity of the declaration hidden.</param>
 /// <param name="QualifiedName">Its name, after the module or the library that declares it: <c>Module1.Count</c>, <c>VBA.Strings.Left</c>.</param>
-public sealed record class HiddenDeclaration(Uri Symbol, string QualifiedName);
+/// <param name="Kind">
+/// What it is (<see cref="DescribedSymbols.KindOf"/>): a class module, a property, a procedure of a library. The declaration that hides it is often named
+/// exactly like it, and its kind is what tells the two apart: a property <c>PlayerFactory</c> hides the class <c>PlayerFactory</c>.
+/// </param>
+public sealed record class HiddenDeclaration(Uri Symbol, string QualifiedName, DescribedSymbolKind Kind);
