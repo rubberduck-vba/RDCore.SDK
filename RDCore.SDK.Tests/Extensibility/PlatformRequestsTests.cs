@@ -15,8 +15,8 @@ namespace RDCore.Tests.Extensibility;
 /// <summary>
 /// What an extension sends the language server (<see cref="IPlatformRequests"/>): its run sessions (<see cref="RunProcedureSessions"/>), each request naming
 /// the session the language server opened, closed once and never with a cancelled run; the reports of one library
-/// (<see cref="HostRunSessionExecuteResult.ReportsOf"/>); and the workspace's modules (<see cref="WorkspaceModules.ReadAsync{T}"/>), read on a large-stack thread. Over the wire, a request reaches the language
-/// server and its answer comes back (<see cref="LanguageServerPlatformRequests"/>).
+/// (<see cref="HostRunSessionExecuteResult.ReportsOf"/>); and the workspace's modules (<see cref="WorkspaceModules.ReadAsync{T}"/>), read on a
+/// large-stack thread. Over the wire, a request reaches the language server and its answer comes back (<see cref="LanguageServerPlatformRequests"/>).
 /// </summary>
 [TestClass]
 public sealed class PlatformRequestsTests
