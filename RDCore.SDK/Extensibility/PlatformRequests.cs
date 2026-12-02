@@ -18,8 +18,8 @@ public interface IPlatformRequests
     /// <summary>
     /// Sends the language server a request, and gives its answer.
     /// </summary>
-    /// <typeparam name="TParams">The request.</typeparam>
-    /// <typeparam name="TResult">Its answer.</typeparam>
+    /// <typeparam name="TParams">The type of the request (<see cref="RDCorePlatformRequests"/>).</typeparam>
+    /// <typeparam name="TResult">The type of its answer.</typeparam>
     /// <param name="request">The request.</param>
     /// <param name="token">Cancels the request.</param>
     /// <returns>The language server's answer.</returns>
