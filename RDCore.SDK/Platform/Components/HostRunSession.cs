@@ -123,6 +123,14 @@ public record class HostRunSessionExecuteResult : ExecuteResult
     /// initializes the module again before it runs the next procedure that depends on them. An unhandled error does not reset the session.
     /// </summary>
     public bool SessionReset { get; init; }
+
+    /// <summary>
+    /// What the provider of one library reported during the run, in the order of the calls (<see cref="Reports"/>).
+    /// </summary>
+    /// <param name="library">The library's name (<c>RDTest</c>), in any case.</param>
+    /// <returns>The library's reports; none when it reported nothing.</returns>
+    public IEnumerable<RunReport> ReportsOf(string library)
+        => Reports.Where(report => string.Equals(report.Library, library, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>

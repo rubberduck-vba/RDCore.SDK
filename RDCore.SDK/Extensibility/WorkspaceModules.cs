@@ -14,6 +14,32 @@ public sealed class WorkspaceModules : PlatformService
     /// The method of <see cref="WorkspaceModulesParams"/>.
     /// </summary>
     public const string Method = "rdcore/workspace/modules";
+
+    /// <summary>
+    /// The modules of the projects of the workspace (<see cref="WorkspaceModulesParams"/>), read from the language server's answer on a thread with the
+    /// stack the platform's parse has (<see cref="Platform.LargeStackThread"/>): a module's syntax tree is as deep as its code nests.
+    /// </summary>
+    /// <param name="requests">The extension's requests to the language server.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>Each project of the workspace, the primary one first, with its modules.</returns>
+    public static Task<WorkspaceModulesPayload> ReadAsync(IPlatformRequests requests, CancellationToken token)
+        => ReadAsync(requests, workspace => workspace, token);
+
+    /// <summary>
+    /// What <paramref name="read"/> makes of the modules of the projects of the workspace (<see cref="WorkspaceModulesParams"/>), which are read from the
+    /// language server's answer, and given to it, on a thread with the stack the platform's parse has (<see cref="Platform.LargeStackThread"/>): a walk of a
+    /// module's syntax tree goes as deep as its code nests.
+    /// </summary>
+    /// <typeparam name="T">What is made of the modules.</typeparam>
+    /// <param name="requests">The extension's requests to the language server.</param>
+    /// <param name="read">Makes it, from each project of the workspace, the primary one first, with its modules.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>What <paramref name="read"/> made.</returns>
+    public static async Task<T> ReadAsync<T>(IPlatformRequests requests, Func<WorkspaceModulesPayload, T> read, CancellationToken token)
+    {
+        var answer = await requests.SendAsync<WorkspaceModulesParams, PlatformJsonEnvelope>(new WorkspaceModulesParams(), token);
+        return Platform.LargeStackThread.Run(() => read(answer.Unwrap<WorkspaceModulesPayload>()));
+    }
 }
 
 /// <summary>
