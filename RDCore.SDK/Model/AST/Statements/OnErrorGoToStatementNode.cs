@@ -1,8 +1,5 @@
 ﻿using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.AST.Abstract;
-using RDCore.SDK.Model.AST.Expressions;
-using RDCore.SDK.Model.Values.Bindings;
-using RDCore.SDK.Model.Values.Intrinsic;
 using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Model.AST.Statements;
@@ -28,40 +25,17 @@ public record class OnErrorGoToStatementNode(SyntaxNodeId Identity, SourceLocati
     /// number 0, <see cref="OnErrorGoToBehavior.ClearError"/> when it is -1, otherwise <see cref="OnErrorGoToBehavior.GoToLabel"/>.
     /// </summary>
     /// <remarks>
-    /// A number is an <c>Integer</c>, <c>Long</c> or <c>LongLong</c> literal, or the negation of one: a line number is an <c>INTEGER</c> token
-    /// (<strong>MS-VBAL §5.4.1.1</strong>), and <c>-1</c> is written with a minus. A <c>Double</c> literal such as <c>0#</c> is a label the procedure has
-    /// to define. A computed view over <see cref="LabelExpression"/>, ignored on the wire.
+    /// The number is read as <see cref="LabelExpressions.LineNumberOf"/> reads it, so a <c>Double</c> literal such as <c>0#</c> is a label the procedure
+    /// has to define. MS-VBAL §5.4.4.1 names "the Integer 0"; <c>0&amp;</c> and <c>0^</c> are read as the same number, and disable error handling too.
+    /// A computed view over <see cref="LabelExpression"/>, ignored on the wire.
     /// </remarks>
     [JsonIgnore]
-    public OnErrorGoToBehavior Behavior => NumberOf(LabelExpression) switch
+    public OnErrorGoToBehavior Behavior => LabelExpressions.LineNumberOf(LabelExpression) switch
     {
         0 => OnErrorGoToBehavior.Disable,
         -1 => OnErrorGoToBehavior.ClearError,
         _ => OnErrorGoToBehavior.GoToLabel,
     };
-
-    private static long? NumberOf(ExpressionNode label) => label switch
-    {
-        LiteralExpressionNode literal => IntegralValueOf(literal),
-        VBUnaryOperatorExpressionNode { Token: Tokens.NegationOp, Operand: LiteralExpressionNode literal } => -IntegralValueOf(literal),
-        _ => null,
-    };
-
-    private static long? IntegralValueOf(LiteralExpressionNode literal)
-    {
-        if (!literal.StaticValue.Handle.BindingCapabilities.HasFlag(BindingCapabilities.GetValue))
-        {
-            return null;
-        }
-
-        return literal.StaticValue switch
-        {
-            VBIntegerValue integer => integer.Value,
-            VBLongValue @long => @long.Value,
-            VBLongLongValue longLong => longLong.Value,
-            _ => null,
-        };
-    }
 }
 
 /// <summary>

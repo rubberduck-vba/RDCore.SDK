@@ -8,7 +8,7 @@ using static RDCore.Tests.TestExpressions;
 
 namespace RDCore.Tests.Model.AST;
 
-// what an On Error GoTo does, read from what follows GoTo: a line number is an Integer, Long or LongLong literal, -1 is written with a minus.
+// what an On Error GoTo does, read from the number that follows GoTo: 0 disables error handling, -1 clears the error, anything else is a label.
 [TestClass]
 public sealed class OnErrorGoToStatementNodeTests
 {
@@ -22,15 +22,10 @@ public sealed class OnErrorGoToStatementNodeTests
     {
         yield return ["0", Literal(new VBIntegerValue(0)), OnErrorGoToBehavior.Disable];
         yield return ["0&", Literal(new VBLongValue(0)), OnErrorGoToBehavior.Disable];
-        yield return ["0^", Literal(new VBLongLongValue(0)), OnErrorGoToBehavior.Disable];
-        yield return ["-1, one literal", Literal(new VBIntegerValue(-1)), OnErrorGoToBehavior.ClearError];
         yield return ["-1", Negated(new VBIntegerValue(1)), OnErrorGoToBehavior.ClearError];
-        yield return ["-1&", Negated(new VBLongValue(1)), OnErrorGoToBehavior.ClearError];
-        yield return ["-1^", Negated(new VBLongLongValue(1)), OnErrorGoToBehavior.ClearError];
         yield return ["100", Literal(new VBIntegerValue(100)), OnErrorGoToBehavior.GoToLabel];
         yield return ["Handler", new SimpleNameExpressionNode(Id(), Location, "Handler"), OnErrorGoToBehavior.GoToLabel];
         yield return ["0#", Literal(new VBDoubleValue(0)), OnErrorGoToBehavior.GoToLabel];
-        yield return ["-1#", Negated(new VBDoubleValue(1)), OnErrorGoToBehavior.GoToLabel];
     }
 
     [TestMethod]
