@@ -26,7 +26,7 @@ public record class OnErrorGoToStatementNode(SyntaxNodeId Identity, SourceLocati
     /// </summary>
     /// <remarks>
     /// The number is read as <see cref="LabelExpressions.LineNumberOf"/> reads it, so a <c>Double</c> literal such as <c>0#</c> is a label the procedure
-    /// has to define. MS-VBAL §5.4.4.1 names "the Integer 0"; <c>0&amp;</c> and <c>0^</c> are read as the same number, and disable error handling too.
+    /// has to define. <strong>MS-VBAL §5.4.4.1</strong> names "the Integer 0"; <c>0&amp;</c> and <c>0^</c> are read as the same number, and disable error handling too.
     /// A computed view over <see cref="LabelExpression"/>, ignored on the wire.
     /// </remarks>
     [JsonIgnore]

@@ -12,14 +12,15 @@ namespace RDCore.SDK.Model.AST.Statements;
 public static class LabelExpressions
 {
     /// <summary>
-    /// The number a label operand writes, when it writes one: a line number is an <c>INTEGER</c> token (<strong>MS-VBAL §5.4.1.1</strong>), an
-    /// <c>Integer</c>, <c>Long</c> or <c>LongLong</c> literal, and the negation of one is read too, as <c>On Error GoTo -1</c> is written.
+    /// The number a label operand writes, when it writes one: an <c>Integer</c>, <c>Long</c> or <c>LongLong</c> literal, as a line number's
+    /// <c>INTEGER</c> token is (<strong>MS-VBAL §5.4.1.1</strong>), or the negation of one, as <c>On Error GoTo -1</c> is written.
     /// </summary>
     /// <param name="label">The expression that follows the statement's keyword.</param>
     /// <returns>
     /// The number, negative for a negated literal; <see langword="null"/> for a name, for a literal of another type (<c>0#</c>, a string), and for any other
-    /// expression. A number outside 0 to 2,147,483,647 is no line number a procedure defines: <c>0</c> and <c>-1</c> are what <c>On Error GoTo</c> and
-    /// <c>Resume</c> give a meaning of their own (<see cref="OnErrorGoToStatementNode.Behavior"/>).
+    /// expression. The line numbers a procedure defines are 0 to 2,147,483,647. <c>On Error GoTo</c> and <c>Resume</c> give <c>0</c> a meaning of their
+    /// own (<strong>MS-VBAL §5.4.4.1</strong>, <strong>§5.4.4.2</strong>), and <c>On Error GoTo</c> gives <c>-1</c> one
+    /// (<see cref="OnErrorGoToStatementNode.Behavior"/>).
     /// </returns>
     public static long? LineNumberOf(ExpressionNode label) => label switch
     {
