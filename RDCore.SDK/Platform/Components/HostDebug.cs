@@ -193,8 +193,8 @@ public record class HostDebugGotoParams : IRequest, IRequest<DebugGotoResult>
 public record class HostDebugEditStatusParams : IRequest, IRequest<DebugEditStatusResult>;
 
 /// <summary>
-/// Request for <c>rdcore/host/debug/breakpoints</c>: sets the lines of a module a program that runs under a debugger waits at before it runs them. Replaces the
-/// breakpoints the module had (<see cref="DebugBreakpointsResult"/>).
+/// Request for <c>rdcore/host/debug/breakpoints</c>: sets the lines of a document of a module that a program that runs under a debugger waits at
+/// before it runs them. Replaces the breakpoints the module had in the document (<see cref="DebugBreakpointsResult"/>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -212,7 +212,18 @@ public record class HostDebugBreakpointsParams : IRequest, IRequest<DebugBreakpo
     /// <summary>The programmatic name of the module.</summary>
     public string ModuleName { get; init; } = string.Empty;
 
-    /// <summary>The breakpoints, one per line of the source. None removes the module's breakpoints.</summary>
+    /// <summary>
+    /// The document the lines are of. A module made of parts (<strong>RD-VBAL §5.1</strong>) is written in several documents, each with lines of its own,
+    /// and the breakpoints of its other documents are left as they are.
+    /// </summary>
+    /// <remarks>
+    /// A client that addresses modules and not files, such as the REPL, sends none. The host then takes the lines as those of the one document the module is
+    /// written in. A module written in several documents has no such document: each breakpoint is refused, not verified, with a message that says why, and
+    /// the client is to set them from the module's file.
+    /// </remarks>
+    public Uri? DocumentUri { get; init; }
+
+    /// <summary>The breakpoints, one per line of the document. None removes the module's breakpoints in the document.</summary>
     public IReadOnlyList<HostBreakpointLine> Breakpoints { get; init; } = [];
 }
 
