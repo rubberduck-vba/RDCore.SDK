@@ -179,15 +179,16 @@ public static class AnnotationCompletion
 
     /// <summary>
     /// Where the annotation <see cref="Probe"/> is written on a line of a file: the module whose parse holds it (<see cref="RDCoreDocument.ParseOf"/>), and
-    /// what it binds to there.
+    /// what an annotation written there can annotate.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// It annotates the module where it is written in the module's declarations section, or on the comment lines directly above a block's header
+    /// It can annotate the module where it is written in the module's declarations section, or on the comment lines directly above a block's header
     /// (<see cref="Annotations.GetModuleAnnotations"/>); a member where it is directly above the declaration of a procedure, a <c>Declare</c> or an
     /// <c>Event</c>, and a variable or a constant where it is directly above one of the module's (<see cref="Annotations.GetAnnotations"/>). Directly
-    /// above an <c>Enum</c> or a <c>Type</c>, it annotates no member and no variable. Right above the first procedure it annotates both the module
-    /// and the procedure. It annotates the line below it where nothing but white space is before its comment on its line.
+    /// above an <c>Enum</c> or a <c>Type</c>, it can annotate no member and no variable. Right above the first procedure it can annotate the module or
+    /// the procedure: the place offers the annotations of both, and the one written there annotates one of them, which the annotation says. It annotates
+    /// the line below it where nothing but white space is before its comment on its line.
     /// </para>
     /// <para>
     /// The file's own module is of <paramref name="fileKind"/>, a form when the file has a designer (<see cref="ModuleParseResult.Designer"/>), and a
@@ -296,21 +297,14 @@ public static class AnnotationCompletion
         return new SignatureDescription(label.ToString(), parameters, catalogue.DescriptionOf(annotation, culture));
     }
 
-    // what an annotation of a module's parse binds to, by the binding rules of annotations: the module, and the declaration it is directly above.
+    // what an annotation written where the probe is can annotate there, by where it is written: the module, and the declaration it is directly above. Which
+    // one an annotation written there annotates is the annotation's (Annotations), so a place that admits both offers the annotations of both.
     private static AnnotationTargets TargetsOf(ModuleParseResult parse, AnnotationTriviaNode annotation)
     {
-        var targets = parse.GetModuleAnnotations().Contains(annotation) ? AnnotationTargets.Module : AnnotationTargets.None;
-        foreach (var declaration in parse.SyntaxTree!.Children.Where(child => parse.GetAnnotations(child).Contains(annotation)))
+        var targets = parse.InDeclarationsSection().Contains(annotation) ? AnnotationTargets.Module : AnnotationTargets.None;
+        foreach (var declaration in parse.SyntaxTree!.Children.Where(child => parse.AnnotationsAbove(child).Contains(annotation)))
         {
-            targets |= declaration switch
-            {
-                MemberDeclarationNode { MemberKind: MemberKind.ModuleField } or VariableDeclarationNode or ConstantDeclarationNode
-                    => AnnotationTargets.Variable,
-                MemberDeclarationNode { MemberKind: MemberKind.Enum or MemberKind.UserDefinedType or MemberKind.UserDefinedTypeField }
-                    => AnnotationTargets.None,
-                MemberDeclarationNode => AnnotationTargets.Member,
-                _ => AnnotationTargets.None,
-            };
+            targets |= Annotations.TargetOf(declaration);
         }
 
         return targets;

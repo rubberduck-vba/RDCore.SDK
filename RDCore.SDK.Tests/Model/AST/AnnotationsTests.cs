@@ -1,3 +1,4 @@
+using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Abstract;
@@ -10,8 +11,9 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.Tests.Model.AST;
 
 /// <summary>
-/// The annotations of a module bound to the module and to its declarations (<see cref="Annotations"/>), by the binding rules of RD-VBAL §3.0.1.1. The trees
-/// are built as the parser builds them: each annotation inside the comment line that holds it.
+/// The annotations of a module bound to the module and to its declarations (<see cref="Annotations"/>), by the binding rules of RD-VBAL §3.0.1.1: each to
+/// one target, which where it is written and what it annotates decide. The trees are built as the parser builds them: each annotation inside the comment
+/// line that holds it.
 /// </summary>
 [TestClass]
 public sealed class AnnotationsTests
@@ -19,6 +21,25 @@ public sealed class AnnotationsTests
     private static readonly Uri File = new("file:///c:/ws/Module1.cls");
     private static readonly Uri OtherFile = new("file:///c:/ws/Module1.Part.cls");
     private static int _next;
+
+    // what each annotation of these tests annotates, as the catalogue of a platform says; an annotation it does not name is one no extension declares.
+    private static readonly AnnotationCatalogue Catalogue = new([new AnnotationSet
+    {
+        Declarations =
+        [
+            Declared("Controller", AnnotationTargets.Module),
+            Declared("Folder", AnnotationTargets.Module),
+            Declared("ModuleDescription", AnnotationTargets.Module),
+            Declared("Ignore", AnnotationTargets.Module),
+            Declared("Description", AnnotationTargets.Module | AnnotationTargets.Member),
+            Declared("VariableDescription", AnnotationTargets.Variable),
+            Declared("HttpGet", AnnotationTargets.Member),
+            Declared("HttpPost", AnnotationTargets.Member),
+            Declared("Authorize", AnnotationTargets.Member),
+        ],
+    }]);
+
+    private static AnnotationDeclaration Declared(string name, AnnotationTargets targets) => new() { Name = name, Targets = targets };
 
     private static SyntaxNodeId Id() => new(File.ToString(), [Interlocked.Increment(ref _next)]);
 
@@ -50,6 +71,10 @@ public sealed class AnnotationsTests
 
     private static string[] Names(IEnumerable<AnnotationTriviaNode> annotations) => [.. annotations.Select(annotation => annotation.Name)];
 
+    private static string[] ModuleNames(ModuleParseResult parse) => Names(parse.GetModuleAnnotations(Catalogue));
+
+    private static string[] NamesOf(ModuleParseResult parse, SyntaxNode declaration) => Names(parse.GetAnnotations(declaration, Catalogue));
+
     [TestMethod]
     public void TheModuleAnnotations_AreTheOnesInTheDeclarationsSection_InTheOrderWritten()
     {
@@ -58,17 +83,138 @@ public sealed class AnnotationsTests
             Comment(2, Annotation(2, "ModuleDescription")),
             Comment(6, Annotation(6, "Ignore")));
 
-        CollectionAssert.AreEqual(new[] { "Controller", "Folder", "ModuleDescription" }, Names(parse.GetModuleAnnotations()));
+        CollectionAssert.AreEqual(new[] { "Controller", "Folder", "ModuleDescription" }, ModuleNames(parse));
     }
 
     [TestMethod]
-    public void AnAnnotationRightAboveTheFirstProcedure_IsAModuleAnnotation_AndAnAnnotationOfThatProcedure()
+    public void AModuleAnnotationRightAboveTheFirstProcedure_IsTheModulesOnly()
+    {
+        var orders = Procedure("Orders", 3, 5);
+        var parse = Parse([orders], Comment(2, Annotation(2, "Folder", new VBStringValue("Shop"))));
+
+        CollectionAssert.AreEqual(new[] { "Folder" }, ModuleNames(parse));
+        Assert.IsEmpty(parse.GetAnnotations(orders, Catalogue));
+    }
+
+    [TestMethod]
+    public void AMemberAnnotationRightAboveTheFirstProcedure_IsTheProceduresOnly()
     {
         var orders = Procedure("Orders", 3, 5);
         var parse = Parse([orders], Comment(2, Annotation(2, "HttpGet")));
 
-        CollectionAssert.AreEqual(new[] { "HttpGet" }, Names(parse.GetModuleAnnotations()));
-        CollectionAssert.AreEqual(new[] { "HttpGet" }, Names(parse.GetAnnotations(orders)));
+        Assert.IsEmpty(parse.GetModuleAnnotations(Catalogue));
+        CollectionAssert.AreEqual(new[] { "HttpGet" }, NamesOf(parse, orders));
+    }
+
+    // an annotation that annotates a module and a member, written where it could be either, is the member's: the nearer target.
+    [TestMethod]
+    public void AMixedBlockRightAboveTheFirstProcedure_SplitsByWhatEachAnnotates()
+    {
+        var orders = Procedure("Orders", 4, 6);
+        var parse = Parse([orders],
+            Comment(0, Annotation(0, "Folder", new VBStringValue("Shop"))),
+            Comment(1, Annotation(1, "ModuleDescription", new VBStringValue("The orders."))),
+            Comment(2, Annotation(2, "HttpGet"), Annotation(2, "Description", new VBStringValue("Lists them."), startCharacter: 20)),
+            Comment(3, Annotation(3, "Unrecognized")));
+
+        CollectionAssert.AreEqual(new[] { "Folder", "ModuleDescription" }, ModuleNames(parse));
+        CollectionAssert.AreEqual(new[] { "HttpGet", "Description", "Unrecognized" }, NamesOf(parse, orders));
+    }
+
+    [TestMethod]
+    public void AModuleAnnotationRightAboveAVariableOfTheModule_IsTheModulesOnly_AndAVariableAnnotationThere_TheVariables()
+    {
+        var count = Variable("count", 2);
+        var parse = Parse([count, Procedure("Orders", 4, 6)],
+            Comment(0, Annotation(0, "Folder", new VBStringValue("Shop"))),
+            Comment(1, Annotation(1, "VariableDescription", new VBStringValue("The count."))));
+
+        CollectionAssert.AreEqual(new[] { "Folder" }, ModuleNames(parse));
+        CollectionAssert.AreEqual(new[] { "VariableDescription" }, NamesOf(parse, count));
+    }
+
+    // RD-VBAL 3.0.1.1: an annotation on the last line of the declarations section binds to the first procedure "instead of the module itself".
+    [TestMethod]
+    public void AnAnnotationNoExtensionDeclares_RightAboveTheFirstProcedure_IsTheProcedures()
+    {
+        var orders = Procedure("Orders", 3, 5);
+        var parse = Parse([orders], Comment(2, Annotation(2, "Unrecognized")));
+
+        Assert.IsNull(Catalogue.Find("Unrecognized"), "the premise: no extension declares the annotation");
+        Assert.IsEmpty(parse.GetModuleAnnotations(Catalogue));
+        CollectionAssert.AreEqual(new[] { "Unrecognized" }, NamesOf(parse, orders));
+    }
+
+    [TestMethod]
+    public void AnAnnotationInTheDeclarationsSectionAboveNoDeclaration_IsTheModules_WhetherOrNotAnExtensionDeclaresIt()
+    {
+        var parse = Parse([Procedure("Orders", 4, 6)], Comment(0, Annotation(0, "Folder"), Annotation(0, "Unrecognized", startCharacter: 20)));
+
+        CollectionAssert.AreEqual(new[] { "Folder", "Unrecognized" }, ModuleNames(parse));
+    }
+
+    // a module annotation where only a procedure's can be (after the declarations section) annotates neither: '@Folder never binds to a procedure.
+    [TestMethod]
+    public void AModuleAnnotationAboveALaterProcedure_IsNeitherTheModulesNorTheProcedures()
+    {
+        var orders = Procedure("Orders", 0, 2);
+        var items = Procedure("Items", 4, 6);
+        var parse = Parse([orders, items], Comment(3, Annotation(3, "Folder", new VBStringValue("Shop"))));
+
+        Assert.IsEmpty(parse.GetModuleAnnotations(Catalogue));
+        Assert.IsEmpty(parse.GetAnnotations(items, Catalogue));
+    }
+
+    // directly above an Enum or a Type, an annotation annotates no declaration: in the declarations section, it is the module's.
+    [TestMethod]
+    [DataRow(MemberKind.Enum, DisplayName = "an Enum")]
+    [DataRow(MemberKind.UserDefinedType, DisplayName = "a Type")]
+    public void AnAnnotationRightAboveADeclarationNoAnnotationAnnotates_IsTheModules(MemberKind kind)
+    {
+        var declared = Procedure("Colors", 2, 4, kind: kind);
+        var parse = Parse([declared, Procedure("Orders", 6, 8)], Comment(1, Annotation(1, "Description"), Annotation(1, "Unrecognized", startCharacter: 20)));
+
+        CollectionAssert.AreEqual(new[] { "Description", "Unrecognized" }, ModuleNames(parse));
+        Assert.IsEmpty(parse.GetAnnotations(declared, Catalogue));
+    }
+
+    // every annotation of a module, wherever it is written, has one target at most: the module, or one declaration.
+    [TestMethod]
+    public void EachAnnotation_BindsToOneTargetAtMost()
+    {
+        var count = Variable("count", 3);
+        var orders = Procedure("Orders", 7, 9);
+        var items = Procedure("Items", 11, 13);
+        var parse = Parse([count, orders, items],
+            Comment(0, Annotation(0, "Folder"), Annotation(0, "Unrecognized", startCharacter: 20)),
+            Comment(1, Annotation(1, "Description")),
+            Comment(2, Annotation(2, "VariableDescription"), Annotation(2, "Folder", startCharacter: 30), Annotation(2, "Other", startCharacter: 40)),
+            Comment(5, Annotation(5, "ModuleDescription")),
+            Comment(6, Annotation(6, "Description"), Annotation(6, "HttpGet", startCharacter: 20), Annotation(6, "Ignore", startCharacter: 30)),
+            Comment(10, Annotation(10, "Folder"), Annotation(10, "HttpPost", startCharacter: 20)));
+        var bound = parse.GetModuleAnnotations(Catalogue)
+            .Concat(new SyntaxNode[] { count, orders, items }.SelectMany(declaration => parse.GetAnnotations(declaration, Catalogue)))
+            .ToArray();
+
+        Assert.HasCount(12, parse.Trivia.OfType<AnnotationTriviaNode>(), "the premise: the module's annotations");
+        Assert.HasCount(bound.Length, bound.Distinct(ReferenceEqualityComparer.Instance), string.Join(", ", Names(bound)));
+        Assert.HasCount(11, bound, "only the '@Folder above Items annotates nothing");
+    }
+
+    // the descriptions are read where their annotations bind: a '@ModuleDescription right above the first procedure describes the module, and a
+    // '@Description there the procedure.
+    [TestMethod]
+    public void TheDescriptions_AreReadWhereTheirAnnotationsBind()
+    {
+        var main = Procedure("Main", 3, 5);
+        var parse = Parse([main],
+            Comment(1, Annotation(1, DocStrings.ModuleDescriptionAnnotation, new VBStringValue("Counts things."))),
+            Comment(2, Annotation(2, DocStrings.MemberDescriptionAnnotation, new VBStringValue("Starts."))));
+
+        CollectionAssert.AreEqual(new[] { DocStrings.ModuleDescriptionAnnotation }, ModuleNames(parse));
+        CollectionAssert.AreEqual(new[] { DocStrings.MemberDescriptionAnnotation }, NamesOf(parse, main));
+        Assert.AreEqual("Counts things.", parse.GetModuleDescription());
+        Assert.AreEqual("Starts.", parse.GetMemberDescription("Main"));
     }
 
     [TestMethod]
@@ -79,7 +225,7 @@ public sealed class AnnotationsTests
             Comment(2, OtherFile, 0, Annotation(2, "Controller", file: OtherFile)),
             Comment(5, OtherFile, 0, Annotation(5, "Ignore", file: OtherFile)));
 
-        CollectionAssert.AreEqual(new[] { "Controller" }, Names(parse.GetModuleAnnotations()));
+        CollectionAssert.AreEqual(new[] { "Controller" }, ModuleNames(parse));
     }
 
     [TestMethod]
@@ -91,7 +237,7 @@ public sealed class AnnotationsTests
             Comment(2, Annotation(2, "HttpGet", new VBStringValue("/orders")), Annotation(2, "Authorize", null, null, 30)),
             Comment(3, Annotation(3, "Description", new VBStringValue("Lists the orders."))));
 
-        CollectionAssert.AreEqual(new[] { "Unrelated", "HttpGet", "Authorize", "Description" }, Names(parse.GetAnnotations(orders)));
+        CollectionAssert.AreEqual(new[] { "Unrelated", "HttpGet", "Authorize", "Description" }, NamesOf(parse, orders));
     }
 
     [TestMethod]
@@ -100,7 +246,7 @@ public sealed class AnnotationsTests
         var orders = Procedure("Orders", 4, 6);
         var parse = Parse([orders], Comment(1, Annotation(1, "Detached")), Comment(3, Annotation(3, "HttpGet")));
 
-        CollectionAssert.AreEqual(new[] { "HttpGet" }, Names(parse.GetAnnotations(orders)));
+        CollectionAssert.AreEqual(new[] { "HttpGet" }, NamesOf(parse, orders));
     }
 
     [TestMethod]
@@ -109,7 +255,7 @@ public sealed class AnnotationsTests
         var orders = Procedure("Orders", 3, 5);
         var parse = Parse([Variable("count", 2, endCharacter: 15), orders], Comment(2, null, 16, Annotation(2, "HttpGet", startCharacter: 16)));
 
-        Assert.IsEmpty(parse.GetAnnotations(orders));
+        Assert.IsEmpty(parse.GetAnnotations(orders, Catalogue));
     }
 
     [TestMethod]
@@ -119,8 +265,8 @@ public sealed class AnnotationsTests
         var items = Procedure("Items", 5, 7);
         var parse = Parse([orders, items], Comment(2, Annotation(2, "InsideOrders")), Comment(4, Annotation(4, "HttpPost")));
 
-        CollectionAssert.AreEqual(new[] { "HttpPost" }, Names(parse.GetAnnotations(items)));
-        Assert.IsEmpty(parse.GetAnnotations(orders));
+        CollectionAssert.AreEqual(new[] { "HttpPost" }, NamesOf(parse, items));
+        Assert.IsEmpty(parse.GetAnnotations(orders, Catalogue));
     }
 
     [TestMethod]
@@ -130,8 +276,8 @@ public sealed class AnnotationsTests
         var second = Variable("b", 2, startCharacter: 11);
         var parse = Parse([first, second], Comment(1, Annotation(1, "VariableDescription", new VBStringValue("The count."))));
 
-        CollectionAssert.AreEqual(new[] { "VariableDescription" }, Names(parse.GetAnnotations(first)));
-        Assert.IsEmpty(parse.GetAnnotations(second));
+        CollectionAssert.AreEqual(new[] { "VariableDescription" }, NamesOf(parse, first));
+        Assert.IsEmpty(parse.GetAnnotations(second, Catalogue));
     }
 
     [TestMethod]
@@ -140,7 +286,7 @@ public sealed class AnnotationsTests
         var orders = Procedure("Orders", 3, 5);
         var parse = Parse([orders], Comment(2, OtherFile, 0, Annotation(2, "HttpGet", file: OtherFile)));
 
-        Assert.IsEmpty(parse.GetAnnotations(orders));
+        Assert.IsEmpty(parse.GetAnnotations(orders, Catalogue));
     }
 
     [TestMethod]
@@ -148,7 +294,7 @@ public sealed class AnnotationsTests
     {
         var parse = Parse([Procedure("Orders", 3, 5)], Comment(2, Annotation(2, "HttpGet")));
 
-        Assert.IsEmpty(parse.GetAnnotations(Procedure("Orders", 3, 5)));
+        Assert.IsEmpty(parse.GetAnnotations(Procedure("Orders", 3, 5), Catalogue));
     }
 
     [TestMethod]
@@ -167,9 +313,9 @@ public sealed class AnnotationsTests
             ],
         };
 
-        CollectionAssert.AreEqual(new[] { "Controller", "Folder", "ModuleDescription" }, Names(parse.GetModuleAnnotations()));
+        CollectionAssert.AreEqual(new[] { "Controller", "Folder", "ModuleDescription" }, ModuleNames(parse));
         CollectionAssert.AreEqual(new[] { "Controller", "Folder" }, Names(parse.GetHeaderAnnotations()));
-        CollectionAssert.AreEqual(new[] { "ModuleDescription" }, Names(parse.GetAnnotations(hello)));
+        Assert.IsEmpty(parse.GetAnnotations(hello, Catalogue), "'@ModuleDescription annotates the module only");
     }
 
     [TestMethod]
