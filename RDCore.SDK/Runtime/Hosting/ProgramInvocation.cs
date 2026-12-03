@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Resources;
 using System.Text.Json.Nodes;
 
 namespace RDCore.SDK.Runtime.Hosting;
@@ -152,4 +154,101 @@ public sealed record class ProgramInvocation(string Module, string Procedure, IR
     /// <see cref="ProgramCallArgument"/> passes it. The run's end lets go of each one's value after the invocation's value is taken.
     /// </remarks>
     public IReadOnlyList<ProgramCall> ResultCalls { get; init; } = [];
+
+    /// <summary>
+    /// Checks the shape of the invocation, before anything runs: what a host got wrong, whatever the program the invocation is meant for.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A machine calls this first, so that every <see cref="IProgramMachine"/> refuses the same invocations with the same messages. It looks only at the
+    /// invocation, never at a program: a module or a procedure the program does not have is not found here.
+    /// </para>
+    /// <para>The invocation is refused when:</para>
+    /// <list type="bullet">
+    /// <item><description>two of its calls (the <see cref="Calls"/>, <see cref="Guards"/> and <see cref="ResultCalls"/>) have the same
+    /// <see cref="ProgramCall.Name"/> (compared ordinally);</description></item>
+    /// <item><description>an argument is a <see cref="ProgramCallArgument"/> that names a call that is not one of the <see cref="Calls"/> made before
+    /// it: a call of <see cref="Calls"/> may name only the ones before it, and every other call or hook, any of them;</description></item>
+    /// <item><description>a guard or a result call has no <see cref="ProgramCall.Procedure"/>, or is <see cref="ProgramCall.MachineHeld"/>;</description></item>
+    /// <item><description>a call that makes a new object (no <see cref="ProgramCall.Procedure"/>) is given arguments;</description></item>
+    /// <item><description>an argument passes the error (<see cref="ProgramErrorArgument"/>) anywhere but to <see cref="OnError"/>, or the run's value
+    /// (<see cref="ProgramResultArgument"/>) anywhere but to a result call.</description></item>
+    /// </list>
+    /// </remarks>
+    /// <exception cref="ArgumentException">The invocation breaks one of the rules. The message names the call or the parameter, in the current UI
+    /// language, and <see cref="ArgumentException.ParamName"/> is <c>invocation</c>.</exception>
+    public void Validate()
+    {
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        var made = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var call in Calls)
+        {
+            CheckCall(call, inPlace: true, Taken.None);
+            made.Add(call.Name);
+        }
+
+        CheckArguments(ProcedureArguments, Taken.None);
+        foreach (var guard in Guards)
+        {
+            CheckCall(guard, inPlace: guard.Procedure is not null && !guard.MachineHeld, Taken.None);
+        }
+
+        CheckArguments(Factory?.Arguments ?? [], Taken.None);
+        CheckArguments(BeforeProcedure?.Arguments ?? [], Taken.None);
+        CheckArguments(OnError?.Arguments ?? [], Taken.Error);
+        foreach (var result in ResultCalls)
+        {
+            CheckCall(result, inPlace: result.Procedure is not null && !result.MachineHeld, Taken.Result);
+        }
+
+        void CheckCall(ProgramCall call, bool inPlace, Taken taken)
+        {
+            if (!inPlace)
+            {
+                throw Refused(MessageOf("CallOutOfPlace", call.Name));
+            }
+
+            if (call.Procedure is null && call.Arguments.Count > 0)
+            {
+                throw Refused(MessageOf("NewWithArguments", call.Name));
+            }
+
+            CheckArguments(call.Arguments, taken);
+            if (!named.Add(call.Name))
+            {
+                throw Refused(MessageOf("CallNamedTwice", call.Name));
+            }
+        }
+
+        void CheckArguments(IReadOnlyList<ProgramArgument> arguments, Taken taken)
+        {
+            foreach (var argument in arguments)
+            {
+                if (argument is ProgramCallArgument { Call: var call } && !made.Contains(call))
+                {
+                    throw Refused(MessageOf("NoEarlierCall", argument.Parameter, call));
+                }
+
+                if (argument is ProgramErrorArgument && taken is not Taken.Error || argument is ProgramResultArgument && taken is not Taken.Result)
+                {
+                    throw Refused(MessageOf("ArgumentOutOfPlace", argument.Parameter));
+                }
+            }
+        }
+    }
+
+    private static readonly ResourceManager Messages = new("RDCore.SDK.Runtime.Hosting.ProgramInvocationMessages", typeof(ProgramInvocation).Assembly);
+
+    private static ArgumentException Refused(string message) => new(message, "invocation");
+
+    private static string MessageOf(string name, params object[] arguments) =>
+        string.Format(CultureInfo.CurrentCulture, Messages.GetString(name)!, arguments);
+
+    // what a call is given besides its JSON values and the values of the calls: the procedure's error (the error hook), or the run's value (a result call).
+    private enum Taken
+    {
+        None,
+        Error,
+        Result,
+    }
 }

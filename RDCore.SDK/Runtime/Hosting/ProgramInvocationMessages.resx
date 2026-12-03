@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- What ProgramInvocation.Validate refuses. {0} is a call or a parameter, {1} the call an argument names. -->
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="CallOutOfPlace" xml:space="preserve">
+    <value>The call {0} is a guard or a result call, so it must have a procedure and cannot be machine-held.</value>
+  </data>
+  <data name="NewWithArguments" xml:space="preserve">
+    <value>The call {0} makes a new object, and cannot take arguments.</value>
+  </data>
+  <data name="ArgumentOutOfPlace" xml:space="preserve">
+    <value>The argument {0} passes an error or the run's value, which only the error hook or a result call takes.</value>
+  </data>
+  <data name="CallNamedTwice" xml:space="preserve">
+    <value>Two calls of the invocation are named {0}.</value>
+  </data>
+  <data name="NoEarlierCall" xml:space="preserve">
+    <value>The argument {0} names the call {1}, and no call made before it has that name.</value>
+  </data>
+</root>
