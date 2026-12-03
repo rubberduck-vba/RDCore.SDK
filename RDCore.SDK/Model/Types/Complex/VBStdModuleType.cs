@@ -22,7 +22,7 @@ public record class VBStdModuleType : VBType, IVBMemberOwnerType
     /// <param name="members">The member definition symbols under this module type; none when <see langword="null"/>.</param>
     /// <param name="isHidden"><c>true</c> if the module type is hidden.</param>
     public VBStdModuleType(string name, IEnumerable<VBTypeMemberSymbol>? members = null, bool isHidden = false)
-        : base(typeof(object), name, isHidden)
+        : base(name, isHidden)
     {
         Members = [.. members ?? []];
     }

@@ -12,7 +12,7 @@ namespace RDCore.SDK.Model.Types;
 /// The <em>managed type</em> of a value of this data type is <c>short</c>.<br/>
 /// 👉 Implements <see cref="IIntegralNumericType"/>.
 /// </remarks>
-public sealed record class VBIntegerType() : VBNumericType<short>(VBTypeNames.VBInteger), IIntegralNumericType
+public sealed record class VBIntegerType() : VBNumericType(VBTypeNames.VBInteger), IIntegralNumericType
 {
     private static readonly Lazy<VBIntegerType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

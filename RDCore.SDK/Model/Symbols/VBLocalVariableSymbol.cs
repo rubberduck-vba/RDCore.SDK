@@ -33,9 +33,4 @@ public record class VBLocalVariableSymbol(Uri WorkspaceRoot, Uri ParentUri, stri
     /// marks an <em>implicit</em> declaration a later analysis pass reports on.
     /// </summary>
     public LocalDeclarationKind DeclaredBy { get; init; } = DeclaredBy;
-
-    /// <summary>
-    /// Creates and returns a copy of this symbol with the <c>IsStatic</c> flag set to <c>true</c> unless specified otherwise.
-    /// </summary>
-    public BoundTypedSymbol WithStaticModifier(bool value = true) => this with { IsStatic = value };
 }

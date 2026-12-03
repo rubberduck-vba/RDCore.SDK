@@ -9,7 +9,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// A <see cref="VBNumericTypedValue"/> representing a runtime value of the <see cref="VBDecimalType"/> data type.
 /// </summary>
 public sealed record class VBDecimalValue()
-    : VBNumericTypedValue(VBDecimalType.TypeInfo), IVBTypedValue<VBDecimalValue, decimal>, INumericValue<VBDecimalValue>
+    : VBNumericTypedValue(VBDecimalType.TypeInfo)
 {
     public VBDecimalValue(IBindingHandle handle) : this() { Handle = handle; }
     public VBDecimalValue(decimal value) : this(new ValueBindingHandle(new VBRuntimeValue<VBRuntimeDecimalValue>(new VBRuntimeDecimalValue(value)))) { }
@@ -17,6 +17,4 @@ public sealed record class VBDecimalValue()
     public decimal Value => ((VBRuntimeValue<VBRuntimeDecimalValue>)RuntimeValue).Value.ManagedValue;
     public override int Size => sizeof(Decimal);
     public override double AsDouble => VBDecimalType.ToDouble(Value);
-
-    public bool Equals(IVBTypedValue<VBDecimalValue, decimal>? other) => Value == other?.Value;
 }

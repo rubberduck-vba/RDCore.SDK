@@ -1,7 +1,6 @@
 ﻿using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Bindings;
 using System.Text;
-using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Model.Types.Abstract;
 
@@ -10,23 +9,16 @@ namespace RDCore.SDK.Model.Types.Abstract;
 /// </summary>
 public abstract record class VBType
 {
-    protected VBType(Type? managedType, string name, bool isHidden = false)
+    /// <summary>
+    /// Creates a data type.
+    /// </summary>
+    /// <param name="name">The symbolic name of the type, as it is used in code.</param>
+    /// <param name="isHidden"><see langword="true"/> for a type with no specified semantics (an internal type).</param>
+    protected VBType(string name, bool isHidden = false)
     {
-        ManagedType = managedType;
         Name = name;
         IsHidden = isHidden;
     }
-
-    /// <summary>
-    /// The underlying managed (.net) type that represents this VB type, if any.
-    /// </summary>
-    /// <remarks>
-    /// 👉 A runtime convenience, not serialized: an AST or symbol payload that crosses a process
-    /// boundary carries the type identity, and the receiving side resolves the singleton
-    /// <c>VBType</c> (and hence this) from it. <see cref="System.Type"/> is not JSON-serializable.
-    /// </remarks>
-    [JsonIgnore]
-    public Type? ManagedType { get; init; }
 
     /// <summary>
     /// The symbolic name of the type, as it is used in code.
@@ -85,8 +77,7 @@ public abstract record class VBType
     /// </remarks>
     protected virtual bool PrintMembers(StringBuilder builder)
     {
-        builder.Append("ManagedType = ").Append(ManagedType);
-        builder.Append(", Name = ").Append(Name);
+        builder.Append("Name = ").Append(Name);
         builder.Append(", IsHidden = ").Append(IsHidden);
         return true;
     }

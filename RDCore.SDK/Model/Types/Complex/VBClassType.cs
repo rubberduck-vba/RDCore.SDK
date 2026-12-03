@@ -15,7 +15,7 @@ namespace RDCore.SDK.Model.Types.Complex;
 /// Represents a class type that can be consumed by VB code, not necessarily defined in user code.
 /// </summary>
 public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTypeMemberSymbol> Members, bool IsHidden = false)
-    : VBType(typeof(object), Symbol.Name, IsHidden), IVBMemberOwnerType
+    : VBType(Symbol.Name, IsHidden), IVBMemberOwnerType
 {
     /// <summary>
     /// Builds the class's own default interface: its <c>Public</c>, implicitly-public, and

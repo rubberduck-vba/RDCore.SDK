@@ -22,8 +22,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <strong>MS-VBAL §5.4.5.11</strong> writes a record in, and the order <see cref="VBUserDefinedTypeLayout"/> assigns offsets in, and a field's index in
 /// this type's members is its position in declaration order.
 /// </remarks>
-public record class VBUserDefinedTypeValue : VBTypedValue,
-    IVBTypedValue<VBUserDefinedTypeValue, MemoryAddress>
+public record class VBUserDefinedTypeValue : VBTypedValue
 {
     private readonly ValueBlock _block;
     private readonly RecordShape _shape;
@@ -658,9 +657,6 @@ public record class VBUserDefinedTypeValue : VBTypedValue,
     /// </remarks>
     /// <param name="name">The field name, compared case-insensitively.</param>
     public IBindingHandle? GetFieldHandle(string name) => IndexOf(name) is >= 0 and var index ? Stored(index).Handle : null;
-
-    /// <inheritdoc/>
-    public bool Equals(IVBTypedValue<VBUserDefinedTypeValue, MemoryAddress>? other) => Value.Value.Equals(other?.Value.Value);
 
     /// <summary>
     /// Reserves storage sized for this UDT through <paramref name="storage"/>, and returns a copy of

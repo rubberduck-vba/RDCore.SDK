@@ -7,7 +7,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <summary>
 /// Represents the placeholder runtime value of an unresolved symbol.
 /// </summary>
-public sealed record class VBUnknownValue() : VBTypedValue(VBUnknownType.TypeInfo), IVBTypedValue<VBUnknownValue, object>
+public sealed record class VBUnknownValue() : VBTypedValue(VBUnknownType.TypeInfo)
 {
     // for construction uniformity; an unresolved symbol has no meaningful binding.
     public VBUnknownValue(IBindingHandle handle) : this() { Handle = handle; }
@@ -17,6 +17,4 @@ public sealed record class VBUnknownValue() : VBTypedValue(VBUnknownType.TypeInf
 
     public override int Size => sizeof(int);
     public object Value => Handle;
-
-    public bool Equals(IVBTypedValue<VBUnknownValue, object>? other) => false;
 }

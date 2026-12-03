@@ -31,16 +31,6 @@ public enum RenameRefusalKind
     BoundHandlerOrImplementation,
 
     /// <summary>
-    /// The name is an event's, which its handlers are named after.
-    /// </summary>
-    Event,
-
-    /// <summary>
-    /// The name is a variable's declared <c>WithEvents</c>, which its handlers are named after.
-    /// </summary>
-    WithEvents,
-
-    /// <summary>
     /// The name is a control's, which its form's designer gives it.
     /// </summary>
     Control,

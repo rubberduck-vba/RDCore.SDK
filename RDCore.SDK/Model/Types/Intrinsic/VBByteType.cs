@@ -13,7 +13,7 @@ namespace RDCore.SDK.Model.Types;
 /// The <em>managed type</em> of a value of this data type is <c>byte</c>.
 /// 👉 Implements <see cref="IIntegralNumericType"/>.
 /// </remarks>
-public sealed record class VBByteType() : VBNumericType<byte>(VBTypeNames.VBByte), IIntegralNumericType
+public sealed record class VBByteType() : VBNumericType(VBTypeNames.VBByte), IIntegralNumericType
 {
     private static readonly Lazy<VBByteType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

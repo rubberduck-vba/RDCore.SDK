@@ -6,13 +6,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBIntrinsicType{T}"/> representing the <c>Object</c> data type.
+/// A <see cref="VBIntrinsicType"/> representing the <c>Object</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>int</c>.<br/>
 /// 👉 This data type represents a polymorphic object reference.
 /// </remarks>
-public record class VBObjectType() : VBIntrinsicType<int>(VBTypeNames.VBObject)
+public record class VBObjectType() : VBIntrinsicType(VBTypeNames.VBObject)
 {
     private static readonly Lazy<VBObjectType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

@@ -14,7 +14,7 @@ namespace RDCore.SDK.Model.Types;
 /// The <em>managed type</em> of a value of this data type is <c>DateTime</c>.<br/>
 /// 👉 <c>Date</c> values are also representable as a <c>double</c> via <c>SerialValue</c> (OLE Automation/OADate value).
 /// </remarks>
-public sealed record class VBDateType() : VBIntrinsicType<DateTime>(VBTypeNames.VBDate)
+public sealed record class VBDateType() : VBIntrinsicType(VBTypeNames.VBDate)
 {
     private static readonly Lazy<VBDateType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

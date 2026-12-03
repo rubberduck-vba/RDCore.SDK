@@ -12,7 +12,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// 👉 Under the semantic value, the runtime one: a <see cref="VBRuntimeNullValue"/> (<c>VT_NULL</c>).
 /// </remarks>
 public sealed record class VBNullValue
-    : VBTypedValue, IVBTypedValue<VBNullValue, int>
+    : VBTypedValue
 {
     public VBNullValue() : base(VBNullType.TypeInfo)
     {
@@ -26,6 +26,4 @@ public sealed record class VBNullValue
 
     public int Value { get; } = 0;
     public override int Size => 0;
-
-    public bool Equals(IVBTypedValue<VBNullValue, int>? other) => Value == other?.Value;
 }

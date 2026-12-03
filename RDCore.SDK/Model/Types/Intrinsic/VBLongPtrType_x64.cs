@@ -11,7 +11,7 @@ namespace RDCore.SDK.Model.Types;
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>long</c>.<br/>
 /// </remarks>
-public record class VBLongPtrType_x64() : VBIntrinsicType<long>(VBTypeNames.VBLongPtr)
+public record class VBLongPtrType_x64() : VBIntrinsicType(VBTypeNames.VBLongPtr)
 {
     public static int BitnessAwarePtrSize => sizeof(Int64); // safe: type is necessarily x64
 

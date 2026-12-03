@@ -9,23 +9,6 @@ using System.Text.Json.Serialization;
 namespace RDCore.SDK.Model.Values.Abstract;
 
 /// <summary>
-/// Represents any run-time typed value that can be represented with a managed (.net) value.
-/// </summary>
-/// <remarks>
-/// Mandates an implementation of <c>IEquatable&lt;T&gt;</c> for the specified <c>VBTypedValue</c>
-/// </remarks>
-/// <typeparam name="VBTValue">The <c>VBType</c> type of the value.</typeparam>
-/// <typeparam name="TValue">The underlying managed type of the value.</typeparam>
-public interface IVBTypedValue<VBTValue, TValue> : IEquatable<IVBTypedValue<VBTValue, TValue>>
-    where VBTValue : VBTypedValue
-{
-    /// <summary>
-    /// Gets the underlying managed value corresponding to this typed value.
-    /// </summary>
-    TValue Value { get; }
-}
-
-/// <summary>
 /// Represents any typed value.
 /// </summary>
 /// <remarks>

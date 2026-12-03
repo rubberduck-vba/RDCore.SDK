@@ -14,7 +14,7 @@ namespace RDCore.SDK.Model.Types;
 /// The <em>managed type</em> of a value of this data type is <c>decimal</c>.<br/>
 /// 👉 Implements <see cref="IFixedPointNumericType"/>.
 /// </remarks>
-public sealed record class VBDecimalType() : VBNumericType<decimal>(VBTypeNames.VBDecimal), IFixedPointNumericType
+public sealed record class VBDecimalType() : VBNumericType(VBTypeNames.VBDecimal), IFixedPointNumericType
 {
     private static readonly Lazy<VBDecimalType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

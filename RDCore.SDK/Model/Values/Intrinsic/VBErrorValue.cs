@@ -13,8 +13,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// 👉 <see cref="VBMissingValue"/> is one too: the value of an omitted optional <c>Variant</c> parameter is an error value that only
 /// <c>IsMissing</c> tells apart from the others.
 /// </remarks>
-public record class VBErrorValue : VBTypedValue,
-    IVBTypedValue<VBErrorValue, int>
+public record class VBErrorValue : VBTypedValue
 {
     public VBErrorValue(IBindingHandle handle) : this(VBErrorType.TypeInfo, handle) { }
     public VBErrorValue(int value = 0) : this(new ValueBindingHandle(new VBRuntimeValue<int>(value))) { }
@@ -31,6 +30,4 @@ public record class VBErrorValue : VBTypedValue,
 
     public int Value => ((VBRuntimeValue<int>)RuntimeValue).StoredValue;
     public override int Size => sizeof(int);
-
-    public bool Equals(IVBTypedValue<VBErrorValue, int>? other) => Value == other?.Value;
 }

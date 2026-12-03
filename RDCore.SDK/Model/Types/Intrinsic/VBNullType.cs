@@ -6,13 +6,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBIntrinsicType{T}"/> representing the <c>Null</c> data type.
+/// A <see cref="VBIntrinsicType"/> representing the <c>Null</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>int</c>.<br/>
 /// 👉 This data type has no declaration semantics and is only indirectly usable as a <c>Variant</c> subtype.
 /// </remarks>
-public sealed record class VBNullType() : VBIntrinsicType<int>(VBTypeNames.VBNull)
+public sealed record class VBNullType() : VBIntrinsicType(VBTypeNames.VBNull)
 {
     private static readonly Lazy<VBNullType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

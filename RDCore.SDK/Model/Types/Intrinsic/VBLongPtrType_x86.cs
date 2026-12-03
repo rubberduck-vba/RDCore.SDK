@@ -13,7 +13,7 @@ namespace RDCore.SDK.Model.Types;
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>int</c>.<br/>
 /// </remarks>
-public record class VBLongPtrType_x86() : VBIntrinsicType<int>(VBTypeNames.VBLongPtr)
+public record class VBLongPtrType_x86() : VBIntrinsicType(VBTypeNames.VBLongPtr)
 {
     public static int BitnessAwarePtrSize => sizeof(Int32);
 

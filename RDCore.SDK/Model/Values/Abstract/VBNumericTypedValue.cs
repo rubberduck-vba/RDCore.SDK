@@ -10,7 +10,7 @@ namespace RDCore.SDK.Model.Values.Abstract;
 /// Represents any data type that is specified as a <em>numeric type</em>, mapping directly to "Any numeric type" specifications.
 /// </summary>
 /// <param name="TypeInfo">The <c>VBType</c> of the numeric value.</param>
-public abstract record class VBNumericTypedValue(VBType TypeInfo) : VBTypedValue(TypeInfo), INumericValue
+public abstract record class VBNumericTypedValue(VBType TypeInfo) : VBTypedValue(TypeInfo)
 {
     /// <summary>
     /// The maximum possible number of significant digits retained in a String representation of a value of this type.

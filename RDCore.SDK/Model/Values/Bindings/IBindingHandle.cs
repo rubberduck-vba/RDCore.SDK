@@ -16,10 +16,6 @@ public enum BindingCapabilities
     /// </summary>
     None = 0,
     /// <summary>
-    /// Signals a binding's capability to yield a <see cref="VBMemberDescValue"/>.
-    /// </summary>
-    GetMember = 1 << 0,
-    /// <summary>
     /// Signals a binding's capability to yield a <see cref="IRuntimeValue"/>.
     /// </summary>
     GetValue = 1 << 1,

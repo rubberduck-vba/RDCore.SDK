@@ -6,13 +6,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBIntrinsicType{T}"/> representing the <c>Empty</c> data type.
+/// A <see cref="VBIntrinsicType"/> representing the <c>Empty</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>int</c>.<br/>
 /// 👉 This data type has no declaration semantics and is only indirectly usable as a <c>Variant</c> subtype.
 /// </remarks>
-public sealed record class VBEmptyType() : VBIntrinsicType<int>(VBTypeNames.VBEmpty)
+public sealed record class VBEmptyType() : VBIntrinsicType(VBTypeNames.VBEmpty)
 {
     private static readonly Lazy<VBEmptyType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

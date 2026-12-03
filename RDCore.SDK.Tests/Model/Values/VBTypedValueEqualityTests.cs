@@ -69,16 +69,6 @@ public sealed class VBTypedValueEqualityTests
     }
 
     [TestMethod]
-    public void InterfaceEquals_AgreesWithRecordEquality_ForSameValue()
-    {
-        var a = new VBDoubleValue(3.5);
-        var b = new VBDoubleValue(3.5);
-
-        Assert.IsTrue(a.Equals(b));                                  // record
-        Assert.IsTrue(((IVBTypedValue<VBDoubleValue, double>)a).Equals(b)); // interface
-    }
-
-    [TestMethod]
     public void NullBackedStringValues_AreEqual()
         => Assert.AreEqual<VBTypedValue>(new VBStringValue((string)null!), new VBStringValue((string)null!));
 
@@ -93,7 +83,6 @@ public sealed class VBTypedValueEqualityTests
         Assert.AreNotEqual<VBTypedValue>(even, odd);
         Assert.AreNotEqual<VBTypedValue>(odd, otherOdd);
         Assert.IsFalse(odd == otherOdd);
-        Assert.IsFalse(((IVBTypedValue<VBStringValue, string>)odd).Equals(even)); // interface
     }
 
     [TestMethod]
@@ -104,7 +93,6 @@ public sealed class VBTypedValueEqualityTests
 
         Assert.AreEqual(a, b);
         Assert.AreEqual(a.GetHashCode(), b.GetHashCode());
-        Assert.IsTrue(((IVBTypedValue<VBStringValue, string>)a).Equals((VBStringValue)b)); // interface
     }
 
     [TestMethod]

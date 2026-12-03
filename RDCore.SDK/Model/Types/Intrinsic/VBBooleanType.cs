@@ -13,7 +13,7 @@ namespace RDCore.SDK.Model.Types;
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>bool</c>.
 /// </remarks>
-public sealed record class VBBooleanType() : VBIntrinsicType<VBRuntimeBooleanValue>(VBTypeNames.VBBoolean)
+public sealed record class VBBooleanType() : VBIntrinsicType(VBTypeNames.VBBoolean)
 {
     private static readonly Lazy<VBBooleanType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>
