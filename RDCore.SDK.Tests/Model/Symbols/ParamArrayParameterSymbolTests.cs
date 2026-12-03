@@ -14,8 +14,7 @@ public sealed class ParamArrayParameterSymbolTests
 {
     private static readonly Uri Root = new("file:///c:/workspace/");
 
-    // Excel: oracle paramarray-resizable P1 (`args = Array(9)` compiles and runs, so the parameter is an array another array is assigned to, which a fixed-size
-    // array refuses).
+    // Excel compiles and runs `args = Array(9)`, so the parameter is an array another array is assigned to, which a fixed-size array refuses.
     [TestMethod]
     public void AParamArrayParameter_IsAResizableArrayOfVariant()
     {
