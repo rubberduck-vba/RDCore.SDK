@@ -34,8 +34,8 @@ public record VBParameterSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, S
 /// </summary>
 /// <remarks>
 /// Being resizable, it is let-assigned another array as a resizable array variable is (<strong>MS-VBAL §5.5.1.2.7</strong>): <c>Args = Array(1)</c> runs.
-/// What gives an array its dimensions or takes them away is refused of it - <c>ReDim</c>, <c>ReDim Preserve</c> and <c>Erase</c> are "Invalid ParamArray
-/// use" (MS-VBA, observed in Excel), as is passing it to a <c>ByRef</c> parameter; writing an element is not refused.
+/// It keeps the dimensions the call gave it: <c>ReDim</c>, <c>ReDim Preserve</c> and <c>Erase</c> of it are "Invalid ParamArray use" (MS-VBA, observed in
+/// Excel), as is passing it to a <c>ByRef</c> parameter. Writing an element is allowed.
 /// </remarks>
 /// <param name="WorkspaceRoot">The workspace root for this symbol. For an external project or library, this should be different than the user's project workspace.</param>
 /// <param name="ParentUri">The <c>Uri</c> of the parent symbol.</param>
