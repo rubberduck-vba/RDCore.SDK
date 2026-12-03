@@ -57,7 +57,7 @@ public sealed class ProjectFileLoaderTests
     public async Task LoadAsync_AProjectFileThatNamesNoProject_IsNamedAsTheFolderWouldNameIt(string folder, string expected)
     {
         var root = Path.Combine(Path.GetTempPath(), folder);
-        var sut = new ProjectFileLoader(new MockFileSystem(new Dictionary<string, MockFileData>
+        var sut = Loader(new MockFileSystem(new Dictionary<string, MockFileData>
         {
             [Path.Combine(root, ProjectFile.FileName)] = new MockFileData(JsonSerializer.Serialize(new ProjectFile(root, new RDCoreProject()))),
         }));
@@ -71,7 +71,7 @@ public sealed class ProjectFileLoaderTests
     [TestMethod]
     public async Task LoadAsync_AProjectFileThatNamesItsProject_KeepsTheName()
     {
-        var sut = new ProjectFileLoader(FileSystemWith(new RDCoreProject { Name = "Fleet" }));
+        var sut = Loader(FileSystemWith(new RDCoreProject { Name = "Fleet" }));
 
         var loaded = await sut.LoadAsync(Root);
 
