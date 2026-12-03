@@ -123,6 +123,20 @@ public sealed class DescribedSymbolsTests
         Assert.IsNull(described.TypeKind);
     }
 
+    // a symbol descriptor names an array by its elements' type; a description and an outline entry say it the same way, and that it is an array.
+    [TestMethod]
+    public void AnArray_IsDescribedAndOutlinedByItsElementsType_AsAnArray()
+    {
+        var rows = new VBModuleFieldVariableMemberSymbol(Root, Module, "rows", ScopeKind.Module, new VBResizableArrayType(VBLongType.TypeInfo), Range, Range,
+            AccessModifier.Private);
+
+        var described = DescribedSymbols.Describe(rows, "Private rows() As Long");
+        var outlined = DescribedSymbols.OutlineOf(Module, [rows], symbol => "Private rows() As Long").Single();
+
+        Assert.AreEqual(("Long", DeclaredTypeKind.Intrinsic, true), (described.DeclaredType, described.TypeKind, described.IsArray));
+        Assert.AreEqual(("Long", DeclaredTypeKind.Intrinsic, true), (outlined.DeclaredType, outlined.TypeKind, outlined.IsArray));
+    }
+
     [TestMethod]
     public void TheOutline_HasOneEntryPerMember_ThePropertyAccessorsAsOne_AndTheEnumConstantsAsChildren()
     {

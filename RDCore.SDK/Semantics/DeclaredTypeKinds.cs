@@ -30,4 +30,22 @@ public static class DeclaredTypeKinds
         VBIntrinsicType => (DeclaredTypeKind.Intrinsic, false),
         _ => (null, false),
     };
+
+    /// <summary>
+    /// The name a declared type travels with, beside its kind (<see cref="Of"/>): for an array, the name of its elements' type, as <c>As</c> names it in
+    /// the declaration (<strong>MS-VBAL §5.2.3.1.3</strong>); whether it is an array travels apart.
+    /// </summary>
+    /// <param name="type">The declared type of a declaration or of an expression.</param>
+    /// <returns>The name of the type, or of its elements' type for an array; <see langword="null"/> for no type.</returns>
+    public static string? NameOf(VBType? type) => (type is VBArrayType array ? array.ItemType : type)?.Name;
+
+    /// <summary>
+    /// A declared type that travels as a name and whether it is an array, written as the <c>As</c> clause of a function's result writes it: <c>Long()</c>
+    /// for an array of <c>Long</c> (<strong>MS-VBAL §5.3.1.4</strong>). A signature writes a function's result with it
+    /// (<see cref="RDCore.SDK.Model.Symbols.AsClauses.OfResult"/>).
+    /// </summary>
+    /// <param name="name">The name of the type, or of its elements' type for an array (<see cref="NameOf"/>).</param>
+    /// <param name="isArray">Whether it is an array.</param>
+    /// <returns>The name, followed by <c>()</c> for an array.</returns>
+    public static string Written(string name, bool isArray) => isArray ? $"{name}()" : name;
 }

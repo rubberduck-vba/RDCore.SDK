@@ -84,7 +84,7 @@ public sealed partial record class SignatureDescription(string Label, IReadOnlyL
             && Workspace.Forms.FormControlArray.ElementOf(resolved) is null ? resolved : null;
         if (keyword != "Sub" && type is not null && type.Name != VBTypeNames.VBVoid)
         {
-            label.Append($" As {type.Name}");
+            label.Append(AsClauses.OfResult(type));
         }
 
         return new SignatureDescription(label.ToString(), parameters, symbol.GetProperty(SymbolProperties.DocString))
@@ -206,12 +206,15 @@ public sealed partial record class SignatureDescription(string Label, IReadOnlyL
         static string Modifiers(bool isOptional, ParameterKind kind)
             => $"{(isOptional ? "Optional " : string.Empty)}{(kind == ParameterKind.ExplicitByVal ? "ByVal " : string.Empty)}";
 
+        static string Declared(string name, bool isOptional, ParameterKind kind, VBType type)
+            => $"{Modifiers(isOptional, kind)}{name}{AsClauses.OfDeclarator(type)}";
+
         static bool IsMe(string name, ParameterKind kind) => name == Tokens.Me && kind == ParameterKind.ImplicitByRef;
 
         IEnumerable<(string, string, bool, string?, VBType?, bool)> Bound(IEnumerable<VBParameterSymbol> parameters)
             => parameters.Where(parameter => !IsMe(parameter.Name, parameter.ParameterKind)).Select(parameter => parameter is ParamArrayParameterSymbol
                 ? (parameter.Name, $"ParamArray {parameter.Name}() As Variant", true, parameter.GetProperty(SymbolProperties.DocString), (VBType?)null, false)
-                : (parameter.Name, $"{Modifiers(parameter.IsOptional, parameter.ParameterKind)}{parameter.Name} As {parameter.ResolvedType.Name}", false,
+                : (parameter.Name, Declared(parameter.Name, parameter.IsOptional, parameter.ParameterKind, parameter.ResolvedType), false,
                     parameter.GetProperty(SymbolProperties.DocString), parameter.ResolvedType, parameter.IsOptional));
 
         return symbol switch

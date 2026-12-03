@@ -54,6 +54,27 @@ public sealed class DeclaredTypeKindsTests
     public void TheKindOfADeclaredType_IsWhatAValueOfItIs(VBType? type, DeclaredTypeKind? kind, bool isArray)
         => Assert.AreEqual((kind, isArray), DeclaredTypeKinds.Of(type));
 
+    public static IEnumerable<object?[]> Names() =>
+    [
+        [VBLongType.TypeInfo, "Long"],
+        [Widget(), "Widget"],
+        [new VBResizableArrayType(Widget()), "Widget"],
+        [new VBFixedSizeArrayType(VBLongType.TypeInfo), "Long"],
+        [null, null],
+    ];
+
+    // one convention on the wire: an array is named as its elements' type, and whether it is an array travels apart, as a symbol descriptor names it.
+    [TestMethod]
+    [DynamicData(nameof(Names))]
+    public void TheNameOfADeclaredType_IsThatOfItsElementsForAnArray(VBType? type, string? name)
+        => Assert.AreEqual(name, DeclaredTypeKinds.NameOf(type));
+
+    [TestMethod]
+    [DataRow("Long", false, "Long", DisplayName = "a Long")]
+    [DataRow("Widget", true, "Widget()", DisplayName = "an array of a class")]
+    public void ADeclaredTypeThatTravels_IsWrittenAsAFunctionsResultWritesIt(string name, bool isArray, string written)
+        => Assert.AreEqual(written, DeclaredTypeKinds.Written(name, isArray));
+
     [TestMethod]
     public void AnExpressionsFact_TravelsWithTheKindOfItsDeclaredType()
     {
@@ -62,9 +83,11 @@ public sealed class DeclaredTypeKindsTests
 
         var dto = ExpressionFactDto.From(fact);
 
+        Assert.AreEqual("Point", dto.DeclaredType);
         Assert.AreEqual(DeclaredTypeKind.UserDefinedType, dto.TypeKind);
         Assert.IsTrue(dto.IsArray);
         var read = PlatformJson.Deserialize<ExpressionFactDto>(PlatformJson.Serialize(dto));
+        Assert.AreEqual("Point", read.DeclaredType);
         Assert.AreEqual(DeclaredTypeKind.UserDefinedType, read.TypeKind);
         Assert.IsTrue(read.IsArray);
     }
