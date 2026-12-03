@@ -114,7 +114,9 @@ public static class LineEdits
     /// </summary>
     /// <remarks>
     /// A line is blank when nothing the parse has a range for is written on it, and a comment is directly above a procedure when the lines between them hold
-    /// comments and nothing else.
+    /// comments and nothing else. The module of a block (<see cref="ModuleParseResult.BlockRange"/>) has the lines between the block's header and its end
+    /// line, and its parse has no node for the header: the position is never above the first of those lines, nor below the last, as
+    /// <see cref="Semantics.Refactoring.DeclarationEdits.SectionEnd"/> has it, which needs the text of the module where this needs only its parse.
     /// </remarks>
     /// <param name="parse">The parse of the module.</param>
     /// <returns>
@@ -132,26 +134,31 @@ public static class LineEdits
         var procedure = module.Children.OfType<MemberDeclarationNode>().FirstOrDefault(member => member.MemberKind is MemberKind.Procedure
             or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet);
 
+        // the module's lines start at the file's first, or after the header of a block, which the block's parse has no node for.
+        var floor = parse.BlockRange?.Start.Line + 1 ?? 0;
+        var blockEnd = parse.BlockRange?.End.Line;
+
         SourcePosition at;
-        if (procedure is null)
+        if (procedure is null && blockEnd is null)
         {
             at = EndOfText(parse);
         }
         else
         {
-            var first = procedure.SourceLocation.Range.Start.Line;
-            while (first > 0 && On(written, first - 1) is { Length: > 0 } above && above.All(node => node is CommentTriviaNode or AnnotationTriviaNode))
+            var first = procedure?.SourceLocation.Range.Start.Line ?? blockEnd!.Value;
+            while (procedure is not null && first > floor && On(written, first - 1) is { Length: > 0 } above
+                && above.All(node => node is CommentTriviaNode or AnnotationTriviaNode))
             {
                 first--;
             }
 
             var last = first - 1;
-            while (last >= 0 && On(written, last).Length == 0)
+            while (last >= floor && On(written, last).Length == 0)
             {
                 last--;
             }
 
-            at = last < 0 ? SourcePosition.Zero : new SourcePosition(last + 1, 0);
+            at = new SourcePosition(last < floor ? floor : last + 1, 0);
         }
 
         var insertion = new SourceLocation(module.SourceLocation.Uri, new SourceRange(at, at));
