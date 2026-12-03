@@ -102,7 +102,7 @@ public sealed class ProcedureNameParameterTests
     [TestMethod]
     public void AnExport_KeepsTheFact_FromTheDescriptionItReplaces()
     {
-        var kept = Exported("MacroName", "varg1").KeepingProcedureNames(LibraryJson.Read(Library), out var lost);
+        var kept = Exported("MacroName", "varg1").KeepingWhatTypeLibrariesCannotState(LibraryJson.Read(Library), out var lost);
 
         Assert.IsTrue(Parameter(kept, "MacroName").IsProcedureName);
         Assert.IsFalse(Parameter(kept, "varg1").IsProcedureName);
@@ -112,7 +112,7 @@ public sealed class ProcedureNameParameterTests
     [TestMethod]
     public void AnExport_NamesTheParameters_ItNoLongerDeclares()
     {
-        var kept = Exported("varg1").KeepingProcedureNames(LibraryJson.Read(Library), out var lost);
+        var kept = Exported("varg1").KeepingWhatTypeLibrariesCannotState(LibraryJson.Read(Library), out var lost);
 
         Assert.IsFalse(Parameter(kept, "varg1").IsProcedureName);
         CollectionAssert.AreEqual(new[] { "Application.Run(MacroName)" }, lost.ToArray());
@@ -123,7 +123,30 @@ public sealed class ProcedureNameParameterTests
     {
         var exported = Exported("MacroName", "varg1");
 
-        Assert.AreSame(exported, exported.KeepingProcedureNames(null, out var lost));
+        Assert.AreSame(exported, exported.KeepingWhatTypeLibrariesCannotState(null, out var lost));
+        Assert.IsEmpty(lost);
+    }
+
+    [TestMethod]
+    public void AnExport_KeepsTheFact_OfAModulesMember()
+    {
+        var replaced = LibraryJson.Read(Library.Replace("\"classes\"", "\"modules\""));
+        var exported = replaced with
+        {
+            Modules = [.. replaced.Modules.Select(module => module with
+            {
+                Members = [.. module.Members.Select(member => member with
+                {
+                    Parameters = [.. member.Parameters.Select(parameter => parameter with { IsProcedureName = false })],
+                })],
+            })],
+        };
+
+        var kept = exported.KeepingWhatTypeLibrariesCannotState(replaced, out var lost);
+
+        var parameters = kept.Modules.Single().Members.Single().Parameters;
+        Assert.IsTrue(parameters.Single(parameter => parameter.Name == "MacroName").IsProcedureName);
+        Assert.IsFalse(parameters.Single(parameter => parameter.Name == "varg1").IsProcedureName);
         Assert.IsEmpty(lost);
     }
 

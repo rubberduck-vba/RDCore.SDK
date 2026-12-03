@@ -104,7 +104,7 @@ public sealed class WrittenAsMemberTests
     [TestMethod]
     public void AnExport_KeepsTheMembers_FromTheDescriptionItReplaces()
     {
-        var kept = Exported("_Default", "Item").KeepingWrittenAs(LibraryJson.Read(Library), out var lost);
+        var kept = Exported("_Default", "Item").KeepingWhatTypeLibrariesCannotState(LibraryJson.Read(Library), out var lost);
 
         Assert.AreEqual(ItemOrValue, Member(kept, "_Default").WrittenAs);
         Assert.IsNull(Member(kept, "Item").WrittenAs);
@@ -114,7 +114,7 @@ public sealed class WrittenAsMemberTests
     [TestMethod]
     public void AnExport_NamesTheMembers_ItNoLongerDeclares()
     {
-        Exported("Item").KeepingWrittenAs(LibraryJson.Read(Library), out var lost);
+        Exported("Item").KeepingWhatTypeLibrariesCannotState(LibraryJson.Read(Library), out var lost);
 
         CollectionAssert.AreEqual(new[] { "Range._Default" }, lost.ToArray());
     }
@@ -124,7 +124,7 @@ public sealed class WrittenAsMemberTests
     {
         var exported = Exported("_Default", "Item");
 
-        Assert.AreSame(exported, exported.KeepingWrittenAs(null, out var lost));
+        Assert.AreSame(exported, exported.KeepingWhatTypeLibrariesCannotState(null, out var lost));
         Assert.IsEmpty(lost);
     }
 
