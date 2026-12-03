@@ -319,7 +319,7 @@ public sealed class RDCorePlatformJsonWireTests
         ("DebugGotoResult", """{"moved":true,"reason":"moved","line":4,"character":0}"""),
         ("DebugGotoResult", """{"moved":false,"reason":null,"line":-1,"character":-1}"""),
         ("DebugEditStatusResult", """{"suspended":true,"edits":[{"name":"Module1.Main","kind":1,"reason":"signature","moduleUri":"file:///c:/workspace/Module1.bas","range":{"start":{"line":1,"character":2},"end":{"line":3,"character":4},"isEmpty":false}},{"name":"Module1.Other","kind":0,"reason":"","moduleUri":null,"range":null}]}"""),
-        ("DebugBreakpointsResult", """{"breakpoints":[{"line":2,"verified":true,"conditionError":null},{"line":3,"verified":false,"conditionError":"Expected: expression"}],"judged":true}"""),
+        ("DebugBreakpointsResult", """{"breakpoints":[{"line":2,"verified":true,"conditionError":null,"message":null},{"line":3,"verified":false,"conditionError":"Expected: expression","message":null}],"judged":true}"""),
         ("DebugStackResult", """{"frames":[{"id":1,"procedure":"Main","module":"Module1","line":2,"character":3,"handler":"ErrHandler","returnLines":[4],"beginsAnEvent":true},{"id":2,"procedure":"Other","module":"Module1","line":5,"character":6,"handler":null,"returnLines":[],"beginsAnEvent":false}]}"""),
         ("DebugVariablesResult", """{"variables":[{"name":"i","value":"1","type":"Integer","reference":0},{"name":"o","value":"Object","type":"Class1","reference":3}],"notListed":2}"""),
         ("DebugEvaluateResult", """{"success":true,"value":"2","type":"Integer","reference":1,"error":"none","output":["x"],"endedTheProgram":true}"""),
