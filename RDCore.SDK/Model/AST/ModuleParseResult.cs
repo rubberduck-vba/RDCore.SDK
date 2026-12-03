@@ -71,5 +71,13 @@ public record class ModuleParseResult
     /// </remarks>
     public Source.SourceRange? BlockRange { get; init; }
 
+    /// <summary>
+    /// The lines of the file's blocks, each from the comment lines above its header that are its own to the end of its <c>End Class</c> or
+    /// <c>End Module</c>, when this is the parse of a file's own module (<see cref="Workspace.RDCoreDocument.ParseOf"/>): lines the module does not have,
+    /// though nothing of it is written on them. Empty for the parse of a file, and for a block's module, whose lines are those inside
+    /// <see cref="BlockRange"/>.
+    /// </summary>
+    public ImmutableArray<Source.SourceRange> BlockLines { get; init; } = [];
+
     public bool IsSuccess => SyntaxTree is not null && SyntaxErrors.Length == 0;
 }

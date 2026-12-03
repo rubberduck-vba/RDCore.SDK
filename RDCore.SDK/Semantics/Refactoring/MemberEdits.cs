@@ -1,3 +1,4 @@
+using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
@@ -61,37 +62,25 @@ public static class MemberEdits
     }
 
     /// <summary>
-    /// The edit that removes a member and the blank lines after it. When nothing but blank lines follows the member, the blank lines before it are removed
-    /// with it as well.
+    /// The edit that removes a member with the blank lines it would leave behind (<see cref="LineEdits.WithTheBlankLinesTheyLeave"/>): the module reads as
+    /// if the member had never been written.
     /// </summary>
-    /// <param name="text">The text of the module.</param>
+    /// <remarks>
+    /// The text ends as it did: when the member is the last of a text that does not end with a line end, the line end before the removed lines goes too.
+    /// </remarks>
+    /// <param name="parse">The module, parsed, as <see cref="Extent"/> takes it.</param>
+    /// <param name="text">The text the module was parsed from.</param>
     /// <param name="extent">The member's whole text (<see cref="Extent"/>).</param>
-    public static RefactorTextEdit Remove(string text, MemberExtent extent)
+    public static RefactorTextEdit Remove(ModuleParseResult parse, string text, MemberExtent extent)
     {
+        ArgumentNullException.ThrowIfNull(parse);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(extent);
         var lines = TextLines.Of(text);
-        var next = extent.Range.End.Character == 0 ? extent.Range.End.Line : lines.Count;
-        while (next < lines.Count && lines.IsBlank(next))
-        {
-            next++;
-        }
-
-        if (next < lines.Count)
-        {
-            return new RefactorTextEdit { Range = new SourceRange(extent.Range.Start, new SourcePosition(next, 0)) };
-        }
-
-        // the last member: the blank lines before it go with it, and the line end before them stays the line's it ends.
-        var first = extent.Range.Start.Line;
-        while (first > 0 && lines.IsBlank(first - 1))
-        {
-            first--;
-        }
-
-        var start = first > 0 ? lines.EndOf(first - 1) : SourcePosition.Zero;
-        var removed = new RefactorTextEdit { Range = new SourceRange(start, lines.End) };
-        return first > 0 && lines.EndsWithNewLine ? removed with { NewText = lines.NewLine } : removed;
+        var removed = LineEdits.WithTheBlankLinesTheyLeave(parse, [extent.Range]).Single();
+        return removed.End == lines.End && !lines.EndsWithNewLine && removed.Start.Line > 0
+            ? new RefactorTextEdit { Range = new SourceRange(lines.EndOf(removed.Start.Line - 1), removed.End) }
+            : new RefactorTextEdit { Range = removed };
     }
 
     /// <summary>
@@ -134,7 +123,8 @@ public static class MemberEdits
     /// The edits that move a member after another, or before it: its removal (<see cref="Remove"/>), and its text written at its new place
     /// (<see cref="InsertAfter"/>, <see cref="InsertBefore"/>), in the order they are in the text.
     /// </summary>
-    /// <param name="text">The text of the module.</param>
+    /// <param name="parse">The module, parsed, as <see cref="Extent"/> takes it.</param>
+    /// <param name="text">The text the module was parsed from.</param>
     /// <param name="moved">The whole text of the member moved (<see cref="Extent"/>).</param>
     /// <param name="target">The whole text of the member it goes next to.</param>
     /// <param name="after">Whether it goes after <paramref name="target"/>; before it when not.</param>
@@ -142,8 +132,9 @@ public static class MemberEdits
     /// <paramref name="target"/> overlaps <paramref name="moved"/>, or <paramref name="moved"/> is already on the side of <paramref name="target"/> that
     /// <paramref name="after"/> names, with nothing but blank lines between them.
     /// </exception>
-    public static IReadOnlyList<RefactorTextEdit> Move(string text, MemberExtent moved, MemberExtent target, bool after)
+    public static IReadOnlyList<RefactorTextEdit> Move(ModuleParseResult parse, string text, MemberExtent moved, MemberExtent target, bool after)
     {
+        ArgumentNullException.ThrowIfNull(parse);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(moved);
         ArgumentNullException.ThrowIfNull(target);
@@ -160,7 +151,7 @@ public static class MemberEdits
             throw new ArgumentException("The member is where it would go already.", nameof(target));
         }
 
-        var removal = Remove(text, moved);
+        var removal = Remove(parse, text, moved);
         var insertion = after ? InsertAfter(text, target, lines.Of(moved.Range)) : InsertBefore(text, target, lines.Of(moved.Range));
         return insertion.Range.Start < removal.Range.Start ? [insertion, removal] : [removal, insertion];
     }
