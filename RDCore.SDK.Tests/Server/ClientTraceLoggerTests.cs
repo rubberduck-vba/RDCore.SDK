@@ -30,7 +30,6 @@ public sealed class ClientTraceLoggerTests
         internal override void SendClientTrace(LogLevel level, string message, string? verbose)
             => Captured = (level, message, verbose);
 
-        protected override void Dispose(bool disposing) { }
         protected override void ConfigureHandlers(IRDCoreLSPHandlerConfigurationBuilder builder) { }
         protected override void RegisterServerCapabilities(ILanguageServer server, ClientCapabilities clientCapabilities) { }
     }

@@ -276,9 +276,13 @@ public abstract class RDCoreServerApp(
     }
 
     /// <summary>
-    /// Disposes of any unmanaged resources held at instance level.
+    /// Override to release what a derived app owns, once; the transport, the pipe and the server are already disposed. Called from <see cref="Dispose()"/>
+    /// the first time only. The base implementation does nothing.
     /// </summary>
-    protected abstract void Dispose(bool disposing);
+    /// <param name="disposing"><see langword="true"/>: called from <see cref="Dispose()"/>.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+    }
 
     /// <summary>
     /// Disposes of any unmanaged resources held at instance level.
