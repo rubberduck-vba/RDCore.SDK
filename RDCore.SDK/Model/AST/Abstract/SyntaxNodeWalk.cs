@@ -92,6 +92,8 @@ public static class SyntaxNodeWalk
     /// </summary>
     /// <param name="node">A node of the tree.</param>
     /// <remarks>
+    /// A header written in each branch of a conditional compilation block (MS-VBAL §3.4) is a
+    /// <see cref="Declarations.MemberDeclarationNode.HeaderAlternatives">header alternative</see>.
     /// <see cref="ChildNodes"/> leaves the other headers out: each one declares the same procedure, which a walk for what is declared would find more than once.
     /// A walk for what is written where needs them (a name to rename, a reference to find, a hint to show): a name written in the header of a branch that is
     /// not compiled is still written there. Each header is walked with what it declares, its parameters and its <c>As</c> clause.
@@ -109,29 +111,11 @@ public static class SyntaxNodeWalk
             yield break;
         }
 
-        // the headers of the branches written before the procedure's own, then its own (its parameters and As clause), then those written after it, then
-        // its body.
-        var start = procedure.SourceLocation.Range.Start;
-        foreach (var alternative in procedure.HeaderAlternatives.Where(alternative => alternative.SourceLocation.Range.Start.CompareTo(start) < 0))
+        // each header, and what the procedure holds, by where it starts: a branch's statements are written between its header and the next, which the
+        // procedure's children keep after its own header's. The sort is stable.
+        foreach (var written in procedure.HeaderAlternatives.Concat(procedure.ChildNodes()).OrderBy(written => written.SourceLocation.Range.Start))
         {
-            yield return alternative;
-        }
-
-        var children = procedure.ChildNodes().ToList();
-        var header = procedure.HeaderChildren.Count();
-        foreach (var child in children.Take(header))
-        {
-            yield return child;
-        }
-
-        foreach (var alternative in procedure.HeaderAlternatives.Where(alternative => alternative.SourceLocation.Range.Start.CompareTo(start) >= 0))
-        {
-            yield return alternative;
-        }
-
-        foreach (var child in children.Skip(header))
-        {
-            yield return child;
+            yield return written;
         }
     }
 

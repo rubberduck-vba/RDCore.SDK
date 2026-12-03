@@ -71,4 +71,21 @@ public sealed class SyntaxNodeWalkTests
         CollectionAssert.AreEqual(new SyntaxNode[] { ownParameter, statement }, procedure.ChildNodes().ToList());
         CollectionAssert.AreEqual(new SyntaxNode[] { procedure }, new ModuleNode(Id(), At(0), [procedure]).Descendants().OfType<MemberDeclarationNode>().ToList());
     }
+
+    // the own header last, and the statement its branch's header is followed by written before it: the procedure keeps that statement after its own
+    // header's children, and the walk gives each node where it is written.
+    [TestMethod]
+    public void WhatABranchWritesAfterItsHeader_IsWalked_BeforeALaterOwnHeader()
+    {
+        var ownParameter = new ParameterDeclarationNode(Id(), At(4), "p");
+        var branchStatement = new SimpleNameExpressionNode(Id(), At(2), "first");
+        var bodyStatement = new SimpleNameExpressionNode(Id(), At(5), "second");
+        var other = new MemberDeclarationNode(Id(), At(1), [], "F", MemberKind.Function);
+        var procedure = new MemberDeclarationNode(Id(), At(4), [ownParameter, branchStatement, bodyStatement], "F", MemberKind.Function)
+        {
+            HeaderAlternatives = [other],
+        };
+
+        CollectionAssert.AreEqual(new SyntaxNode[] { other, branchStatement, ownParameter, bodyStatement }, procedure.WrittenChildNodes().ToList());
+    }
 }
