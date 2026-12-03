@@ -312,6 +312,9 @@ public sealed class FormDesignerTests
     {
         Assert.AreEqual(expected, NameRanges(VisualBasic6Module, name));
         Assert.AreEqual(expected, NameRanges(VisualBasic6Module.Replace("\r\n", "\n"), name));
+
+        // a carriage return alone ends a line, as the client that edits the name counts lines.
+        Assert.AreEqual(expected, NameRanges(VisualBasic6Module.Replace("\r\n", "\r"), name));
     }
 
     [TestMethod]
