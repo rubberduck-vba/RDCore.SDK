@@ -39,8 +39,8 @@ public sealed record class VBProjectSymbol(Uri WorkspaceRoot, string Name)
     /// declared in the enclosing module can hide the project's module or type it names. When the qualifier
     /// is a module, <paramref name="name"/> is a <c>Type</c> of that module (<strong>MS-VBAL §5.6.12</strong>): any of the module's own
     /// from within the module, and from outside it one that <paramref name="visibility"/> says <paramref name="originProject"/> sees. An <c>Enum</c> is
-    /// no type of its module: MS-VBA finds it by its project only, and reports "User-defined type not defined" for the module that declares it
-    /// (Excel: oracle module-qualified-type M01, M11). A qualifier of a project and a module, <c>Project.Module</c>, is the module of that project. A
+    /// found by its project only: MS-VBA reports "User-defined type not defined" for an <c>Enum</c> qualified by the module that declares it, as
+    /// observed in Excel, and the name stays unbound. A qualifier of a project and a module, <c>Project.Module</c>, is the module of that project. A
     /// qualifier that resolves to neither a project nor a module stays unbound.
     /// </remarks>
     /// <param name="resolver">The resolver names are bound by.</param>
@@ -164,10 +164,10 @@ public sealed record class VBProjectSymbol(Uri WorkspaceRoot, string Name)
     }
 
     // MS-VBAL §5.6.12: "<l-expression> is classified as a procedural module or a type referencing a class defined in a class module", and the module has an
-    // accessible UDT definition of the name. An Enum is no type of its module: MS-VBA reports "User-defined type not defined" for `Module2.Cols`,
-    // `Project.Module2.Cols` and the Enum of a class named by its class, and finds the same Enum by its project (Excel: oracle module-qualified-type
-    // M01, M11, M30). The type is the module's own: a type that the module's scope reaches by being the project's is not the module's, and what the code
-    // outside the module sees of it is the visibility's to say.
+    // accessible UDT or Enum definition of the name. MS-VBA finds a UDT only: it reports "User-defined type not defined" for `Module2.Cols`,
+    // `Project.Module2.Cols` and the Enum of a class named by its class, and finds the same Enum by its project (observed in Excel).
+    // The type is the module's own: a type that the module's scope reaches by being the project's is not the module's, and what the code outside the
+    // module sees of it is the visibility's to say.
     private static SymbolResolutionResult ResolveTypeOfModule(
         ISymbolResolver resolver, VBModuleSymbol module, string name, Uri handle, IProjectVisibility? visibility, Uri? originProject)
     {
