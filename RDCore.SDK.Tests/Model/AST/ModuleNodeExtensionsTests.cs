@@ -2,6 +2,7 @@ using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Directives;
+using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
 
 namespace RDCore.Tests.Model.AST;
@@ -41,4 +42,17 @@ public sealed class ModuleNodeExtensionsTests
         Assert.IsNull(module.GetDeclaredNameDirective());
         Assert.IsNull(module.GetDeclaredName());
     }
+
+    [TestMethod]
+    public void AQualifiedImplementsName_KeepsItsQualifier()
+    {
+        var bare = new ImplementsDirectiveNode(Id(), At(0), Simple("IBare"));
+        var qualified = new ImplementsDirectiveNode(Id(), At(1), new MemberAccessExpressionNode(Id(), At(1), Simple("Lib"), Simple("IFoo")));
+        var module = ModuleOf(bare, qualified, new ImplementsDirectiveNode(Id(), At(2)));
+
+        CollectionAssert.AreEqual(new[] { "IBare", "Lib.IFoo" }, module.GetImplementedInterfaceNames().ToArray());
+        Assert.HasCount(2, module.GetImplementedInterfaceLocations());
+    }
+
+    private static SimpleNameExpressionNode Simple(string name) => new(Id(), At(0), name);
 }

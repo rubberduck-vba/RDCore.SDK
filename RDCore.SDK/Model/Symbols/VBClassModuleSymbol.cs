@@ -1,6 +1,7 @@
 ﻿using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Runtime.Abstract.Execution;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
@@ -49,7 +50,8 @@ public record class VBClassModuleSymbol : VBModuleSymbol
 
     /// <summary>
     /// The interface names named by this class module's own <c>Implements</c> directives
-    /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written: unresolved, and not yet checked for
+    /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written, a qualifier included (<c>Lib.IFoo</c>; see
+    /// <see cref="VBProjectSymbol.SplitWrittenName"/>): unresolved, and not yet checked for
     /// validity (self-reference, duplicates, or a name that doesn't resolve to a class at all).
     /// Captured directly off the AST, alongside <see cref="VBModuleSymbol.Directives"/>,
     /// in <c>WorkspaceSymbolResolver.Compose</c>'s first pass: before any other module's symbol is
@@ -64,6 +66,48 @@ public record class VBClassModuleSymbol : VBModuleSymbol
     /// location; what is reported of one is then reported at the module.
     /// </summary>
     public ImmutableArray<SourceLocation> ImplementedInterfaceLocations { get; init; } = [];
+
+    /// <summary>
+    /// The index of the first of <paramref name="written"/>, the names of <c>Implements</c> directives (<strong>MS-VBAL §5.2.4.2</strong>), that names this
+    /// class, or <c>-1</c> when none does. A name names the class when its own name is the class's and its qualifier, if it has one, is the class's
+    /// <see cref="SymbolProperties.Library"/>, or, for a class that has none, the name of the enclosing project (<see cref="VBProjectSymbol"/>), which
+    /// <paramref name="resolver"/> binds; a name that is qualified like the class is preferred to a bare one, which a class of the implementing
+    /// project and a class of a library may both be meant by.
+    /// </summary>
+    /// <param name="written">The names, as written (<see cref="ImplementedInterfaceNames"/>).</param>
+    /// <param name="resolver">
+    /// Binds a qualifier to the project it names. <see langword="null"/> matches bare names and library qualifiers only: a class of the enclosing project
+    /// is then named by a bare name alone.
+    /// </param>
+    public int IndexOfImplementedName(IReadOnlyList<string> written, ISymbolResolver? resolver)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+
+        var library = this.GetProperty(SymbolProperties.Library);
+        var bare = -1;
+        for (var index = 0; index < written.Count; index++)
+        {
+            var (qualifier, name) = VBProjectSymbol.SplitWrittenName(written[index]);
+            if (!string.Equals(name, Name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (qualifier is null)
+            {
+                bare = bare < 0 ? index : bare;
+            }
+            else if (library is not null
+                ? string.Equals(qualifier, library, StringComparison.OrdinalIgnoreCase)
+                : resolver?.ResolveQualifier(qualifier, ScopeKind.Global, Uri).Symbol is VBProjectSymbol project
+                    && project.GetProperty(SymbolProperties.Library) is null)
+            {
+                return index;
+            }
+        }
+
+        return bare;
+    }
 
     /// <summary>
     /// <see cref="ImplementedInterfaceNames"/>, resolved to the sibling <see cref="VBClassModuleSymbol"/>
