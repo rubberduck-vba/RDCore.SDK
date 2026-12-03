@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using RDCore.SDK.Forms;
 using RDCore.SDK.Model.Source;
+using RDCore.SDK.Semantics.Refactoring;
 
 namespace RDCore.SDK.Workspace.Forms;
 
@@ -532,15 +533,17 @@ public static partial class FormDesigner
             throw new FormDesignerFormatException(FormDesignerFormatProblem.UnterminatedBlock);
         }
 
-        var lines = source!.Split('\n');
+        // the lines a client counts, as the header's are (ModuleHeader): a carriage return and a line feed, a line feed, and a carriage return each end one.
+        var lines = TextLines.Of(source!);
         var index = header.Line;
         var root = new DesignerBlock(header.Class, header.Name, new(StringComparer.OrdinalIgnoreCase), [], header.Line, header.NameColumn);
         var open = new Stack<DesignerBlock>([root]);
         var propertyDepth = 0;
         FormDesignerReference? cited = null;
-        for (index++; index < lines.Length; index++)
+        for (index++; index < lines.Count; index++)
         {
-            var line = lines[index].Trim();
+            var written = lines.Of(new SourceRange(new SourcePosition(index, 0), lines.EndOf(index)));
+            var line = written.Trim();
             if (cited is null && PropertyLine().Match(line) is { Success: true } citing
                 && FileReference().Match(ValueOf(citing.Groups["value"].Value)) is { Success: true } file)
             {
@@ -565,7 +568,7 @@ public static partial class FormDesigner
                 continue;
             }
 
-            if (BeginLine().Match(lines[index]) is { Success: true } child)
+            if (BeginLine().Match(written) is { Success: true } child)
             {
                 var block = new DesignerBlock(FormControlClass.Parse(child.Groups["class"].Value), child.Groups["name"].Value,
                     new(StringComparer.OrdinalIgnoreCase), [], index, child.Groups["name"].Index);
@@ -577,9 +580,8 @@ public static partial class FormDesigner
                 open.Pop();
                 if (open.Count == 0)
                 {
-                    // each line but the last kept its '\n' in the split: the text ends with the End line's own line break
-                    var end = lines.Take(index + 1).Sum(text => text.Length) + Math.Min(index + 1, lines.Length - 1);
-                    return new DesignerSource(root, source[..end], cited);
+                    // the text ends with the End line's own line break
+                    return new DesignerSource(root, source[..lines.Offset(lines.StartOfLineAfter(index))], cited);
                 }
             }
             else if (PropertyLine().Match(line) is { Success: true } property)
@@ -590,7 +592,7 @@ public static partial class FormDesigner
                 if (property.Groups["value"].Value.StartsWith('"'))
                 {
                     // a property's name has no quote: the line's first one opens the value
-                    open.Peek().Strings.Add(new DesignerString(name, value, index, lines[index].IndexOf('"') + 1));
+                    open.Peek().Strings.Add(new DesignerString(name, value, index, written.IndexOf('"') + 1));
                 }
             }
         }
