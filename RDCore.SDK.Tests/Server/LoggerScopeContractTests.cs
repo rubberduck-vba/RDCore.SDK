@@ -31,7 +31,6 @@ public sealed class LoggerScopeContractTests
     {
         public override CoreServerComponent PlatformComponent => CoreServerComponent.LanguageServer;
         internal override void SendClientTrace(LogLevel level, string message, string? verbose) { }
-        protected override void Dispose(bool disposing) { }
         protected override void ConfigureHandlers(IRDCoreLSPHandlerConfigurationBuilder builder) { }
         protected override void RegisterServerCapabilities(ILanguageServer server, ClientCapabilities clientCapabilities) { }
     }
