@@ -19,7 +19,7 @@ public static class CodePageEncoding
     /// </summary>
     /// <param name="codePage">The code page.</param>
     /// <returns>Its encoding.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="codePage"/> is no encoding's code page; the message names it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="codePage"/> is not the code page of any encoding; the message names it.</exception>
     public static Encoding Of(int codePage)
     {
         if (codePage == 65001)
@@ -57,7 +57,7 @@ public static class CodePageEncoding
     /// </summary>
     /// <param name="codePage">The code page.</param>
     /// <returns>Its encoding.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="codePage"/> is no encoding's code page; the message names it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="codePage"/> is not the code page of any encoding; the message names it.</exception>
     public static Encoding Strict(int codePage)
     {
         var encoding = (Encoding)Of(codePage).Clone();
