@@ -13,7 +13,7 @@ namespace RDCore.Tests.Model.Symbols;
 
 /// <summary>
 /// The declared type of a declaration is written as code writes it: an array by its bounds and its element type, never by the name of the array type
-/// (MS-VBAL §5.2.3.1.3, §5.3.1.4, §5.3.1.5).
+/// (MS-VBAL §5.2.3.1.3, §5.3.1.4, §5.3.1.5), and a fixed-length string by its length (§5.2.3.1.4).
 /// </summary>
 [TestClass]
 public sealed class AsClausesTests
@@ -61,6 +61,38 @@ public sealed class AsClausesTests
     {
         Assert.AreEqual(" As GridState", AsClauses.Of(Field("Current", GridState)));
         Assert.AreEqual(" As Long", AsClauses.OfResult(VBLongType.TypeInfo));
+    }
+
+    // Dim Code As String * 10, and Codes(1 To 3) As String * 4 in a Type (MS-VBAL §5.2.3.1.4).
+    [TestMethod]
+    public void AFixedLengthString_IsWrittenWithItsLength()
+    {
+        Assert.AreEqual(" As String * 10", AsClauses.Of(Field("Code", new VBFixedStringType(10))));
+        Assert.AreEqual("(1 To 3) As String * 4", AsClauses.Of(Field("Codes", new VBFixedSizeArrayType(new VBFixedStringType(4)), new("1", "3"))));
+    }
+
+    [TestMethod]
+    public void AVariableLengthString_IsWrittenByItsName()
+        => Assert.AreEqual(" As String", AsClauses.Of(Field("Name", VBStringType.TypeInfo)));
+
+    // the detail of a completion item is its declaration's text: a field `Codes(1 To 3) As String * 4` is offered after `grid.` as it is written.
+    [TestMethod]
+    public void ACompletionItem_IsDetailedByItsNameAndItsTypeAsTheDeclarationWritesThem()
+    {
+        var uri = TestUri.TestModuleUserDefinedTypeUri("TPlayGrid");
+        var record = new VBUserDefinedType(new VBUserDefinedTypeMemberSymbol(uri, uri, "TPlayGrid", ScopeKind.Module, SourceRange.Empty, SourceRange.Empty,
+            AccessModifier.Public),
+        [
+            (VBTypeMemberSymbol)Field("Codes", new VBFixedSizeArrayType(new VBFixedStringType(4)), new("1", "3")),
+            (VBTypeMemberSymbol)Field("Rows", new VBResizableArrayType(GridState)),
+            (VBTypeMemberSymbol)Field("Current", GridState),
+        ]);
+
+        var details = CompletionCandidates.MembersOf(record).ToDictionary(candidate => candidate.Label, candidate => candidate.Detail);
+
+        Assert.AreEqual("Codes(1 To 3) As String * 4", details["Codes"]);
+        Assert.AreEqual("Rows() As GridState", details["Rows"]);
+        Assert.AreEqual("Current As GridState", details["Current"]);
     }
 
     [TestMethod]

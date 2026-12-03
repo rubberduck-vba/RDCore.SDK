@@ -1064,7 +1064,7 @@ public static class CompletionCandidates
         var type = symbol is ITypedSymbol typed && typed.ResolvedType is not VBUnknownType ? typed.ResolvedType : null;
         return type is null || symbol is VBModuleSymbol or VBProjectSymbol || symbol.Kind is SymbolKindExt.Enum or SymbolKindExt.UserDefinedType or SymbolKindExt.Class
             ? null
-            : $"{symbol.Name} As {type.Name}";
+            : $"{symbol.Name}{AsClauses.Of(symbol)}";
     }
 
     // one candidate per name, the first one added - which is the one nearest to where the list was asked for - ranked by where it was found.
