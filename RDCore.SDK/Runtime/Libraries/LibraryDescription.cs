@@ -109,9 +109,9 @@ public sealed record class LibraryDescription
     }
 
     /// <summary>
-    /// This description, with what <paramref name="replaced"/> states that a type library cannot: each parameter that is given the name of a procedure there
-    /// (<see cref="ParameterDescription.IsProcedureName"/>) is given one here, matched by its class's name, its member's name and kind, and its own name,
-    /// ignoring case.
+    /// This description, with what <paramref name="replaced"/> states that a type library cannot: each parameter of a class's member that
+    /// <paramref name="replaced"/> states is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>) is stated as one here, matched by
+    /// its class's name, its member's name and kind, and its own name, ignoring case.
     /// </summary>
     /// <remarks>
     /// Call it on a description exported from a type library that replaces the file of an earlier export, as <see cref="KeepingDesignTimeOnly"/> is.
@@ -538,12 +538,12 @@ public sealed record class ParameterDescription
 
     /// <summary>
     /// Whether the parameter is given, as a string, the name of a procedure that its member calls by that name: Excel's <c>Application.Run</c> is given it
-    /// in <c>Macro</c>, Word's in <c>MacroName</c>, and the <c>Property Let</c> of an <c>OnAction</c> in <c>Value</c>. A rename of the procedure renames
-    /// it in a string given to the parameter.
+    /// in <c>Macro</c>, Word's in <c>MacroName</c>, and an <c>OnAction</c> property's <c>Property Let</c> in <c>Value</c>. A rename of the procedure
+    /// renames it in a string given to the parameter.
     /// </summary>
     /// <remarks>
-    /// A type library cannot state it, so it is stated in the file (<c>"isProcedureName": true</c>), which a description exported again keeps through
-    /// <see cref="LibraryDescription.KeepingProcedureNames"/>, and is left out where it is <see langword="false"/>. A file states it from format version 8
+    /// A type library cannot state it, so the file states it (<c>"isProcedureName": true</c>, written only where it is <see langword="true"/>), and a
+    /// description exported again keeps it through <see cref="LibraryDescription.KeepingProcedureNames"/>. A file states it from format version 8
     /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public bool IsProcedureName { get; init; }
