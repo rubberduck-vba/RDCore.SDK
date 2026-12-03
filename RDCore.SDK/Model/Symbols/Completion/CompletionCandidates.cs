@@ -912,7 +912,7 @@ public static class CompletionCandidates
     public static Symbol? NamespaceOf(ISymbolResolver resolver, Uri origin, string qualifier, bool typeContext)
     {
         var parts = qualifier.Split('.');
-        if (parts.Any(part => !IsIdentifier(part)))
+        if (parts.Any(part => !VBIdentifier.IsIdentifier(part)))
         {
             return null;
         }
@@ -997,9 +997,7 @@ public static class CompletionCandidates
     // a name that can be written: as it is, or in brackets (MS-VBAL §3.3.5.3 <foreign-name>), which hold any character of a line but a `]`. The platform names
     // some of its symbols in ways the language cannot (an operator, a synthetic member), and the synthetic names and the hidden names of a library start with
     // an underscore: none of them is offered.
-    private static bool IsWritable(Symbol symbol) => IsIdentifier(symbol.Name) || IsForeignName(symbol.Name);
-
-    private static bool IsIdentifier(string name) => name.Length > 0 && char.IsLetter(name[0]) && name.All(character => char.IsLetterOrDigit(character) || character == '_');
+    private static bool IsWritable(Symbol symbol) => VBIdentifier.IsIdentifier(symbol.Name) || IsForeignName(symbol.Name);
 
     private static bool IsForeignName(string name)
         => name.Length > 0 && name[0] != '_' && name.Any(char.IsLetterOrDigit) && name.AsSpan().IndexOfAny("]\r\n") < 0;
@@ -1012,7 +1010,7 @@ public static class CompletionCandidates
 
     // the candidate a symbol is: its name as it is written, in brackets when it is no identifier; its kind, and what is said of it.
     private static CompletionCandidate Describe(Symbol symbol)
-        => new(IsIdentifier(symbol.Name) ? symbol.Name : $"[{symbol.Name}]", KindOf(symbol), DetailOf(symbol), DocumentationOf(symbol), symbol);
+        => new(VBIdentifier.IsIdentifier(symbol.Name) ? symbol.Name : $"[{symbol.Name}]", KindOf(symbol), DetailOf(symbol), DocumentationOf(symbol), symbol);
 
     // what is said of a symbol: its doc string, after the mark of what RD-VBA adds to a library that its type library does not declare.
     private static string? DocumentationOf(Symbol symbol)
