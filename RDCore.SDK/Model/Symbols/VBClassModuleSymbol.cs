@@ -49,7 +49,8 @@ public record class VBClassModuleSymbol : VBModuleSymbol
 
     /// <summary>
     /// The interface names named by this class module's own <c>Implements</c> directives
-    /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written: unresolved, and not yet checked for
+    /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written, a qualifier included (<c>Lib.IFoo</c>; see
+    /// <see cref="VBProjectSymbol.SplitWrittenName"/>): unresolved, and not yet checked for
     /// validity (self-reference, duplicates, or a name that doesn't resolve to a class at all).
     /// Captured directly off the AST, alongside <see cref="VBModuleSymbol.Directives"/>,
     /// in <c>WorkspaceSymbolResolver.Compose</c>'s first pass: before any other module's symbol is

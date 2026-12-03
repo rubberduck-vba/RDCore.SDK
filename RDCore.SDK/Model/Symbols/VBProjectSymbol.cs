@@ -68,6 +68,32 @@ public sealed record class VBProjectSymbol(Uri WorkspaceRoot, string Name)
     }
 
     /// <summary>
+    /// Splits a type name as written, such as the one an <c>Implements</c> directive names (<strong>MS-VBAL §5.2.4.2</strong>), into its qualifier and its
+    /// own name: <c>Lib.IFoo</c> is <c>Lib</c> and <c>IFoo</c>, and a bare name has no qualifier.
+    /// </summary>
+    /// <param name="written">The name, as written.</param>
+    public static (string? Qualifier, string Name) SplitWrittenName(string written)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+
+        var dot = written.LastIndexOf('.');
+        return dot < 0 ? (null, written) : (written[..dot], written[(dot + 1)..]);
+    }
+
+    /// <summary>
+    /// Resolves a type name as written (<see cref="SplitWrittenName"/>) the way <see cref="ResolveQualifiedType"/> binds <c>As Project.ClassName</c>.
+    /// </summary>
+    /// <param name="resolver">The resolver names are bound by.</param>
+    /// <param name="written">The name, with its qualifier if it has one.</param>
+    /// <param name="handle">The address of the symbol whose scope a bare name, and the qualifier, are bound from.</param>
+    /// <returns>The type, or <see cref="SymbolResolutionResult.Unbound"/>.</returns>
+    public static SymbolResolutionResult ResolveWrittenType(ISymbolResolver resolver, string written, Uri handle)
+    {
+        var (qualifier, name) = SplitWrittenName(written);
+        return ResolveQualifiedType(resolver, qualifier, name, handle);
+    }
+
+    /// <summary>
     /// Gets the class module a type was built from, as the composition has it now.
     /// </summary>
     /// <remarks>
