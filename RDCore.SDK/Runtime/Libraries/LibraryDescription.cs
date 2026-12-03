@@ -76,18 +76,23 @@ public sealed record class LibraryDescription
     /// This description, with what <paramref name="replaced"/> states that a type library cannot: each member of a class or a module that is design-time only
     /// there (<see cref="MemberDescription.IsDesignTimeOnly"/>), the members each hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>)
     /// and each parameter that is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>), taken from the member of
-    /// <paramref name="replaced"/> of the same class or module, name and kind (and the same name, for a parameter), ignoring case.
+    /// <paramref name="replaced"/> of the same class or module, name and kind (and the same name, for a parameter), ignoring case; the name an object of a
+    /// class reports (<see cref="ClassDescription.TypeName"/>) and the classes it is as well (<see cref="ClassDescription.Implements"/>), taken from the class
+    /// of the same name; and what RD-VBA adds to the library (<see cref="MemberDescription.IsAddition"/>): a class, an enumeration, an enumeration member, a
+    /// class or module member, an event or a constant that <paramref name="replaced"/> states is added and this description does not declare, and, of a module
+    /// it does not declare, a module of the name with the members and constants that are added.
     /// </summary>
     /// <remarks>
     /// Call it on a description exported from a type library that replaces the file of an earlier export. The type library declares a property that is
-    /// design-time only the same way as a read-only one, and cannot state the other two facts at all, so the earlier file is the only place they are stated.
+    /// design-time only the same way as a read-only one, and cannot state the other facts at all, so the earlier file is the only place they are stated.
+    /// What is added to an owner this description declares follows what the owner declares.
     /// </remarks>
     /// <param name="replaced">The description this one replaces; <see langword="null"/> for none, which leaves this one as it is.</param>
     /// <param name="lost">
-    /// What <paramref name="replaced"/> states and this description does not declare, as <c>Class.Member</c> or <c>Class.Member(Parameter)</c>, sorted; empty
-    /// when none.
+    /// What <paramref name="replaced"/> states and this description has no owner to keep it in, as <c>Class</c> for a class that states its type name or the
+    /// classes it is as well, and <c>Class.Member</c>, <c>Class.Member(Parameter)</c> or <c>Enum.Member</c> for the rest, sorted; empty when none.
     /// </param>
-    /// <returns>The description, with the facts <paramref name="replaced"/> states about the members and parameters it declares.</returns>
+    /// <returns>The description, with the facts <paramref name="replaced"/> states about what it declares and what RD-VBA adds to it.</returns>
     public LibraryDescription KeepingWhatTypeLibrariesCannotState(LibraryDescription? replaced, out IReadOnlyList<string> lost)
     {
         if (replaced is null)
@@ -135,9 +140,13 @@ public sealed record class LibraryDescription
                     : member;
                 return carried with
                 {
-                    Parameters = [.. carried.Parameters.Select(parameter => $"{key}({parameter.Name})" is var parameterKey && stated.ContainsKey(parameterKey) && kept.Add(parameterKey)
-                        ? parameter with { IsProcedureName = true }
-                        : parameter)],
+                    Parameters =
+                    [
+                        .. carried.Parameters.Select(parameter =>
+                            $"{key}({parameter.Name})" is var parameterKey && stated.ContainsKey(parameterKey) && kept.Add(parameterKey)
+                                ? parameter with { IsProcedureName = true }
+                                : parameter),
+                    ],
                 };
             }),
         ];
@@ -148,8 +157,121 @@ public sealed record class LibraryDescription
             Modules = [.. Modules.Select(owner => owner with { Members = Carry("module", owner.Name, owner.Members) })],
         };
 
-        lost = [.. stated.Where(entry => !kept.Contains(entry.Key)).Select(entry => entry.Value).Order(StringComparer.OrdinalIgnoreCase)];
+        var unplaced = new List<string>();
+        result = KeepingAdditions(result, replaced, unplaced, (kind, owner, member) =>
+        {
+            var key = KeyOf(kind, owner, member);
+            kept.Add(key);
+            foreach (var parameter in member.Parameters)
+            {
+                kept.Add($"{key}({parameter.Name})");
+            }
+        });
+
+        lost =
+        [
+            .. stated.Where(entry => !kept.Contains(entry.Key)).Select(entry => entry.Value).Concat(unplaced).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase),
+        ];
         return result;
+    }
+
+    // what RD-VBA adds that the type library does not declare, and what a class states of its objects: kept in the owner of the name this description declares,
+    // or carried with the owner when the owner is itself added. An owner that is not declared is listed as unplaced.
+    private static LibraryDescription KeepingAdditions(LibraryDescription result, LibraryDescription replaced, List<string> unplaced,
+        Action<string, string, MemberDescription> carried)
+    {
+        static bool Same(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+        static bool SameMember(MemberDescription left, MemberDescription right) => Same(left.Name, right.Name) && left.Kind == right.Kind;
+        static ImmutableArray<T> Added<T>(ImmutableArray<T> declared, ImmutableArray<T> was, Func<T, bool> isAddition, Func<T, T, bool> same) =>
+            declared.AddRange(was.Where(item => isAddition(item) && !declared.Any(now => same(now, item))));
+
+        var classes = result.Classes.ToList();
+        foreach (var was in replaced.Classes)
+        {
+            var at = classes.FindIndex(now => Same(now.Name, was.Name));
+            if (at < 0)
+            {
+                if (was.IsAddition)
+                {
+                    classes.Add(was);
+                    foreach (var member in was.Members)
+                    {
+                        carried("class", was.Name, member);
+                    }
+                    continue;
+                }
+
+                if (was.TypeName is not null || !was.Implements.IsEmpty)
+                {
+                    unplaced.Add(was.Name);
+                }
+                unplaced.AddRange(was.Members.Where(member => member.IsAddition).Select(member => $"{was.Name}.{member.Name}"));
+                unplaced.AddRange(was.Events.Where(raised => raised.IsAddition).Select(raised => $"{was.Name}.{raised.Name}"));
+                continue;
+            }
+
+            var declared = classes[at];
+            var members = Added(declared.Members, was.Members, member => member.IsAddition, SameMember);
+            foreach (var member in members.Skip(declared.Members.Length))
+            {
+                carried("class", was.Name, member);
+            }
+            classes[at] = declared with
+            {
+                TypeName = declared.TypeName ?? was.TypeName,
+                Implements = [.. declared.Implements.Concat(was.Implements).Distinct(StringComparer.OrdinalIgnoreCase)],
+                Members = members,
+                Events = Added(declared.Events, was.Events, raised => raised.IsAddition, (left, right) => Same(left.Name, right.Name)),
+            };
+        }
+
+        var enums = result.Enums.ToList();
+        foreach (var was in replaced.Enums)
+        {
+            var at = enums.FindIndex(now => Same(now.Name, was.Name));
+            if (at < 0)
+            {
+                if (was.IsAddition)
+                {
+                    enums.Add(was);
+                }
+                else
+                {
+                    unplaced.AddRange(was.Members.Where(member => member.IsAddition).Select(member => $"{was.Name}.{member.Name}"));
+                }
+                continue;
+            }
+
+            enums[at] = enums[at] with
+            {
+                Members = Added(enums[at].Members, was.Members, member => member.IsAddition, (left, right) => Same(left.Name, right.Name)),
+            };
+        }
+
+        var modules = result.Modules.ToList();
+        foreach (var was in replaced.Modules)
+        {
+            var at = modules.FindIndex(now => Same(now.Name, was.Name));
+            var declared = at < 0 ? was with { Members = [], Constants = [] } : modules[at];
+            var members = Added(declared.Members, was.Members, member => member.IsAddition, SameMember);
+            foreach (var member in members.Skip(declared.Members.Length))
+            {
+                carried("module", was.Name, member);
+            }
+            var constants = Added(declared.Constants, was.Constants, constant => constant.IsAddition, (left, right) => Same(left.Name, right.Name));
+            declared = declared with { Members = members, Constants = constants };
+            if (at >= 0)
+            {
+                modules[at] = declared;
+            }
+            else if (members.Length + constants.Length > 0)
+            {
+                modules.Add(declared);
+            }
+        }
+
+        return result with { Classes = [.. classes], Enums = [.. enums], Modules = [.. modules] };
     }
 
     // the accessors of a property share its name: the kind tells them apart.
@@ -281,7 +403,8 @@ public sealed record class ClassDescription
     /// <remarks>
     /// MS-VBA asks the object for the name, and a type library does not say which one an object gives: <c>Scripting.Dictionary</c> reports its class and
     /// <c>StdPicture</c> its interface, though both have a <see cref="DefaultInterface"/>. So this is stated from what was observed and never derived, and a
-    /// description exported from a type library leaves it out. A file states it from format version 4 (<see cref="LibraryJson.CurrentFormatVersion"/>).
+    /// description exported from a type library leaves it out, and keeps it again through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>.
+    /// A file states it from format version 4 (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public string? TypeName { get; init; }
 
@@ -299,8 +422,9 @@ public sealed record class ClassDescription
     /// that names none of the classes read, or names the class itself, is left out, and a class named twice is there once.
     /// </para>
     /// <para>
-    /// A type library states the interfaces a class implements, not the classes its objects are, so a description exported from one has none. A file states
-    /// it from format version 6 (<see cref="LibraryJson.CurrentFormatVersion"/>).
+    /// A type library states the interfaces a class implements, not the classes its objects are, so a description exported from one has none, and keeps
+    /// them again through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format version 6
+    /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </para>
     /// </remarks>
     public ImmutableArray<string> Implements { get; init; } = [];
@@ -448,7 +572,8 @@ public sealed record class MemberDescription
     /// </summary>
     /// <remarks>
     /// A type library cannot state it, so a description exported from one has none. It is stated in the file (<c>"isAddition": true</c>) by whoever describes
-    /// the library with what RD-VBA adds to it, and is left out where it is <see langword="false"/>. A file states it from format version 5
+    /// the library with what RD-VBA adds to it, and is left out where it is <see langword="false"/>; a description exported again keeps what is added through
+    /// <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format version 5
     /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public bool IsAddition { get; init; }
