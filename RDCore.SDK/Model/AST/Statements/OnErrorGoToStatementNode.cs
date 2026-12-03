@@ -11,7 +11,7 @@ namespace RDCore.SDK.Model.AST.Statements;
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
 /// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
 /// <param name="LabelExpression">
-/// Whatever expression followed <c>GoTo</c>: a label, or one of the two numbers that are not one. <see cref="Behavior"/> says which.
+/// Whatever expression followed <c>GoTo</c>: a label, or the number <c>0</c> or <c>-1</c>, which names no label. <see cref="Behavior"/> says which.
 /// </param>
 /// <param name="IsLocal">
 /// <c>true</c> when the statement is written <c>On Local Error</c>, the archaic form of <c>On Error</c> (<strong>MS-VBAL §5.4.4.1</strong>): every error is local to the
@@ -26,8 +26,8 @@ public record class OnErrorGoToStatementNode(SyntaxNodeId Identity, SourceLocati
     /// </summary>
     /// <remarks>
     /// The number is read as <see cref="LabelExpressions.LineNumberOf"/> reads it, so a <c>Double</c> literal such as <c>0#</c> is a label the procedure
-    /// has to define. MS-VBAL §5.4.4.1 names "the Integer 0"; <c>0&amp;</c> and <c>0^</c> are read as the same number, and disable error handling too.
-    /// A computed view over <see cref="LabelExpression"/>, ignored on the wire.
+    /// has to define. <strong>MS-VBAL §5.4.4.1</strong> names "the Integer 0"; <c>0&amp;</c> and <c>0^</c> are read as the same number, and disable
+    /// error handling too. A computed view over <see cref="LabelExpression"/>, ignored on the wire.
     /// </remarks>
     [JsonIgnore]
     public OnErrorGoToBehavior Behavior => LabelExpressions.LineNumberOf(LabelExpression) switch
