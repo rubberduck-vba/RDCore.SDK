@@ -106,14 +106,4 @@ public sealed class DesignTimeOnlyMemberTests
         Assert.AreSame(exported, exported.KeepingDesignTimeOnly(null, out var lost));
         Assert.IsEmpty(lost);
     }
-
-    [TestMethod]
-    public void ThePropertysSymbol_CarriesIt()
-    {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]);
-        var listBox = symbols.OfType<VBClassModuleSymbol>().Single(symbol => symbol.Name == "ListBox");
-
-        Assert.IsTrue(listBox.Members.Single(member => member.Name == "Sorted").GetProperty(SymbolProperties.DesignTimeOnly));
-        Assert.IsFalse(listBox.Members.Single(member => member.Name == "ListCount").GetProperty(SymbolProperties.DesignTimeOnly));
-    }
 }

@@ -6,11 +6,8 @@ using RDCore.SDK.Model.Values.Abstract;
 namespace RDCore.SDK.Model.Values.Meta;
 
 /// <summary>
-/// A meta-value that represents a resolved <see cref="Symbol"/> reference, unlike
-/// <see cref="VBMemberDescValue"/> and <see cref="VBParameterDescValue"/>, not narrowed to a
-/// particular symbol hierarchy, for an operation (assignment resolving its <c>lExpression</c> target,
-/// chiefly) that needs to carry any kind of resolved symbol through the same
-/// <see cref="VBTypedValue"/>-based operand pipeline an ordinary value flows through.
+/// A meta-value that represents a resolved <see cref="Symbol"/> reference of any kind, for an operation (assignment resolving its <c>lExpression</c> target,
+/// chiefly) that carries the symbol through the same <see cref="VBTypedValue"/>-based operand pipeline an ordinary value flows through.
 /// </summary>
 /// <param name="Symbol">The described symbol.</param>
 /// <param name="DeclaredType">

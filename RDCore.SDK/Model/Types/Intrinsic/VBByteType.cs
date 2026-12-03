@@ -7,13 +7,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBNumericType{Byte}"/> representing the <c>Byte</c> data type.
+/// A <see cref="VBNumericType"/> representing the <c>Byte</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>byte</c>.
 /// 👉 Implements <see cref="IIntegralNumericType"/>.
 /// </remarks>
-public sealed record class VBByteType() : VBNumericType<byte>(VBTypeNames.VBByte), IIntegralNumericType
+public sealed record class VBByteType() : VBNumericType(VBTypeNames.VBByte), IIntegralNumericType
 {
     private static readonly Lazy<VBByteType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

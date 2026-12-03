@@ -14,7 +14,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// reading one back (<see cref="VBVariantType.CreateValue"/>) unboxes the very same wrapped value,
 /// never a fresh, unrelated <c>Empty</c>.
 /// </remarks>
-public record class VBVariantValue : VBTypedValue, IVBTypedValue<VBVariantValue, VBRuntimeVariantValue>
+public record class VBVariantValue : VBTypedValue
 {
     /// <summary>
     /// The wrapped typed value (may be another <c>Variant</c>).
@@ -80,6 +80,4 @@ public record class VBVariantValue : VBTypedValue, IVBTypedValue<VBVariantValue,
 
     /// <inheritdoc/>
     public override VBTypedValue AsAssumed() => TypedValue is VBEmptyValue ? OfUnknownSubtype() : AsIndeterminate();
-
-    public bool Equals(IVBTypedValue<VBVariantValue, VBRuntimeVariantValue>? other) => Value == other?.Value;
 }

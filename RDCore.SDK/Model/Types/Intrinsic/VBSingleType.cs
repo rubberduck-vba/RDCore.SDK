@@ -8,13 +8,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBNumericType{Single}"/> representing the <c>Single</c> data type.
+/// A <see cref="VBNumericType"/> representing the <c>Single</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>float</c>.<br/>
 /// 👉 Implements <see cref="IFloatingPointNumericType"/>.
 /// </remarks>
-public sealed record class VBSingleType() : VBNumericType<float>(VBTypeNames.VBSingle), IFloatingPointNumericType
+public sealed record class VBSingleType() : VBNumericType(VBTypeNames.VBSingle), IFloatingPointNumericType
 {
     /// <summary>
     /// The number of significant digits retained in a String representation of a value of this type.

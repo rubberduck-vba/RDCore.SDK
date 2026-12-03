@@ -8,14 +8,14 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBNumericType{Int64}"/> representing the <c>LongLong</c> data type.
+/// A <see cref="VBNumericType"/> representing the <c>LongLong</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>long</c>.<br/>
 /// 💥 Declarations of this data type are <strong>statically invalid</strong> in a <strong>32-bit</strong> environment.<br/>
 /// 👉 Implements <see cref="IIntegralNumericType"/>.<br/>
 /// </remarks>
-public sealed record class VBLongLongType() : VBNumericType<long>(VBTypeNames.VBLongLong), IIntegralNumericType
+public sealed record class VBLongLongType() : VBNumericType(VBTypeNames.VBLongLong), IIntegralNumericType
 {
     private static readonly Lazy<VBLongLongType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

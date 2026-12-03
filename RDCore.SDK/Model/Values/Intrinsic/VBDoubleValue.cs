@@ -8,8 +8,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <summary>
 /// Represents a <c>Double</c> value.
 /// </summary>
-public sealed record class VBDoubleValue : VBNumericTypedValue,
-    IVBTypedValue<VBDoubleValue, double>, INumericValue<VBDoubleValue>
+public sealed record class VBDoubleValue : VBNumericTypedValue
 {
     public VBDoubleValue(IBindingHandle handle)
         : base(VBDoubleType.TypeInfo)
@@ -23,6 +22,4 @@ public sealed record class VBDoubleValue : VBNumericTypedValue,
     /// <inheritdoc/>
     public override double AsDouble => Value;
     public override int Size => 8;
-
-    public bool Equals(IVBTypedValue<VBDoubleValue, double>? other) => Value == other?.Value;
 }

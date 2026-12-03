@@ -8,8 +8,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <summary>
 /// Represents a runtime value of the <see cref="VBDateType"/> data type.
 /// </summary>
-public sealed record class VBDateValue : VBTypedValue, 
-    IVBTypedValue<VBDateValue, DateTime>
+public sealed record class VBDateValue : VBTypedValue
 {
     public VBDateValue(IBindingHandle handle)
         : base(VBDateType.TypeInfo)
@@ -28,6 +27,4 @@ public sealed record class VBDateValue : VBTypedValue,
 
     public DateTime Value => DateTime.FromOADate(((VBRuntimeValue<double>)RuntimeValue).StoredValue);
     public override int Size => sizeof(double);
-
-    public bool Equals(IVBTypedValue<VBDateValue, DateTime>? other) => Value == other?.Value;
 }

@@ -5,16 +5,8 @@ namespace RDCore.SDK.Model.Types.Abstract;
 /// <summary>
 /// Represents any <strong>numeric</strong> data type mentioned in the <strong>MS-VBAL</strong> language specifications.
 /// </summary>
-/// <typeparam name="T">The managed type (internal representation) associated with this data type.</typeparam>
 /// <param name="Name">The name (token) of the data type.</param>
-public abstract record class VBNumericType<T>(string Name) : VBNumericType(Name, typeof(T)), INumericType { }
-
-/// <summary>
-/// Represents any <strong>numeric</strong> data type mentioned in the <strong>MS-VBAL</strong> language specifications.
-/// </summary>
-/// <param name="Name">The name (token) of the data type.</param>
-/// <param name="ManagedType">The managed type (internal representation) associated with this data type.</param>
-public abstract record class VBNumericType(string Name, Type ManagedType) : VBIntrinsicType(Name, ManagedType), INumericType
+public abstract record class VBNumericType(string Name) : VBIntrinsicType(Name), INumericType
 {
     /// <summary>
     /// Creates a value of this numeric type holding <paramref name="value"/>, converted to this

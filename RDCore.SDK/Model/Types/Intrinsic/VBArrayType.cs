@@ -9,14 +9,14 @@ using RDCore.SDK.Model.Values.Runtime;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBIntrinsicType{T}"/> representing any type of <em>array</em> data type.
+/// A <see cref="VBIntrinsicType"/> representing any type of <em>array</em> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>object[]</c>.
 /// </remarks>
 /// <param name="ItemType">The data type of the elements of the array.</param>
 public abstract record class VBArrayType(VBType ItemType) :
-    VBIntrinsicType<object[]>(VBTypeNames.VBArray)
+    VBIntrinsicType(VBTypeNames.VBArray)
 {
     private static readonly Lazy<VBArrayType> _instance = new(() => new VBResizableArrayType(VBVariantType.TypeInfo), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

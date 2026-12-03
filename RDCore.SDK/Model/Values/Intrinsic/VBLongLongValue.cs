@@ -8,9 +8,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <summary>
 /// Represents a <c>LongLong</c> value.
 /// </summary>
-public sealed record class VBLongLongValue() : VBNumericTypedValue(VBLongLongType.TypeInfo),
-    IVBTypedValue<VBLongLongValue, long>,
-    INumericValue<VBLongLongValue>
+public sealed record class VBLongLongValue() : VBNumericTypedValue(VBLongLongType.TypeInfo)
 {
     public VBLongLongValue(IBindingHandle handle) : this() { Handle = handle; }
     public VBLongLongValue(long value) : this(new ValueBindingHandle(new VBRuntimeValue<long>(value))) { }
@@ -20,6 +18,4 @@ public sealed record class VBLongLongValue() : VBNumericTypedValue(VBLongLongTyp
     /// <inheritdoc/>
     public override double AsDouble => Value;
     public override int Size => sizeof(long);
-
-    public bool Equals(IVBTypedValue<VBLongLongValue, long>? other) => Value == other?.Value;
 }

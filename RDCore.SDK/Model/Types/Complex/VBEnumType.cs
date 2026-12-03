@@ -23,7 +23,7 @@ public sealed record class VBEnumType : VBType, IVBMemberOwnerType
     /// </param>
     /// <param name="isHidden">Whether the type has no specified semantics, as an internal type of a library.</param>
     public VBEnumType(Symbol symbol, IEnumerable<VBEnumConstMemberSymbol>? members = null, bool isHidden = false)
-        : base(typeof(Type), symbol.Name, isHidden)
+        : base(symbol.Name, isHidden)
     {
         Symbol = symbol;
         Members = [.. (members ?? []).Cast<VBTypeMemberSymbol>()];

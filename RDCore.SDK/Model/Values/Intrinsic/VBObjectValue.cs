@@ -18,8 +18,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// instance fields are addressed by their own, per-instance table, not by one flat
 /// <see cref="MemoryAddress"/> block, so there is no single address to reference here.
 /// </remarks>
-public record class VBObjectValue : VBTypedValue,
-    IVBTypedValue<VBObjectValue, VBRuntimeObjectId>
+public record class VBObjectValue : VBTypedValue
 {
     private static readonly Lazy<VBObjectValue> _nothing = new(()
         => new VBNothingValue(), LazyThreadSafetyMode.PublicationOnly);
@@ -36,6 +35,4 @@ public record class VBObjectValue : VBTypedValue,
     public override int Size => sizeof(int);
 
     public bool IsNothing() => Value.Equals(Nothing.Value);
-
-    public bool Equals(IVBTypedValue<VBObjectValue, VBRuntimeObjectId>? other) => Value.Equals(other?.Value);
 }

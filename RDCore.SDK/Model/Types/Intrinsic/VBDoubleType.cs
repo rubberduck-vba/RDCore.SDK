@@ -8,13 +8,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBNumericType{Double}"/> representing the <c>Double</c> data type.
+/// A <see cref="VBNumericType"/> representing the <c>Double</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>double</c>.<br/>
 /// 👉 Implements <see cref="IFloatingPointNumericType"/>.
 /// </remarks>
-public sealed record class VBDoubleType() : VBNumericType<double>(VBTypeNames.VBDouble), IFloatingPointNumericType
+public sealed record class VBDoubleType() : VBNumericType(VBTypeNames.VBDouble), IFloatingPointNumericType
 {
     /// <summary>
     /// The number of significant digits retained in a String representation of a value of this type.

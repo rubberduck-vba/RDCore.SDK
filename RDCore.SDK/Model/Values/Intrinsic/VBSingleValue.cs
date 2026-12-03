@@ -8,9 +8,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <summary>
 /// Represents a <c>Single</c> numeric value.
 /// </summary>
-public sealed record class VBSingleValue : VBNumericTypedValue,
-    IVBTypedValue<VBSingleValue, float>,
-    INumericValue<VBSingleValue>
+public sealed record class VBSingleValue : VBNumericTypedValue
 {
     public VBSingleValue(IBindingHandle handle)
         : base(VBSingleType.TypeInfo)
@@ -24,5 +22,4 @@ public sealed record class VBSingleValue : VBNumericTypedValue,
     /// <inheritdoc/>
     public override double AsDouble => Value;
     public override int Size => sizeof(float);
-    public bool Equals(IVBTypedValue<VBSingleValue, float>? other) => Value == other?.Value;
 }

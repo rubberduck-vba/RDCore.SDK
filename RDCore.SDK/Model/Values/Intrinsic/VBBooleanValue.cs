@@ -8,7 +8,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <summary>
 /// A <see cref="VBTypedValue"/> representing a runtime value of the <see cref="VBBooleanType"/> data type.
 /// </summary>
-public sealed record class VBBooleanValue : VBTypedValue, IVBTypedValue<VBBooleanValue, VBRuntimeBooleanValue>
+public sealed record class VBBooleanValue : VBTypedValue
 {
     public VBBooleanValue(IBindingHandle handle)
         : base(VBBooleanType.TypeInfo)
@@ -30,8 +30,6 @@ public sealed record class VBBooleanValue : VBTypedValue, IVBTypedValue<VBBoolea
     public override int Size => sizeof(short);
 
     public override string ToString() => Value.StoredValue != 0 ? Tokens.True : Tokens.False;
-
-    public bool Equals(IVBTypedValue<VBBooleanValue, VBRuntimeBooleanValue>? other) => Value == other?.Value;
 
 
     // TOOD move to let-coercion semantics:

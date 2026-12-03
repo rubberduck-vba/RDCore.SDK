@@ -7,14 +7,14 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBIntrinsicType{T}"/> representing the <c>Error</c> data type.
+/// A <see cref="VBIntrinsicType"/> representing the <c>Error</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>int</c>.<br/>
 /// 👉 This data type has no declaration semantics and is only indirectly usable as a <c>Variant</c> subtype.
 /// <see cref="VBMissingType"/> is a kind of it: the <c>Missing</c> value is an error value.
 /// </remarks>
-public record class VBErrorType : VBIntrinsicType<int>
+public record class VBErrorType : VBIntrinsicType
 {
     /// <summary>
     /// Creates a data type whose values are error values: the <c>Error</c> data type itself (<see cref="TypeInfo"/>), or a kind of it under another name

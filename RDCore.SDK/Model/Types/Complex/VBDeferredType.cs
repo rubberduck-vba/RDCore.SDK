@@ -69,7 +69,7 @@ public abstract record class VBDeferredType : VBType, IVBInferableType
     /// <param name="name">The name the code uses for the type.</param>
     /// <param name="uri">The location of the module the type would be declared in.</param>
     public VBDeferredType(string name, Uri uri)
-        : base(typeof(object), name, isHidden: true)
+        : base(name, isHidden: true)
     {
         Uri = uri;
     }

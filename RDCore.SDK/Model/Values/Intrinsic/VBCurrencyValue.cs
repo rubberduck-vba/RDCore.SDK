@@ -9,7 +9,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// A <see cref="VBNumericTypedValue"/> representing a runtime value of the <see cref="VBCurrencyType"/> data type.
 /// </summary>
 public sealed record class VBCurrencyValue()
-    : VBNumericTypedValue(VBCurrencyType.TypeInfo), IVBTypedValue<VBCurrencyValue, VBRuntimeCurrencyValue>, INumericValue<VBCurrencyValue>
+    : VBNumericTypedValue(VBCurrencyType.TypeInfo)
 {
     public VBCurrencyValue(IBindingHandle handle) : this() { Handle = handle; }
     public VBCurrencyValue(decimal value) : this(new ValueBindingHandle(new VBRuntimeValue<VBRuntimeCurrencyValue>(new VBRuntimeCurrencyValue(value)))) { }
@@ -17,6 +17,4 @@ public sealed record class VBCurrencyValue()
     public VBRuntimeCurrencyValue Value => ((VBRuntimeValue<VBRuntimeCurrencyValue>)RuntimeValue).Value;
     public override int Size => sizeof(long);
     public override double AsDouble => VBCurrencyType.ToDouble(Value);
-
-    public bool Equals(IVBTypedValue<VBCurrencyValue, VBRuntimeCurrencyValue>? other) => Value.StoredValue == other?.Value.StoredValue;
 }

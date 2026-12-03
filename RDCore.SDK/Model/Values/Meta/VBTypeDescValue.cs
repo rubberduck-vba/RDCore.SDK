@@ -1,6 +1,4 @@
-﻿using RDCore.SDK.Model.Symbols;
-using RDCore.SDK.Model.Symbols.Abstract;
-using RDCore.SDK.Model.Types.Abstract;
+﻿using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Model.Types.Meta;
 using RDCore.SDK.Model.Values.Abstract;
@@ -20,12 +18,4 @@ public record class VBTypeDescValue(VBType Target) : VBTypedValue(VBTypeDesc.Typ
     public static VBTypedValue DefaultValue => _defaultValue.Value;
 
     public override int Size => sizeof(int);
-}
-
-/// <summary>
-/// Creates a new <c>VBTypeDescValue</c> describing the specified <em>deferred type</em> at the specified symbol.
-/// </summary>
-/// <param name="DeferredTarget">The described <em>deferred type</em>.</param>
-internal record class VBDeferredTypeDescValue(VBDeferredType DeferredTarget) : VBTypeDescValue(DeferredTarget) 
-{
 }

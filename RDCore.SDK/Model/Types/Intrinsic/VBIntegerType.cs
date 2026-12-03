@@ -6,13 +6,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBNumericType{Int16}"/> representing the <c>Integer</c> data type.
+/// A <see cref="VBNumericType"/> representing the <c>Integer</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>short</c>.<br/>
 /// 👉 Implements <see cref="IIntegralNumericType"/>.
 /// </remarks>
-public sealed record class VBIntegerType() : VBNumericType<short>(VBTypeNames.VBInteger), IIntegralNumericType
+public sealed record class VBIntegerType() : VBNumericType(VBTypeNames.VBInteger), IIntegralNumericType
 {
     private static readonly Lazy<VBIntegerType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

@@ -10,7 +10,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <summary>
 /// Represents and holds a <c>String</c> value.
 /// </summary>
-public record class VBStringValue : VBTypedValue, IVBTypedValue<VBStringValue, string>
+public record class VBStringValue : VBTypedValue
 {
     /// <summary>
     /// Creates a new <c>VBStringValue</c>.
@@ -206,6 +206,4 @@ public record class VBStringValue : VBTypedValue, IVBTypedValue<VBStringValue, s
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), BoundTrailingByte);
-
-    public bool Equals(IVBTypedValue<VBStringValue, string>? other) => Value == other?.Value && TrailingByte == (other as VBStringValue)?.TrailingByte;
 }

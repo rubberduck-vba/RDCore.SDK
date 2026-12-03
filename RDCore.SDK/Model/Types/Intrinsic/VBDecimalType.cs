@@ -8,13 +8,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBNumericType{Decimal}"/> representing the <c>Decimal</c> data type.
+/// A <see cref="VBNumericType"/> representing the <c>Decimal</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>decimal</c>.<br/>
 /// 👉 Implements <see cref="IFixedPointNumericType"/>.
 /// </remarks>
-public sealed record class VBDecimalType() : VBNumericType<decimal>(VBTypeNames.VBDecimal), IFixedPointNumericType
+public sealed record class VBDecimalType() : VBNumericType(VBTypeNames.VBDecimal), IFixedPointNumericType
 {
     private static readonly Lazy<VBDecimalType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

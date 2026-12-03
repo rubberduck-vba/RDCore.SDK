@@ -8,13 +8,13 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBNumericType{Int32}"/> representing the <c>Long</c> data type.
+/// A <see cref="VBNumericType"/> representing the <c>Long</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>int</c>.<br/>
 /// 👉 Implements <see cref="IIntegralNumericType"/>.
 /// </remarks>
-public sealed record class VBLongType() : VBNumericType<int>(VBTypeNames.VBLong), IIntegralNumericType
+public sealed record class VBLongType() : VBNumericType(VBTypeNames.VBLong), IIntegralNumericType
 {
     private static readonly Lazy<VBLongType> _instance = new(() => new(), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>

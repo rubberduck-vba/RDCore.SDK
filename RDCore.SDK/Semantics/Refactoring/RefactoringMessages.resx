@@ -31,12 +31,6 @@
   <data name="Rename_UnknownDocumentHost" xml:space="preserve">
     <value>'{0}' is a procedure of a document module whose host is not known: what the host calls it for is not known, and the rename could make that call fail.</value>
   </data>
-  <data name="Rename_Event" xml:space="preserve">
-    <value>'{0}' is an event, and its handlers are named after it: renaming an event is not supported yet.</value>
-  </data>
-  <data name="Rename_WithEvents" xml:space="preserve">
-    <value>'{0}' is declared WithEvents, and its handlers are named after it: renaming it is not supported yet.</value>
-  </data>
   <data name="Rename_Control" xml:space="preserve">
     <value>'{0}' is a control, which its form's designer names: renaming a control is not supported yet.</value>
   </data>
@@ -123,22 +117,6 @@
   <data name="Rename_LateBound_Leave" xml:space="preserve">
     <value>Leave the late-bound accesses</value>
   </data>
-  <!-- A rename of a Public procedure of a standard module (RefactoringTitles.RenameOutsideCallers*): {0} is its name. -->
-  <data name="Rename_OutsideCallers_Label" xml:space="preserve">
-    <value>May be called by its name from outside the code</value>
-  </data>
-  <data name="Rename_OutsideCallers_Description" xml:space="preserve">
-    <value>'{0}' is a Public procedure of a standard module: something outside the code, such as a list of macros, a button or another project, may call it by its name, and will no longer find it. Declining these edits cancels the rename.</value>
-  </data>
-  <data name="Rename_OutsideCallers_Question" xml:space="preserve">
-    <value>'{0}' is a Public procedure of a standard module: something outside the code, such as a list of macros, a button or another project, may call it by its name, and will no longer find it. Rename it anyway?</value>
-  </data>
-  <data name="Rename_OutsideCallers_Rename" xml:space="preserve">
-    <value>Rename it</value>
-  </data>
-  <data name="Rename_OutsideCallers_Cancel" xml:space="preserve">
-    <value>Cancel the rename</value>
-  </data>
   <!-- What a client is told of the references of a symbol (SymbolTexts.ReferencesIncomplete): {0} is its name, {1} where the first such name is written. -->
   <data name="References_Incomplete" xml:space="preserve">
     <value>The references of '{0}' may be incomplete: what '{0}' refers to at {1} is not known.</value>
@@ -155,12 +133,6 @@
   </data>
   <data name="CodeAction_DisableDiagnostic_Workspace" xml:space="preserve">
     <value>Disable {0} in this workspace</value>
-  </data>
-  <data name="CodeAction_FixAll_Module" xml:space="preserve">
-    <value>Fix every {0} in this module</value>
-  </data>
-  <data name="CodeAction_FixAll_Workspace" xml:space="preserve">
-    <value>Fix every {0} in this workspace</value>
   </data>
   <data name="SettingList_NotTaken" xml:space="preserve">
     <value>This client does not accept changes to its settings from the language server.</value>

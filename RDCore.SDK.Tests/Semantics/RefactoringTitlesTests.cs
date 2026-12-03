@@ -1,62 +1,14 @@
 using System.Globalization;
-using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Semantics.Refactoring;
 
 namespace RDCore.SDK.Tests.Semantics;
 
 /// <summary>
-/// What a rename of a <c>Public</c> procedure of a standard module asks, how it labels its edits, and why a rename is refused, in each language of the user
-/// interface.
+/// Why a rename is refused, and what the lenses of an interface's members say, in each language of the user interface.
 /// </summary>
 [TestClass]
 public sealed class RefactoringTitlesTests
 {
-    [TestMethod]
-    [DataRow("en")]
-    [DataRow("fr")]
-    public void ARenameThatMayBreakOutsideCallers_NamesTheProcedure_AndSaysThatDecliningCancelsIt(string language)
-    {
-        var culture = CultureInfo.GetCultureInfo(language);
-
-        StringAssert.Contains(RefactoringTitles.RenameOutsideCallersQuestion("DoIt", culture), "DoIt");
-        StringAssert.Contains(RefactoringTitles.RenameOutsideCallersDescription("DoIt", culture), "DoIt");
-        Assert.IsFalse(string.IsNullOrWhiteSpace(RefactoringTitles.RenameOutsideCallersLabel(culture)));
-        Assert.AreNotEqual(RefactoringTitles.RenameOutsideCallersRename(culture), RefactoringTitles.RenameOutsideCallersCancel(culture));
-    }
-
-    // the action of a module and the workspace's are told apart, and each names the code it fixes, in each language.
-    [TestMethod]
-    [DataRow("en")]
-    [DataRow("fr")]
-    public void AFixOfEveryDiagnosticOfACode_NamesTheCode_AndWhereItFixesThem(string language)
-    {
-        var culture = CultureInfo.GetCultureInfo(language);
-        var code = new RDCoreDiagnosticCode("RDC", 1025);
-
-        var module = RefactoringTitles.FixAllInModule(code, culture);
-        var workspace = RefactoringTitles.FixAllInWorkspace(code, culture);
-
-        StringAssert.Contains(module, code.ToString());
-        StringAssert.Contains(workspace, code.ToString());
-        Assert.AreNotEqual(module, workspace);
-    }
-
-    [TestMethod]
-    public void AFixOfEveryDiagnosticOfACode_IsTitledInFrench_InFrench()
-    {
-        var code = new RDCoreDiagnosticCode("RDC", 1025);
-        var (english, french) = (CultureInfo.GetCultureInfo("en"), CultureInfo.GetCultureInfo("fr"));
-
-        Assert.AreNotEqual(RefactoringTitles.FixAllInModule(code, english), RefactoringTitles.FixAllInModule(code, french));
-        Assert.AreNotEqual(RefactoringTitles.FixAllInWorkspace(code, english), RefactoringTitles.FixAllInWorkspace(code, french));
-    }
-
-    [TestMethod]
-    public void ARenameThatMayBreakOutsideCallers_IsAskedInFrench_InFrench()
-        => Assert.AreNotEqual(
-            RefactoringTitles.RenameOutsideCallersQuestion("DoIt", CultureInfo.GetCultureInfo("en")),
-            RefactoringTitles.RenameOutsideCallersQuestion("DoIt", CultureInfo.GetCultureInfo("fr")));
-
     [TestMethod]
     public void EveryRefusalOfARename_HasItsOwnText_InEachLanguage()
     {

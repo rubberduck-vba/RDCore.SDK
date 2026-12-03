@@ -8,9 +8,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <summary>
 /// Represents an <c>Integer</c> value
 /// </summary>
-public record class VBIntegerValue : VBNumericTypedValue,
-    IVBTypedValue<VBIntegerValue, short>,
-    INumericValue<VBIntegerValue>
+public record class VBIntegerValue : VBNumericTypedValue
 {
     public VBIntegerValue(IBindingHandle handle)
         : base(VBIntegerType.TypeInfo)
@@ -24,6 +22,4 @@ public record class VBIntegerValue : VBNumericTypedValue,
     /// <inheritdoc/>
     public override double AsDouble => Value;
     public override int Size { get; } = sizeof(short);
-
-    public bool Equals(IVBTypedValue<VBIntegerValue, short>? other) => Value == other?.Value;
 }

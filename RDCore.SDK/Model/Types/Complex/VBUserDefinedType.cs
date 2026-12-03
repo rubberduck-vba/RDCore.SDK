@@ -18,7 +18,7 @@ namespace RDCore.SDK.Model.Types;
 /// <param name="Symbol">The symbol associated with this UDT.</param>
 /// <param name="Members">The members (fields) of the UDT.</param>
 /// 
-public record class VBUserDefinedType(Symbol Symbol, ImmutableArray<VBTypeMemberSymbol> Members) : VBType(typeof(Type), Symbol.Name), 
+public record class VBUserDefinedType(Symbol Symbol, ImmutableArray<VBTypeMemberSymbol> Members) : VBType(Symbol.Name), 
     IVBMemberOwnerType, IEquatable<VBUserDefinedType>
 {
     public override VBTypedValue DefaultValue => new VBUserDefinedTypeValue(this);
