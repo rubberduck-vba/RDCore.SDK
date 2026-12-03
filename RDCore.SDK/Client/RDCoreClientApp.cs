@@ -380,13 +380,6 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
     }
 
     /// <summary>
-    /// The hook for adjusting the capabilities this client says it has (<see cref="GetClientCapabilities"/>).
-    /// </summary>
-    /// <param name="capabilities">The capabilities as the SDK built them.</param>
-    /// <returns>The capabilities to send. The base implementation returns <paramref name="capabilities"/> as they are.</returns>
-    protected virtual ClientCapabilities ConfigureClientCapabilities(ClientCapabilities capabilities) => capabilities;
-
-    /// <summary>
     /// Override to release what a derived app owns, once; the connection to the child server is already disposed. Called from <see cref="Dispose()"/>
     /// the first time only. The base implementation does nothing.
     /// </summary>

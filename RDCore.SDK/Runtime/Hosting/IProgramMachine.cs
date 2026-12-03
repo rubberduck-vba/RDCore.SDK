@@ -32,10 +32,7 @@ public interface IProgramMachine : IAsyncDisposable
     /// as the procedure does.
     /// </returns>
     /// <exception cref="ArgumentException">
-    /// The invocation is not one a machine can run, and nothing runs: two of its calls, guards and result calls have one <see cref="ProgramCall.Name"/>;
-    /// a <see cref="ProgramCallArgument"/> names none of the calls made before the one it is of; a guard or a result call is machine-held or has no
-    /// <see cref="ProgramCall.Procedure"/>; a call with no <see cref="ProgramCall.Procedure"/> has arguments; a <see cref="ProgramErrorArgument"/> is not
-    /// an argument of <see cref="ProgramInvocation.OnError"/>; or a <see cref="ProgramResultArgument"/> is not an argument of a result call.
+    /// The invocation is not one a machine can run (<see cref="ProgramInvocation.Validate"/> lists the rules), and nothing runs.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The machine was disposed.</exception>
     Task<ProgramInvocationResult> InvokeAsync(ProgramInvocation invocation, CancellationToken cancellationToken);

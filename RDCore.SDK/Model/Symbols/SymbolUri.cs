@@ -90,7 +90,8 @@ public static class SymbolUri
     }
 
     /// <summary>
-    /// The folder a root names, as a path a file system reads: the local path of a <c>file</c> root, and the text of any other root as it was written.
+    /// The folder a root names, as a path a file system reads: the path of a <c>file</c> root, converted as <see cref="Root(string)"/> converts it, and the
+    /// text of any other root as it was written.
     /// </summary>
     /// <remarks>
     /// The way back from <see cref="Root(string)"/> for the roots a client gives a component that has a file system to read: <c>file:///c%3A/Work</c> is
@@ -102,7 +103,7 @@ public static class SymbolUri
     public static string FolderOf(Uri root)
     {
         ArgumentNullException.ThrowIfNull(root);
-        return root.IsAbsoluteUri && root.IsFile ? root.LocalPath : root.OriginalString;
+        return root.IsAbsoluteUri && root.IsFile ? FileSystemPathOf(root) : root.OriginalString;
     }
 
     // the root of a folder, written as its file URI: a Uri made of a path keeps the path as its text.

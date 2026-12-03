@@ -66,6 +66,7 @@ public sealed class ProgramInvocationValidateTests
     {
         var absent = new ProgramCallArgument("Clock", "absent");
 
+        AssertRefused(Invocation() with { Calls = [Call("store", arguments: absent)] }, "absent");
         AssertRefused(Invocation() with { ProcedureArguments = [absent] }, "absent");
         AssertRefused(Invocation() with { Factory = new ProgramFactoryCall("Create", [absent]) }, "absent");
         AssertRefused(Invocation() with { BeforeProcedure = new ProgramHookCall("I", "M", [absent]) }, "absent");
