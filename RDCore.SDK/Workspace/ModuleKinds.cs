@@ -47,17 +47,6 @@ public static class ModuleKinds
     public static ModuleType Of(RDCoreModule? module, string? source) => Of(module?.Super, source, module?.RelativeUri);
 
     /// <summary>
-    /// The kind of a module that the project says is the document of <paramref name="super"/>, or of no host when it is <see langword="null"/>.
-    /// </summary>
-    /// <remarks>
-    /// This overload has no file to go by, so the code of an RDForms form is a standard module here: <see cref="Of(DocClassType?, string?, string?)"/> takes
-    /// its path.
-    /// </remarks>
-    /// <param name="super">What the project says the module's document is (<see cref="RDCoreModule.Super"/>).</param>
-    /// <param name="source">The module's text, or <see langword="null"/> when it could not be read.</param>
-    public static ModuleType Of(DocClassType? super, string? source) => Of(super, source, path: null);
-
-    /// <summary>
     /// The kind of a module that the project says is the document of <paramref name="super"/>, or of no host when it is <see langword="null"/>, in the file at
     /// <paramref name="path"/>: the code of an RDForms form (<see cref="ProjectModuleKinds.RDFormsModuleExtension"/>) is a class module.
     /// </summary>

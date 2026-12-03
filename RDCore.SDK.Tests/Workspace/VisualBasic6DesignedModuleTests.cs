@@ -39,7 +39,7 @@ public sealed class VisualBasic6DesignedModuleTests
     {
         var source = Designed(rootClass, name);
 
-        Assert.AreEqual(ProjectModuleKind.Class, ProjectModuleKinds.Of(super: null, source));
+        Assert.AreEqual(ProjectModuleKind.Class, ProjectModuleKinds.Of(super: null, source, $"{name}.ctl"));
         Assert.AreEqual(name, ModuleName.Resolve(source, $"{name}.ctl"));
         Assert.AreEqual(rootClass, FormDesigner.Read(source)!.BaseClass?.ToString());
     }

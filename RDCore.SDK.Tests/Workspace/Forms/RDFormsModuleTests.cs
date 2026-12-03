@@ -65,7 +65,6 @@ public sealed class RDFormsModuleTests
     [TestMethod]
     public void AnRDFormsModule_WithNoFileToGoBy_IsWhatItsTextSays_AndAProjectsSuperStillWins()
     {
-        Assert.AreEqual(ModuleType.StdModule, ModuleKinds.Of(super: null, Code));
         Assert.AreEqual(ModuleType.StdModule, ModuleKinds.Of(super: null, Code, path: null));
         Assert.AreEqual(ModuleType.DocumentModule, ModuleKinds.Of(new RDCoreModule { RelativeUri = "Form1.rdform", Super = DocClassType.Unknown }, Code));
         Assert.IsFalse(ProjectModuleKinds.IsRDFormsModule(null));

@@ -522,7 +522,7 @@ public sealed class ProtocolProjectFileTests
     [DataRow(null, null, ProjectModuleKind.Standard)]
     public void AModulesKind_IsTheProjectsWordForItsDocument_ElseWhatItsTextSays(DocClassType? super, string? source, ProjectModuleKind expected)
     {
-        Assert.AreEqual(expected, ProjectModuleKinds.Of(super, source));
+        Assert.AreEqual(expected, ProjectModuleKinds.Of(super, source, "M.cls"));
         Assert.AreEqual(expected, ProjectModuleKinds.Of(new RDCoreModule { RelativeUri = "M.cls", Super = super }, source));
     }
 
@@ -545,7 +545,7 @@ public sealed class ProtocolProjectFileTests
 
             Assert.AreEqual(File.ReadAllText(path), read);
             Assert.AreEqual(text, read);
-            Assert.AreEqual(ProjectModuleKind.Class, ProjectModuleKinds.Of((DocClassType?)null, read));
+            Assert.AreEqual(ProjectModuleKind.Class, ProjectModuleKinds.Of((DocClassType?)null, read, path));
         }
         finally
         {
