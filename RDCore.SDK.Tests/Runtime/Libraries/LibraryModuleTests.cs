@@ -84,7 +84,7 @@ public sealed class LibraryModuleTests
     [TestMethod]
     public void AModule_IsAStandardModuleOfTheLibrarysProject_WithItsProceduresAtModuleScope()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)]);
 
         var module = symbols.OfType<VBStandardModuleSymbol>().Single(symbol => symbol.Name == "StdFunctions");
         Assert.AreEqual("stdole", module.GetProperty(SymbolProperties.Library));
@@ -132,7 +132,7 @@ public sealed class LibraryModuleTests
     [DataRow("dbKind", "Long", "2", DisplayName = "an enumeration's constant is a Long")]
     public void AModuleConstant_IsAPublicConstOfTheModule_OfItsDeclaredType(string name, string type, string value)
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Constants)]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Constants)]);
         var module = symbols.OfType<VBStandardModuleSymbol>().Single(symbol => symbol.Name == "LanguageConstants");
 
         var constant = symbols.OfType<VBConstantMemberSymbol>().Single(symbol => symbol.Name == name);
@@ -153,12 +153,12 @@ public sealed class LibraryModuleTests
     [DataRow("dbTooLarge", DisplayName = "a value its type cannot hold")]
     [DataRow("dbNoValue", DisplayName = "no value")]
     public void AModuleConstant_WithNoValueOfItsType_IsNotRead(string name)
-        => Assert.IsFalse(new LibrarySymbolReader(Root).Read([LibraryJson.Read(Constants)]).Any(symbol => symbol.Name == name));
+        => Assert.IsFalse(new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Constants)]).Any(symbol => symbol.Name == name));
 
     [TestMethod]
     public void AHiddenModuleConstant_IsHidden()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Constants)]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Constants)]);
 
         Assert.AreNotEqual(0, symbols.Single(symbol => symbol.Name == "dbOn").GetProperty(SymbolProperties.MemberFlags) & SymbolProperties.HiddenMemberFlag);
         Assert.AreEqual(0, symbols.Single(symbol => symbol.Name == "dbSmall").GetProperty(SymbolProperties.MemberFlags) & SymbolProperties.HiddenMemberFlag);

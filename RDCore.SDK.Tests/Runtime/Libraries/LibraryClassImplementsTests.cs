@@ -44,7 +44,7 @@ public sealed class LibraryClassImplementsTests
     [TestMethod]
     public void AClassOfALibraryListedAfterIt_IsOneOfTheClassesInterfaces_AfterItsDefaultInterface()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([Forms, Stdole]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([Forms, Stdole]);
 
         var font = ClassOf(symbols, "Forms", "Font");
         var interfaces = InterfacesOf(font);
@@ -58,7 +58,7 @@ public sealed class LibraryClassImplementsTests
     [TestMethod]
     public void AClassOfALibraryListedBeforeIt_IsOneOfTheClassesInterfaces()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([Stdole, Forms]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([Stdole, Forms]);
 
         CollectionAssert.Contains(InterfacesOf(ClassOf(symbols, "Forms", "Font")), ClassOf(symbols, "stdole", "StdFont").Uri.AbsoluteUri);
     }
@@ -66,7 +66,7 @@ public sealed class LibraryClassImplementsTests
     [TestMethod]
     public void AClassNamedWithoutALibrary_IsAClassOfTheSameLibrary()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([Forms, Stdole]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([Forms, Stdole]);
 
         CollectionAssert.Contains(InterfacesOf(ClassOf(symbols, "Forms", "SolidBrush")), ClassOf(symbols, "Forms", "Brush").Uri.AbsoluteUri);
     }
@@ -76,7 +76,7 @@ public sealed class LibraryClassImplementsTests
     {
         var library = new LibraryDescription { Name = "L", Classes = [new ClassDescription { Name = "X", Implements = ["StdFont"] }] };
 
-        var symbols = new LibrarySymbolReader(Root).Read([library, Stdole]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([library, Stdole]);
 
         CollectionAssert.DoesNotContain(InterfacesOf(ClassOf(symbols, "L", "X")), ClassOf(symbols, "stdole", "StdFont").Uri.AbsoluteUri);
     }
@@ -94,10 +94,10 @@ public sealed class LibraryClassImplementsTests
             ],
         };
 
-        var symbols = new LibrarySymbolReader(Root).Read([library, Stdole]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([library, Stdole]);
 
         var none = library with { Classes = [library.Classes[0] with { Implements = [] }, library.Classes[1]] };
-        var plain = ClassOf(new LibrarySymbolReader(Root).Read([none]), "L", "X");
+        var plain = ClassOf(new LibrarySymbolReader(Root, true).Read([none]), "L", "X");
         string[] expected = [.. InterfacesOf(plain), ClassOf(symbols, "L", "Y").Uri.AbsoluteUri];
         CollectionAssert.AreEqual(expected, InterfacesOf(ClassOf(symbols, "L", "X")));
     }
@@ -115,7 +115,7 @@ public sealed class LibraryClassImplementsTests
             ],
         };
 
-        var x = ClassOf(new LibrarySymbolReader(Root).Read([library]), "L", "X");
+        var x = ClassOf(new LibrarySymbolReader(Root, true).Read([library]), "L", "X");
 
         var interfaces = InterfacesOf(x);
         CollectionAssert.AllItemsAreUnique(interfaces);
@@ -133,7 +133,7 @@ public sealed class LibraryClassImplementsTests
             Classes = [new ClassDescription { Name = "X", Implements = ["Y"] }, new ClassDescription { Name = "Y", Implements = ["X"] }],
         };
 
-        var symbols = new LibrarySymbolReader(Root).Read([library]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([library]);
 
         var x = ClassOf(symbols, "L", "X");
         var y = ClassOf(symbols, "L", "Y");
@@ -150,7 +150,7 @@ public sealed class LibraryClassImplementsTests
             Classes = [new ClassDescription { Name = "X", Implements = ["Y"] }, new ClassDescription { Name = "Y", Implements = ["stdole.StdFont"] }],
         };
 
-        var symbols = new LibrarySymbolReader(Root).Read([library, Stdole]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([library, Stdole]);
 
         var y = ClassOf(symbols, "L", "X").ImplementedInterfaces.Single(implemented => implemented.Name == "Y");
         CollectionAssert.Contains(InterfacesOf(y), ClassOf(symbols, "stdole", "StdFont").Uri.AbsoluteUri);
@@ -176,7 +176,7 @@ public sealed class LibraryClassImplementsTests
             ],
         };
 
-        var symbols = new LibrarySymbolReader(Root).Read([forms, Stdole]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([forms, Stdole]);
 
         var stdFont = ClassOf(symbols, "stdole", "StdFont").Uri.AbsoluteUri;
         var control = ClassOf(symbols, "Forms", "Control");
@@ -205,7 +205,7 @@ public sealed class LibraryClassImplementsTests
             ],
         };
 
-        var x = ClassOf(new LibrarySymbolReader(Root).Read([library]), "L", "X");
+        var x = ClassOf(new LibrarySymbolReader(Root, true).Read([library]), "L", "X");
 
         var partner = (VBUnresolvedType)x.Members.OfType<VBPropertyGetMemberSymbol>().Single().ResolvedType;
         Assert.AreEqual("L.Y", partner.DeclaredName);
@@ -227,7 +227,7 @@ public sealed class LibraryClassImplementsTests
             ],
         };
 
-        var symbols = new LibrarySymbolReader(Root).Read([library]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([library]);
 
         var uris = Enumerable.Range(0, length).Select(index => ClassOf(symbols, "L", NameOf(index)).Uri.AbsoluteUri).ToArray();
         for (var index = 0; index < length; index++)
@@ -271,7 +271,7 @@ public sealed class LibraryClassImplementsTests
             Classes = [new ClassDescription { Name = "Y", Implements = ["A.X"] }],
         };
 
-        var symbols = new LibrarySymbolReader(Root).Read([a, b]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([a, b]);
 
         string[] both = [ClassOf(symbols, "A", "X").Uri.AbsoluteUri, ClassOf(symbols, "B", "Y").Uri.AbsoluteUri];
         CollectionAssert.IsSubsetOf(both, Reached(VBClassType.FromClassModule(ClassOf(symbols, "A", "X"))));
@@ -281,7 +281,7 @@ public sealed class LibraryClassImplementsTests
     [TestMethod]
     public void TheSymbols_AreInTheOrderOfTheList_WhateverTheOrderTheyAreReadIn()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([Forms, Stdole]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([Forms, Stdole]);
 
         var libraries = symbols.OfType<VBClassModuleSymbol>().Select(symbol => symbol.GetProperty(SymbolProperties.Library)).Distinct().ToArray();
         CollectionAssert.AreEqual(new[] { "Forms", "stdole" }, libraries);

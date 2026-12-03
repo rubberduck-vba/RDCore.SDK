@@ -110,7 +110,7 @@ public sealed class DesignTimeOnlyMemberTests
     [TestMethod]
     public void ThePropertysSymbol_CarriesIt()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)]);
         var listBox = symbols.OfType<VBClassModuleSymbol>().Single(symbol => symbol.Name == "ListBox");
 
         Assert.IsTrue(listBox.Members.Single(member => member.Name == "Sorted").GetProperty(SymbolProperties.DesignTimeOnly));

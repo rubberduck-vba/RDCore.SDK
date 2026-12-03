@@ -104,7 +104,7 @@ public static class FormObject
     /// </summary>
     /// <param name="workspaceRoot">The root of the workspace the symbols are of.</param>
     public static VBClassModuleSymbol ClassIn(Uri workspaceRoot)
-        => new LibrarySymbolReader(workspaceRoot).Read([Description]).OfType<VBClassModuleSymbol>().Single(symbol => symbol.Name == ClassName);
+        => new LibrarySymbolReader(workspaceRoot, is64Bit: true).Read([Description]).OfType<VBClassModuleSymbol>().Single(symbol => symbol.Name == ClassName);
 
     /// <summary>
     /// The <see cref="SymbolProperties.ExternalTarget"/> of a member a form's designer declares on its class: <c>UserForms.FormName.Member/kind</c>, which a host

@@ -131,7 +131,7 @@ public sealed class WrittenAsMemberTests
     [TestMethod]
     public void TheMembersSymbol_CarriesThem()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)]);
         var range = symbols.OfType<VBClassModuleSymbol>().Single(symbol => symbol.Name == "Range");
 
         Assert.AreEqual(ItemOrValue, range.Members.Single(member => member.Name == "_Default").GetProperty(SymbolProperties.WrittenAs));

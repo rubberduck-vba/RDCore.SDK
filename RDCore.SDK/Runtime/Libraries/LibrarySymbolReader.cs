@@ -65,8 +65,11 @@ namespace RDCore.SDK.Runtime.Libraries;
 /// The workspace the symbols are addressed under. Library symbols are not <em>of</em> the workspace, but every <see cref="Symbol"/> is addressed relative to
 /// one, so they share its root.
 /// </param>
-/// <param name="is64Bit">The pointer width of the environment: <c>LongPtr</c> is a different type in each.</param>
-public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit = true)
+/// <param name="is64Bit">
+/// The pointer width of the environment, which selects the type of <c>LongPtr</c>: <c>LongLong</c> when <see langword="true"/>, <c>Long</c> when
+/// <see langword="false"/>. There is no default: a reader that is not told the width of the environment reads the wrong one for half of them.
+/// </param>
+public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
 {
     /// <summary>
     /// Reads the symbols of libraries.

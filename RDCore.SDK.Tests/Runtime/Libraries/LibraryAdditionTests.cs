@@ -80,7 +80,7 @@ public sealed class LibraryAdditionTests
     [TestMethod]
     public void EachSymbol_CarriesWhetherItIsAnAddition()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]).ToArray();
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)]).ToArray();
         bool Added(Symbol symbol) => symbol.GetProperty(SymbolProperties.LibraryAddition);
 
         var label = symbols.OfType<VBClassModuleSymbol>().Single(declared => declared.Name == "Label");
@@ -100,7 +100,7 @@ public sealed class LibraryAdditionTests
     [TestMethod]
     public void ACompletionItem_OfAnAddition_SaysItIsOne_AndOneOfAnExportedMemberDoesNot()
     {
-        var label = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]).OfType<VBClassModuleSymbol>().Single(declared => declared.Name == "Label");
+        var label = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)]).OfType<VBClassModuleSymbol>().Single(declared => declared.Name == "Label");
 
         var items = CompletionCandidates.MembersOf(VBClassType.FromClassModule(label)).ToDictionary(candidate => candidate.Label);
 
