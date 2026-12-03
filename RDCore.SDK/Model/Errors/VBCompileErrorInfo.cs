@@ -14,4 +14,11 @@ namespace RDCore.SDK.Model.Errors;
 /// <param name="Description">What the error is: its standard (localized) message.</param>
 /// <param name="Verbose">A detailed message that is optionally appended, depending on the current <em>server trace</em> configuration.</param>
 public record class VBCompileErrorInfo(int ErrorId, SourceLocation Location, string Description, string Verbose)
-    : VBErrorInfo(ErrorId, Location, Description, Verbose);
+    : VBErrorInfo(ErrorId, Location, Description, Verbose)
+{
+    /// <inheritdoc/>
+    public override string ToDiagnosticCode() => $"VBC{ErrorId:00000}";
+
+    /// <inheritdoc/>
+    public override string ToDiagnosticTitle() => Exceptions.ErrorTitle_Compile;
+}

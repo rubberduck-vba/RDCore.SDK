@@ -27,4 +27,10 @@ public record class VBSyntaxErrorInfo(int ErrorId, SourceLocation Location, stri
     /// (<strong>MS-VBAL §3.4</strong>). The branch the error belongs to is the one this position is in.
     /// </remarks>
     public SourcePosition? StatementStart { get; init; }
+
+    /// <inheritdoc/>
+    public override string ToDiagnosticCode() => $"VBC{ErrorId:00000}";
+
+    /// <inheritdoc/>
+    public override string ToDiagnosticTitle() => Exceptions.ErrorTitle_Syntax;
 }

@@ -26,4 +26,22 @@ public abstract record class VBErrorInfo(int ErrorId, SourceLocation Location, s
     /// evaluated.
     /// </remarks>
     public VBErrorDetails? Details { get; init; }
+
+    /// <summary>
+    /// The <strong>RD-VBAL §2.6.3</strong> diagnostic code of this error, prefix and all: <c>VBC</c> for a syntax or compile error, <c>VBR</c> for a
+    /// run-time error, <c>VBA</c> for an application error.
+    /// </summary>
+    /// <returns>The prefix of the error's family, then its <see cref="ErrorId"/> as five digits.</returns>
+    public abstract string ToDiagnosticCode();
+
+    /// <summary>
+    /// The <em>category</em> of this error, as a reader sees it in the title of a message about it: which of <strong>RD-VBAL §2.6</strong>'s four
+    /// families raised it.
+    /// </summary>
+    /// <remarks>
+    /// The title says what kind of thing went wrong ("Run-time error"), and the error's own <see cref="Description"/> says what it was ("Division by
+    /// zero"). The family is the error's type, whatever its number: a compile error numbered as a syntax error is a "Compile error".
+    /// </remarks>
+    /// <returns>The localized title of the error's family.</returns>
+    public abstract string ToDiagnosticTitle();
 }

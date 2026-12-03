@@ -1,5 +1,4 @@
-﻿using Newtonsoft.Json.Linq;
-using OmniSharp.Extensions.LanguageServer.Protocol;
+﻿using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Extensibility;
 using RDCore.SDK.Model.Errors;
@@ -10,16 +9,8 @@ using RDCore.SDK.Extensibility.Diagnostics;
 namespace RDCore.SDK.Model.Diagnostics;
 
 /// <summary>
-/// Encapsulates additional metadata specifically for error diagnostics.
+/// Makes the LSP diagnostics of the errors and analyzer findings the language core reports (<strong>RD-VBAL §2.6</strong>).
 /// </summary>
-/// <remarks>
-/// Applicable to diagnostics issued from <c>SyntaxErrorInfo</c>, <c>CompileErrorInfo</c>, <c>RuntimeErrorInfo</c>, and <c>ApplicationErrorInfo</c>.
-/// </remarks>
-/// <param name="ErrorCode">The standardized error code for this error.</param>
-/// <param name="Verbose">The verbose trace message associated with this error.</param>
-/// <param name="StackTrace">The execution stack trace associated with this error.</param>
-public readonly record struct ErrorDiagnosticMetadata(int ErrorCode, string Verbose, object? StackTrace = default) { }
-
 public interface ICoreDiagnosticsFactory
 {
     /// <summary>
@@ -36,7 +27,7 @@ public interface ICoreDiagnosticsFactory
     /// Creates a new <c>Diagnostic</c> from the provided <c>VBCompileErrorInfo</c> representing a <em>semantic (static/AST)</em> compile-time error.
     /// </summary>
     /// <param name="info">The AST compile-time error metadata</param>
-    /// <returns>A coded <c>VBC00000</c> (Visual Basic Compilation) error-level diagnostic in the range <c>[09300-09999]</c>.</returns>
+    /// <returns>A coded <c>VBC00000</c> (Visual Basic Compilation) error-level diagnostic.</returns>
     Diagnostic FromVBCompileError(VBCompileErrorInfo info);
     /// <summary>
     /// Creates a new <c>Diagnostic</c> from the provided <c>VBRuntimeErrorInfo</c> representing a <em>semantic (runtime)</em> run-time error.
@@ -44,15 +35,6 @@ public interface ICoreDiagnosticsFactory
     /// <param name="info">The run-time error metadata.</param>
     /// <returns>A coded <c>VBR00000</c> (Visual Basic Runtime) error-level diagnostic. The numeric portion of the diagnostic code matches the corresponding MS-VBA run-time error code.</returns>
     Diagnostic FromVBRuntimeError(VBRuntimeErrorInfo info);
-    /// <summary>
-    /// Creates a new <c>Diagnostic</c> from the provided <c>VBApplicationErrorInfo</c> representing an application-level custom run-time error explicitly raised by <c>Error</c> or <c>Err.Raise</c> staements in the workspace source code.
-    /// </summary>
-    /// <param name="info">The domain or application run-time error metadata.</param>
-    /// <returns>A pseudo-coded <c>VBA00000</c> error-level diagnostic.</returns>
-    /// <remarks>
-    /// MS-VBAL does not differentiate a custom <em>application error</em> from a <em>semantic run-time error</em>. The numeric portion of the diagnostic code matches the corresponding application-supplied error code.
-    /// </remarks>
-    Diagnostic FromVBApplicationError(VBApplicationErrorInfo info);
     /// <summary>
     /// Creates a new <c>Diagnostic</c> from what an analyzer found worth saying about a module.
     /// </summary>
@@ -65,6 +47,10 @@ public interface ICoreDiagnosticsFactory
     Diagnostic FromAnalyzerFinding(AnalyzerFinding finding);
 }
 
+/// <summary>
+/// The language core's <see cref="ICoreDiagnosticsFactory"/>: a syntax, compile or run-time error's diagnostic links to its code's page in the platform's
+/// documentation.
+/// </summary>
 public class DiagnosticFactory : ICoreDiagnosticsFactory
 {
     /// <summary>
@@ -74,10 +60,9 @@ public class DiagnosticFactory : ICoreDiagnosticsFactory
     /// </summary>
     public DiagnosticPrefixAttribute? DeclaredPrefix { get; init; }
 
-    public Diagnostic FromVBSyntaxError(VBSyntaxErrorInfo info) => CreateDiagnostic(info);
-    public Diagnostic FromVBCompileError(VBCompileErrorInfo info) => CreateDiagnostic(info);
-    public Diagnostic FromVBRuntimeError(VBRuntimeErrorInfo info) => CreateDiagnostic(info);
-    public Diagnostic FromVBApplicationError(VBApplicationErrorInfo info) => CreateDiagnostic(info);
+    public Diagnostic FromVBSyntaxError(VBSyntaxErrorInfo info) => FromError(info);
+    public Diagnostic FromVBCompileError(VBCompileErrorInfo info) => FromError(info);
+    public Diagnostic FromVBRuntimeError(VBRuntimeErrorInfo info) => FromError(info);
 
     public Diagnostic FromAnalyzerFinding(AnalyzerFinding finding)
     {
@@ -113,10 +98,8 @@ public class DiagnosticFactory : ICoreDiagnosticsFactory
     private static CodeDescription CreateCodeDescription(string code) =>
         new() { Href = CreateCodeDescriptionUri(code) };
 
-    private static ErrorDiagnosticMetadata CreateErrorMetadata(int code, string verbose, object? stackTrace = default) =>
-        new(code, verbose, stackTrace);
-
-    private Diagnostic CreateDiagnostic(VBSyntaxErrorInfo error)
+    // a syntax, compile or run-time error: its code's page is in the platform's documentation.
+    private static Diagnostic FromError(VBErrorInfo error)
     {
         var code = error.ToDiagnosticCode();
         return new()
@@ -127,52 +110,6 @@ public class DiagnosticFactory : ICoreDiagnosticsFactory
             Severity = DiagnosticSeverity.Error,
             Source = nameof(RDCore),
             Range = error.Location.Range.ToLsp(),
-            Data = JToken.FromObject(CreateErrorMetadata(error.ErrorId, error.Verbose))
-        };
-    }
-
-    private Diagnostic CreateDiagnostic(VBCompileErrorInfo error)
-    {
-        var code = error.ToDiagnosticCode();
-        return new()
-        {
-            Code = new DiagnosticCode(code),
-            CodeDescription = CreateCodeDescription(code),
-            Message = error.Description,
-            Severity = DiagnosticSeverity.Error,
-            Source = nameof(RDCore),
-            Range = error.Location.Range.ToLsp(),
-            Data = JToken.FromObject(CreateErrorMetadata(error.ErrorId, error.Verbose))
-        };
-    }
-
-    private Diagnostic CreateDiagnostic(VBRuntimeErrorInfo error)
-    {
-        var code = error.ToDiagnosticCode();
-        return new()
-        {
-            Code = new DiagnosticCode(code),
-            CodeDescription = CreateCodeDescription(code),
-            Message = error.Description,
-            Severity = DiagnosticSeverity.Error,
-            Source = nameof(RDCore),
-            Range = error.Location.Range.ToLsp(),
-            Data = JToken.FromObject(CreateErrorMetadata(error.ErrorId, error.Verbose))
-        };
-    }
-
-    private Diagnostic CreateDiagnostic(VBApplicationErrorInfo error)
-    {
-        var code = error.ToDiagnosticCode();
-        return new()
-        {
-            Code = new DiagnosticCode(code),
-            CodeDescription = default,
-            Message = error.Description,
-            Severity = DiagnosticSeverity.Error,
-            Source = nameof(RDCore),
-            Range = error.Location.Range.ToLsp(),
-            Data = JToken.FromObject(CreateErrorMetadata(error.CustomErrorCode, error.Verbose))
         };
     }
 }
