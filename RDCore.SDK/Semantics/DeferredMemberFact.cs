@@ -12,7 +12,8 @@ namespace RDCore.SDK.Semantics;
 /// <strong>RD-VBA addition.</strong> The receiver is a name: a variable declared <c>Object</c> or <c>Variant</c>, a name nothing declares
 /// (<see cref="DeferredSymbolFact"/>), a variable of a class of the project that declares no member of the name (<c>Method or data member not
 /// found</c>), or a variable declared as a type nothing declares (<c>User-defined type not defined</c>). Tooling reads the fact to offer the member in
-/// completion and to generate it. A late-bound access is stated whatever the classes its object may be of: whether one of them has the member is the evaluation's to say (<see cref="Facts.MemberAccessFact.LateBoundCandidates"/>).
+/// completion and to generate it. A late-bound access is stated whatever the classes its object may be of: whether one of them has the member is the
+/// evaluation's to say (<see cref="Facts.MemberAccessFact.LateBoundCandidates"/>).
 /// </para>
 /// <para>
 /// A use's kind says what the code does with the member: <see cref="DeferredUseKind.Read"/> for its value, <see cref="DeferredUseKind.Let"/> and
