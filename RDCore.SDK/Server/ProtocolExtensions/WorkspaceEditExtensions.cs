@@ -1,6 +1,7 @@
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using RDCore.SDK.Platform.Protocol;
 
 namespace RDCore.SDK.Server.ProtocolExtensions;
 
@@ -53,6 +54,44 @@ public static class WorkspaceEditExtensions
             { IsSupported: true, Value: { DocumentChanges: true, ResourceOperations: { } kinds, FailureHandling: { } failure } }
             && kinds.Contains(ResourceOperationKind.Rename) && kinds.Contains(ResourceOperationKind.Delete)
             && (failure == FailureHandlingKind.Transactional || failure == FailureHandlingKind.Undo);
+
+    /// <summary>
+    /// Whether the client takes an edit that creates a file and tells the server it did (<strong>LSP 3.17</strong> §workspace/didCreateFiles): a server
+    /// that keeps a project file adds the file to it from that notification, which the edit alone does not send.
+    /// </summary>
+    /// <param name="client">What the client said it can do, as it initialized; none when it is not known.</param>
+    /// <returns>
+    /// <see langword="true"/> when it said <c>documentChanges</c>, <c>resourceOperations</c> with <c>create</c>, and <c>workspace.fileOperations.didCreate</c>;
+    /// <see langword="false"/> otherwise.
+    /// </returns>
+    public static bool TakesFileCreation(this ClientCapabilities? client)
+        => client.TakesResourceOperation(ResourceOperationKind.Create) && client?.Workspace?.FileOperations is { IsSupported: true, Value.DidCreate: true };
+
+    /// <summary>
+    /// A refactoring's edit (<see cref="RefactorWorkspaceEdit"/>) as <strong>LSP 3.17</strong> writes it (§WorkspaceEdit): a <c>CreateFile</c> for each
+    /// document it creates, then a <c>TextDocumentEdit</c> for each document it edits, in that order, as <c>documentChanges</c>.
+    /// </summary>
+    /// <param name="edit">The refactoring's edit.</param>
+    /// <returns>
+    /// The edit. A file is created neither over one that exists nor taken as created when it exists (<c>overwrite</c> and <c>ignoreIfExists</c> false), so a
+    /// client fails the edit rather than lose a file. Each document's edits are of the version it names, none for a document the edit creates. Pass it
+    /// through <see cref="For"/> for a client, which refuses a created file to a client that does not create files.
+    /// </returns>
+    public static WorkspaceEdit ToWorkspaceEdit(this RefactorWorkspaceEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var created = edit.Created.Select(uri => new WorkspaceEditDocumentChange(new CreateFile
+        {
+            Uri = DocumentUri.From(uri),
+            Options = new CreateFileOptions { Overwrite = false, IgnoreIfExists = false },
+        }));
+        var edited = edit.Documents.Select(document => new WorkspaceEditDocumentChange(new TextDocumentEdit
+        {
+            TextDocument = new OptionalVersionedTextDocumentIdentifier { Uri = DocumentUri.From(document.Uri!), Version = document.Version },
+            Edits = new TextEditContainer(document.Edits.Select(each => new TextEdit { Range = each.Range.ToLsp(), NewText = each.NewText })),
+        }));
+        return new WorkspaceEdit { DocumentChanges = new Container<WorkspaceEditDocumentChange>(created.Concat(edited)) };
+    }
 
     /// <summary>
     /// The edit as the client can apply it.
