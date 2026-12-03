@@ -32,8 +32,8 @@ public static class RDCoreComponentProtocol
     public const string HostExecute = "rdcore/host/execute";
 
     /// <summary>
-    /// Asks the environment host which modules of its runtime session declare a procedure a program can start with: what a debug adapter asks of a launch that
-    /// names no module, before it runs one.
+    /// Asks the environment host where the program of its runtime session starts, by the rule a run of the project starts by: what a debug adapter asks of a
+    /// launch that names no module, before it runs one.
     /// </summary>
     public const string HostEntryPoints = "rdcore/host/entryPoints";
 
