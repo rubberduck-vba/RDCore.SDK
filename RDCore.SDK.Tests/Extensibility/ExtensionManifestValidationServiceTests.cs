@@ -225,4 +225,43 @@ public sealed class ExtensionManifestValidationServiceTests
 
         Assert.AreEqual(ExtensionValidationFlags.NoFlags, Sut(unsafeDevMode: true).Validate(Manifest(Sdk)));
     }
+
+    // a user renames the folder: the extension is refused for its location, with no file check that would throw on the missing folder.
+    [TestMethod]
+    public void AnExtensionWhoseFolderWasRenamed_IsALocationMismatch()
+    {
+        Directory.Move(InFolder(), Path.Combine(_root, "Extensions", "Renamed"));
+
+        Assert.AreEqual(ExtensionValidationFlags.LocationMismatch, Sut().Validate(Manifest(Sdk)));
+    }
+
+    [TestMethod]
+    public void AnExtensionWhoseFolderWasDeleted_IsALocationMismatch()
+    {
+        Directory.Delete(Path.Combine(_root, "Extensions"), recursive: true);
+
+        Assert.AreEqual(ExtensionValidationFlags.LocationMismatch, Sut().Validate(Manifest(Sdk)));
+    }
+
+    // a case-sensitive file system holds two folders that differ by case only: neither one is the extension's.
+    [TestMethod]
+    public void AnExtensionWithTwoFoldersThatMatchItsTitleByCase_IsALocationMismatch()
+    {
+        var folders = new[] { Title, Title.ToLowerInvariant() }.Select(name =>
+        {
+            var folder = Substitute.For<System.IO.Abstractions.IDirectoryInfo>();
+            folder.Name.Returns(name);
+            return folder;
+        }).ToArray();
+        var extensions = Substitute.For<System.IO.Abstractions.IDirectoryInfo>();
+        extensions.Exists.Returns(true);
+        extensions.EnumerateDirectories().Returns(folders);
+        var fileSystem = Substitute.For<System.IO.Abstractions.IFileSystem>();
+        fileSystem.DirectoryInfo.New(Arg.Any<string>()).Returns(extensions);
+        var environment = Substitute.For<IPlatformEnvironment>();
+        environment.Resolve("Extensions").Returns(Path.Combine(_root, "Extensions"));
+        var sut = new ExtensionManifestValidationService(Options.Create(new SdkAppOptions()), fileSystem, environment);
+
+        Assert.AreEqual(ExtensionValidationFlags.LocationMismatch, sut.Validate(Manifest(Sdk)));
+    }
 }

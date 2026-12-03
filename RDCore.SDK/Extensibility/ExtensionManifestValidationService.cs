@@ -147,16 +147,21 @@ public class ExtensionManifestValidationService(IOptions<SdkAppOptions> options,
         if (flags == ExtensionValidationFlags.NoFlags)
         {// configuration allows the extension to run.
 
-            flags |= FlagLocationMismatch(manifest) | FlagFileNotFound(manifest);
+            if (ExtensionFolder(manifest) is not { } folder)
+            {// no folder, or more than one, is the extension's: nothing else can be checked.
+                return ExtensionValidationFlags.LocationMismatch;
+            }
+
+            flags |= FlagFileNotFound(manifest, folder);
             if (flags == ExtensionValidationFlags.NoFlags)
             {// the extension exists in the expected location.
 
-                flags |= FlagFileHashMismatch(manifest);
+                flags |= FlagFileHashMismatch(manifest, folder);
                 // the extension executable matches the file hash specified in the manifest.
 
                 if (flags == ExtensionValidationFlags.NoFlags)
                 {
-                    flags |= FlagContentMismatch(manifest);
+                    flags |= FlagContentMismatch(manifest, folder);
                     // every file of the extension's folder matches the file hashes the manifest lists.
                 }
             }
@@ -198,29 +203,37 @@ public class ExtensionManifestValidationService(IOptions<SdkAppOptions> options,
                 : ExtensionValidationFlags.InvalidAnnotations;
     }
 
-    private ExtensionValidationFlags FlagLocationMismatch(ExtensionInfo manifest)
-        => ExtensionsFolder.GetDirectories(manifest.Title, new EnumerationOptions() { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = false })
-            .SingleOrDefault() != default
-                ? ExtensionValidationFlags.NoFlags
-                : ExtensionValidationFlags.LocationMismatch;
+    // the one folder of the extensions folder named for the extension's title (without case), or none when there is no such folder or more than one.
+    private IDirectoryInfo? ExtensionFolder(ExtensionInfo manifest)
+    {
+        var extensions = ExtensionsFolder;
+        if (!extensions.Exists)
+        {
+            return null;
+        }
 
-    private ExtensionValidationFlags FlagFileNotFound(ExtensionInfo manifest)
-        => ExtensionsFolder.GetDirectories(manifest.Title, SearchOption.TopDirectoryOnly).Single()
-            .GetFiles(manifest.Name, SearchOption.TopDirectoryOnly)
+        var folders = extensions.EnumerateDirectories()
+            .Where(folder => string.Equals(folder.Name, manifest.Title, StringComparison.OrdinalIgnoreCase))
+            .Take(2)
+            .ToArray();
+        return folders.Length == 1 ? folders[0] : null;
+    }
+
+    private static ExtensionValidationFlags FlagFileNotFound(ExtensionInfo manifest, IDirectoryInfo folder)
+        => folder.GetFiles(manifest.Name, SearchOption.TopDirectoryOnly)
             .SingleOrDefault() != default
                 ? ExtensionValidationFlags.NoFlags
                 : ExtensionValidationFlags.FileNotFound;
 
-    private ExtensionValidationFlags FlagFileHashMismatch(ExtensionInfo manifest)
-        => options.Value.Server.UnsafeDevMode || ExtensionsFolder.GetDirectories(manifest.Title, SearchOption.TopDirectoryOnly).Single()
+    private ExtensionValidationFlags FlagFileHashMismatch(ExtensionInfo manifest, IDirectoryInfo folder)
+        => options.Value.Server.UnsafeDevMode || folder
             .GetFiles(manifest.Name, SearchOption.TopDirectoryOnly)
             .SingleOrDefault(file => GetFileHash(file) == manifest.FileHash) != default
                 ? ExtensionValidationFlags.NoFlags
                 : ExtensionValidationFlags.FileHashMismatch;
 
-    private ExtensionValidationFlags FlagContentMismatch(ExtensionInfo manifest)
-        => options.Value.Server.UnsafeDevMode || ExtensionFileHashes.Match(manifest.FileHashes,
-            ExtensionFileHashes.Of(ExtensionsFolder.GetDirectories(manifest.Title, SearchOption.TopDirectoryOnly).Single().FullName))
+    private ExtensionValidationFlags FlagContentMismatch(ExtensionInfo manifest, IDirectoryInfo folder)
+        => options.Value.Server.UnsafeDevMode || ExtensionFileHashes.Match(manifest.FileHashes, ExtensionFileHashes.Of(folder.FullName))
                 ? ExtensionValidationFlags.NoFlags
                 : ExtensionValidationFlags.ContentMismatch;
 
