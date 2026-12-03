@@ -4,7 +4,6 @@ using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Directives;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Platform.Protocol;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace RDCore.SDK.Semantics.Refactoring;
@@ -205,40 +204,6 @@ public static partial class DeclarationEdits
     }
 
     /// <summary>
-    /// The spaces and tabs a line of a text starts with: what a line written in its place, or next to it at the same level, is indented with.
-    /// </summary>
-    /// <param name="text">The text, its lines ended by a carriage return and a line feed, a line feed, or a carriage return.</param>
-    /// <param name="line">The line, from 0.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="line"/> is not a line of the text.</exception>
-    public static string IndentOf(string text, int line)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        var lines = TextLines.Of(text);
-        ArgumentOutOfRangeException.ThrowIfNegative(line);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(line, lines.Count);
-        return lines.IndentOf(line);
-    }
-
-    /// <summary>
-    /// The range of whole lines of a text, from the start of the first to the start of the line after the last, so that an edit that removes it leaves
-    /// no blank line. When the last line is the last of a text that has no line end after it, the range starts where the line before the first ends
-    /// instead, and so removes that line end; it is all of the text when the lines are all of it.
-    /// </summary>
-    /// <param name="text">The text, its lines ended by a carriage return and a line feed, a line feed, or a carriage return.</param>
-    /// <param name="first">The first line, from 0.</param>
-    /// <param name="last">The last line, from <paramref name="first"/>.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The lines are not lines of the text, or <paramref name="last"/> is before <paramref name="first"/>.</exception>
-    public static SourceRange WholeLines(string text, int first, int last)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        var lines = TextLines.Of(text);
-        ArgumentOutOfRangeException.ThrowIfNegative(first);
-        ArgumentOutOfRangeException.ThrowIfLessThan(last, first);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(last, lines.Count);
-        return lines.WholeLines(first, last);
-    }
-
-    /// <summary>
     /// Where a range of a text is after edits of that text: the edits written before it move it by the lines and characters they add or remove, and the
     /// edits written after it leave it where it is. A refactoring finds there what it left of the text, such as a name it did not edit.
     /// </summary>
@@ -282,22 +247,7 @@ public static partial class DeclarationEdits
     /// <returns>The text with every edit made.</returns>
     /// <exception cref="ArgumentException">Two of the edits overlap.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An edit is of a line the text does not have.</exception>
-    public static string ApplyTo(string text, IReadOnlyList<RefactorTextEdit> edits)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        var ordered = Ordered(edits);
-        var lines = TextLines.Of(text);
-        var applied = new StringBuilder(text.Length);
-        var at = 0;
-        foreach (var edit in ordered)
-        {
-            var (from, to) = (lines.Offset(edit.Range.Start), lines.Offset(edit.Range.End));
-            applied.Append(text, at, from - at).Append(edit.NewText);
-            at = to;
-        }
-
-        return applied.Append(text, at, text.Length - at).ToString();
-    }
+    public static string ApplyTo(string text, IReadOnlyList<RefactorTextEdit> edits) => TextLines.Edited(text, edits);
 
     // the edits in the order of the text; two that overlap are refused.
     internal static List<RefactorTextEdit> Ordered(IReadOnlyList<RefactorTextEdit> edits)
@@ -354,10 +304,8 @@ public static partial class DeclarationEdits
     // a position moved past some text.
     private static SourcePosition Advance(SourcePosition position, string text)
     {
-        var ends = LineEnds().Matches(text);
-        return ends.Count == 0
-            ? position with { Character = position.Character + text.Length }
-            : new SourcePosition(position.Line + ends.Count, text.Length - (ends[^1].Index + ends[^1].Length));
+        var end = TextLines.Of(text).End;
+        return end.Line == 0 ? position with { Character = position.Character + end.Character } : new SourcePosition(position.Line + end.Line, end.Character);
     }
 
     [GeneratedRegex(@"\A[ \t]*(?:_(?:\r\n|\r|\n)[ \t]*)*,[ \t]*(?:_(?:\r\n|\r|\n)[ \t]*)*\z")]
@@ -368,7 +316,4 @@ public static partial class DeclarationEdits
 
     [GeneratedRegex(@"WithEvents(?:[ \t]|_(?:\r\n|\r|\n))+\z", RegexOptions.IgnoreCase)]
     private static partial Regex WithEventsBefore();
-
-    [GeneratedRegex(@"\r\n|\r|\n")]
-    private static partial Regex LineEnds();
 }
