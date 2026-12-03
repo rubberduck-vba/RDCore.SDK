@@ -8,6 +8,7 @@ using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Shared;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 
 namespace RDCore.SDK.Model.Values.Intrinsic;
 
@@ -495,6 +496,58 @@ public abstract record class VBArrayValue : VBTypedValue
     public bool IsInitialized => Dimensions.Length > 0;
 
     /// <summary>
+    /// The bounds of this array as VBA declares them: each dimension's lower and upper bound, outermost first, in parentheses, as in
+    /// <c>(1 To 3, 0 To 2)</c>; <c>()</c> for an uninitialized array.
+    /// </summary>
+    /// <remarks>
+    /// The text of a <c>Dim</c> or <c>ReDim</c> that makes an array of these bounds, without its name and element type. The bounds are written in the
+    /// invariant culture.
+    /// </remarks>
+    public string Bounds
+        => $"({string.Join(", ", Dimensions.Select(dimension => string.Create(CultureInfo.InvariantCulture,
+            $"{dimension.LowerBound} To {dimension.UpperBound}")))})";
+
+    /// <summary>
+    /// Every subscript of this array's elements, row by row: the last dimension varies fastest.
+    /// </summary>
+    /// <returns>
+    /// One array of subscripts per element, one subscript per dimension, outermost first: <c>(1, 0)</c>, <c>(1, 1)</c>, <c>(2, 0)</c>, <c>(2, 1)</c> for
+    /// an array of bounds <c>(1 To 2, 0 To 1)</c>. None for an uninitialized array, nor for an array with a dimension that has no element. Each array
+    /// returned is a new one, which the caller may keep.
+    /// </returns>
+    /// <remarks>
+    /// The subscripts are the ones <see cref="this[int[]]"/> reads an element with. Their order is the order a table is read in, and not the order of
+    /// the elements in storage, where the first subscript varies fastest (<see cref="IndexOf"/>).
+    /// </remarks>
+    public IEnumerable<int[]> Subscripts()
+    {
+        var dimensions = Dimensions;
+        if (dimensions.IsDefaultOrEmpty || dimensions.Any(dimension => dimension.Length == 0))
+        {
+            yield break;
+        }
+
+        var subscripts = dimensions.Select(dimension => dimension.LowerBound).ToArray();
+        while (true)
+        {
+            yield return [.. subscripts];
+            var at = subscripts.Length - 1;
+            while (at >= 0 && subscripts[at] == dimensions[at].UpperBound)
+            {
+                subscripts[at] = dimensions[at].LowerBound;
+                at--;
+            }
+
+            if (at < 0)
+            {
+                yield break;
+            }
+
+            subscripts[at]++;
+        }
+    }
+
+    /// <summary>
     /// The total number of elements across every dimension.
     /// </summary>
     public int Length => _length;
@@ -544,6 +597,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// (semantics raise <c>SubscriptOutOfRange</c> in that case) or the subscript count does not match
     /// the array rank.
     /// </summary>
+    /// <param name="subscripts">One subscript per dimension, outermost first.</param>
     public VBTypedValue? this[params int[] subscripts]
     {
         get

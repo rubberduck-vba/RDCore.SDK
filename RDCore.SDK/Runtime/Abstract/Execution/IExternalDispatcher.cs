@@ -153,15 +153,13 @@ public sealed record class ExternalCallRequest(
         },
     };
 
-    private static string Format(VBTypedValue value) => value switch
+    private static string Format(VBTypedValue value) => value.Unwrapped switch
     {
-        VBVariantValue variant => Format(variant.TypedValue),
         VBArrayValue array => Shape(array),
-        _ => Format(value.RuntimeValue),
+        var unwrapped => Format(unwrapped.RuntimeValue),
     };
 
-    private static string Shape(VBArrayValue array)
-        => $"{array.ItemType.Name}({string.Join(", ", array.Dimensions.Select(dimension => $"{dimension.LowerBound} To {dimension.UpperBound}"))})";
+    private static string Shape(VBArrayValue array) => $"{array.ItemType.Name}{array.Bounds}";
 }
 
 /// <summary>

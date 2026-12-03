@@ -112,6 +112,28 @@ public abstract record class VBTypedValue(VBType TypeInfo)
         => Handle is IndeterminateBindingHandle indeterminate ? this with { Handle = indeterminate.Assumed } : this;
 
     /// <summary>
+    /// The value this value holds through any <c>Variant</c> that holds it: the value of the innermost <c>Variant</c> for a
+    /// <see cref="Intrinsic.VBVariantValue"/>, which may hold a <c>Variant</c> in turn; this value itself for a value of any other type.
+    /// </summary>
+    /// <remarks>
+    /// What a comparison or a description of a value is about: a <c>Variant</c> that holds <c>3</c> and the <c>Integer</c> <c>3</c> have the same
+    /// <see cref="Unwrapped"/> value. The value is unwrapped as it is, known or not (<see cref="IsIndeterminate"/>).
+    /// </remarks>
+    public VBTypedValue Unwrapped
+    {
+        get
+        {
+            var value = this;
+            while (value is Intrinsic.VBVariantValue variant)
+            {
+                value = variant.TypedValue;
+            }
+
+            return value;
+        }
+    }
+
+    /// <summary>
     /// The bound managed value, or <c>null</c> when the binding cannot yield one.
     /// </summary>
     /// <remarks>
@@ -128,6 +150,7 @@ public abstract record class VBTypedValue(VBType TypeInfo)
     /// Two typed values are equal when they have the exact same value type, either both are known or neither is (<see cref="IsIndeterminate"/>),
     /// and they hold equal managed values.
     /// </summary>
+    /// <param name="other">The value to compare with this one; <see langword="null"/> is equal to no value.</param>
     public virtual bool Equals(VBTypedValue? other)
         => other is not null
         && EqualityContract == other.EqualityContract
