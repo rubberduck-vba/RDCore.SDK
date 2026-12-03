@@ -14,10 +14,10 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// the <c>VBTypedValue</c> has already resolved its <c>type-suffix</c> ("type hint").
 /// </remarks>
 /// <param name="Identity">The unique identifier of this specific expression node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the expression.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the expression.</param>
 /// <param name="StaticValue">The parsed literal value.</param>
-public sealed record class LiteralExpressionNode(SyntaxNodeId Identity, SourceLocation Location, VBTypedValue StaticValue)
-    : ExpressionNode(Identity, Location, [])
+public sealed record class LiteralExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, VBTypedValue StaticValue)
+    : ExpressionNode(Identity, SourceLocation, [])
 {
     /// <summary>
     /// The literal as it is written: <c>&amp;HFF</c>, <c>1#</c>, <c>"say ""hi"""</c>; <see langword="null"/> for a literal the parser did not read
@@ -34,7 +34,7 @@ public sealed record class LiteralExpressionNode(SyntaxNodeId Identity, SourceLo
 /// An expression that is evaluated in a Boolean context.
 /// </summary>
 /// <param name="Identity">The unique identifier of this specific expression node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the expression.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the expression.</param>
 /// <param name="Inputs">The child binary expression tree.</param>
-public sealed record class ConditionalExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ImmutableArray<SyntaxNode> Inputs)
-    : ExpressionNode(Identity, Location, Inputs);
+public sealed record class ConditionalExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ImmutableArray<SyntaxNode> Inputs)
+    : ExpressionNode(Identity, SourceLocation, Inputs);

@@ -17,10 +17,10 @@ namespace RDCore.SDK.Model.AST.Declarations;
 /// these are real expression nodes.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The source location of the dimension clause.</param>
+/// <param name="SourceLocation">The source location of the dimension clause.</param>
 /// <param name="Dimensions">One entry per dimension, outermost first.</param>
-public record class RedimBoundsNode(SyntaxNodeId Identity, SourceLocation Location, ImmutableArray<RedimDimensionNode> Dimensions)
-    : SyntaxNode(Identity, Location, [.. Dimensions])
+public record class RedimBoundsNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ImmutableArray<RedimDimensionNode> Dimensions)
+    : SyntaxNode(Identity, SourceLocation, [.. Dimensions])
 {
     /// <summary>
     /// The number of dimensions the statement gives the array (MS-VBAL array <em>rank</em>).
@@ -33,12 +33,12 @@ public record class RedimBoundsNode(SyntaxNodeId Identity, SourceLocation Locati
 /// <c>[&lt;dynamic-lower-bound&gt; To] &lt;dynamic-upper-bound&gt;</c>.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The source location of the dimension.</param>
+/// <param name="SourceLocation">The source location of the dimension.</param>
 /// <param name="LowerBound">
 /// The lower-bound expression, or <c>null</c> when the <c>To</c> clause is omitted: in which case the
 /// effective lower bound follows <c>Option Base</c>. Absent rather than synthesized, because the statement
 /// did not write one.
 /// </param>
 /// <param name="UpperBound">The upper-bound expression.</param>
-public record class RedimDimensionNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode? LowerBound, ExpressionNode UpperBound)
-    : SyntaxNode(Identity, Location, LowerBound is null ? [UpperBound] : [LowerBound, UpperBound]);
+public record class RedimDimensionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode? LowerBound, ExpressionNode UpperBound)
+    : SyntaxNode(Identity, SourceLocation, LowerBound is null ? [UpperBound] : [LowerBound, UpperBound]);

@@ -160,7 +160,7 @@ public static partial class DeclarationEdits
         {
             if (string.Equals(attribute.Binding, variable.Name, StringComparison.OrdinalIgnoreCase))
             {
-                var (from, to) = (attribute.Location.Range.Start.Line, attribute.Location.Range.End.Line);
+                var (from, to) = (attribute.SourceLocation.Range.Start.Line, attribute.SourceLocation.Range.End.Line);
                 if (wholeLines is [.., var previous] && previous.Last + 1 == from)
                 {
                     wholeLines[^1] = (previous.First, to);

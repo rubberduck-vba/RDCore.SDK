@@ -125,7 +125,7 @@ public static class SourceInlayHints
         {
             switch (node)
             {
-                case IndexExpressionNode index when sites.Arguments && index.Location.Range.Touches(range):
+                case IndexExpressionNode index when sites.Arguments && index.SourceLocation.Range.Touches(range):
                     AddArguments(hints, index.Callee, index.Arguments, signatureOf);
                     break;
                 case CallStatementNode call when sites.Arguments && call.SourceLocation.Range.Touches(range):
@@ -222,13 +222,13 @@ public static class SourceInlayHints
             }
 
             var parameter = signature.Parameters[position];
-            if (argument.Location.Range.IsEmpty
+            if (argument.SourceLocation.Range.IsEmpty
                 || argument is SimpleNameExpressionNode { IdentifierName: var name } && string.Equals(name, parameter.Name, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            hints.Add(new SourceInlayHint(argument.Location.Range.Start, $"[{parameter.Name}:]", InlayHintSite.Arguments));
+            hints.Add(new SourceInlayHint(argument.SourceLocation.Range.Start, $"[{parameter.Name}:]", InlayHintSite.Arguments));
         }
     }
 

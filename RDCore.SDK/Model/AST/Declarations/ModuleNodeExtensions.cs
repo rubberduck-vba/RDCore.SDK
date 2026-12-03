@@ -370,7 +370,7 @@ public static class ModuleNodeExtensions
             };
             if (name is not null)
             {
-                yield return (name, directive.Location);
+                yield return (name, directive.SourceLocation);
             }
         }
     }

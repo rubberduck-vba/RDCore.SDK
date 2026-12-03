@@ -22,7 +22,7 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// </para>
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the whole construct.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the whole construct.</param>
 /// <param name="Elements">The expressions the elements of the array are given, in order; none for <c>Array()</c>.</param>
-public sealed record class ArrayExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ImmutableArray<ExpressionNode> Elements)
-    : ExpressionNode(Identity, Location, [.. Elements]);
+public sealed record class ArrayExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ImmutableArray<ExpressionNode> Elements)
+    : ExpressionNode(Identity, SourceLocation, [.. Elements]);

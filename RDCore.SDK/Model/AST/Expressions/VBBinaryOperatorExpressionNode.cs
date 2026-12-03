@@ -44,7 +44,7 @@ public record class VBBinaryOperatorExpressionNode : VBOperatorExpression
     public string Token { get; }
 
     /// <summary>
-    /// Where in the document the operator token is written: the <c>+</c> of <c>a + b</c>, where <see cref="ExpressionNode.Location"/> is the whole operation.
+    /// Where in the document the operator token is written: the <c>+</c> of <c>a + b</c>, where <see cref="SyntaxNode.SourceLocation"/> is the whole operation.
     /// </summary>
     /// <remarks>
     /// A diagnostic about the operator is located here, so that each operator of a chain (<c>a + b + c</c>, whose two operations begin at the same

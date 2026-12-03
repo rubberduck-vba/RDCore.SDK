@@ -11,33 +11,33 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// imply are a runtime-layer concern, not this node's.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
 /// <param name="Value">
 /// The item's value (a plain expression, or a <see cref="PrintSpcClauseNode"/>/<see cref="PrintTabClauseNode"/>),
 /// or <c>null</c> for a bare separator with nothing printed before it.
 /// </param>
 /// <param name="Separator">The trailing <c>;</c> or <c>,</c>, or <c>null</c> for the last item with none.</param>
-public sealed record class PrintOutputItemNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode? Value, string? Separator)
-    : ExpressionNode(Identity, Location, Value is null ? [] : [Value]);
+public sealed record class PrintOutputItemNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode? Value, string? Separator)
+    : ExpressionNode(Identity, SourceLocation, Value is null ? [] : [Value]);
 
 /// <summary>
 /// <strong>MS-VBAL 5.4.5.8.1</strong> a <c>Spc(n)</c> clause in a <c>Print</c>/<c>Write</c> output list.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
 /// <param name="Count">The number of spaces to emit.</param>
-public sealed record class PrintSpcClauseNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode Count)
-    : ExpressionNode(Identity, Location, [Count]);
+public sealed record class PrintSpcClauseNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Count)
+    : ExpressionNode(Identity, SourceLocation, [Count]);
 
 /// <summary>
 /// <strong>MS-VBAL 5.4.5.8.1</strong> a <c>Tab</c> or <c>Tab(n)</c> clause in a <c>Print</c>/<c>Write</c>
 /// output list.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
 /// <param name="Column">The target column, or <c>null</c> for bare <c>Tab</c> (next print zone).</param>
-public sealed record class PrintTabClauseNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode? Column)
-    : ExpressionNode(Identity, Location, Column is null ? [] : [Column]);
+public sealed record class PrintTabClauseNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode? Column)
+    : ExpressionNode(Identity, SourceLocation, Column is null ? [] : [Column]);
 
 /// <summary>
 /// <c>owner.Print outputList</c> (e.g. <c>Debug.Print "x"</c>): a call of an object's <c>Print</c> member that takes an
@@ -46,8 +46,9 @@ public sealed record class PrintTabClauseNode(SyntaxNodeId Identity, SourceLocat
 /// grammar of its own for it.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
 /// <param name="Owner">The object whose <c>Print</c> member is being invoked.</param>
 /// <param name="Items">The output list, in source order.</param>
-public sealed record class ObjectPrintExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode Owner, ImmutableArray<PrintOutputItemNode> Items)
-    : ExpressionNode(Identity, Location, [Owner, .. Items]);
+public sealed record class ObjectPrintExpressionNode(
+    SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Owner, ImmutableArray<PrintOutputItemNode> Items)
+    : ExpressionNode(Identity, SourceLocation, [Owner, .. Items]);

@@ -15,8 +15,8 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// the construct as a plain object-identity <c>Is</c> comparison.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
 /// <param name="Operand">The expression whose run-time type is being tested.</param>
 /// <param name="TypeExpression">The expression naming the type being tested against.</param>
-public record class TypeOfIsExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode Operand, ExpressionNode TypeExpression)
-    : ExpressionNode(Identity, Location, [Operand, TypeExpression]);
+public record class TypeOfIsExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Operand, ExpressionNode TypeExpression)
+    : ExpressionNode(Identity, SourceLocation, [Operand, TypeExpression]);

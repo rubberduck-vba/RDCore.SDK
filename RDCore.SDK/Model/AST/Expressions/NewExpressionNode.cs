@@ -13,7 +13,7 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// to a reference naming an instantiable class.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
 /// <param name="TypeExpression">The expression naming the class being instantiated.</param>
-public record class NewExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode TypeExpression)
-    : ExpressionNode(Identity, Location, [TypeExpression]);
+public record class NewExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode TypeExpression)
+    : ExpressionNode(Identity, SourceLocation, [TypeExpression]);

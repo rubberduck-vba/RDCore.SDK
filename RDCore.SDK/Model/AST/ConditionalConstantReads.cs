@@ -42,7 +42,7 @@ public static class ConditionalConstantReads
         }
 
         return [.. reads.DistinctBy(read => read.Name.Identity)
-            .OrderBy(read => read.Name.Location.Range.Start.Line).ThenBy(read => read.Name.Location.Range.Start.Character)];
+            .OrderBy(read => read.Name.SourceLocation.Range.Start.Line).ThenBy(read => read.Name.SourceLocation.Range.Start.Character)];
     }
 
     /// <summary>

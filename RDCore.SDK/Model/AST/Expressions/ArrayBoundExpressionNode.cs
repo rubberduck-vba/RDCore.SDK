@@ -32,12 +32,12 @@ public enum ArrayBoundKind
 /// </para>
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the whole construct.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the whole construct.</param>
 /// <param name="Kind">Whether the lower or the upper bound is read.</param>
 /// <param name="Array">The expression yielding the array whose bound is read.</param>
 /// <param name="Dimension">
 /// The expression naming the dimension, counted from 1; <see langword="null"/> when it is omitted, which means 1.
 /// </param>
 public sealed record class ArrayBoundExpressionNode(
-    SyntaxNodeId Identity, SourceLocation Location, ArrayBoundKind Kind, ExpressionNode Array, ExpressionNode? Dimension = default)
-    : ExpressionNode(Identity, Location, Dimension is null ? [Array] : [Array, Dimension]);
+    SyntaxNodeId Identity, SourceLocation SourceLocation, ArrayBoundKind Kind, ExpressionNode Array, ExpressionNode? Dimension = default)
+    : ExpressionNode(Identity, SourceLocation, Dimension is null ? [Array] : [Array, Dimension]);

@@ -49,7 +49,7 @@ public static class SyntaxNodeJson
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new SourceRangeJsonConverter(), new SourceLocationJsonConverter(), new SyntaxNodeIdJsonConverter() },
 
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitRedundantSpine, OmitRedundantLocation } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitRedundantSpine } },
     };
 
     private static readonly JsonSerializerOptions LocationFreeShape = WithoutProperties(Shape, IsLocation);
@@ -127,25 +127,6 @@ public static class SyntaxNodeJson
         return typeof(SyntaxNode).IsAssignableFrom(node)
             && node.GetProperties().Any(property => typeof(Statements.StatementBlock).IsAssignableFrom(Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType));
     });
-
-    // an expression node has its location twice: its own Location, and the SourceLocation of the node it is, which it is constructed with. The second is
-    // written only where it differs, and is constructed from the first when it is read.
-    private static void OmitRedundantLocation(JsonTypeInfo typeInfo)
-    {
-        if (typeInfo.Kind != JsonTypeInfoKind.Object || !typeof(SyntaxNode).IsAssignableFrom(typeInfo.Type))
-        {
-            return;
-        }
-
-        var location = typeInfo.Properties.FirstOrDefault(property => property.Name == "Location" && property.PropertyType == typeof(Source.SourceLocation));
-        var sourceLocation = typeInfo.Properties.FirstOrDefault(property => property.Name == nameof(SyntaxNode.SourceLocation));
-        if (location?.Get is not { } read || sourceLocation is null)
-        {
-            return;
-        }
-
-        sourceLocation.ShouldSerialize = (instance, value) => !Equals(value, read(instance));
-    }
 
     // a range is four numbers: [start line, start character, end line, end character].
     private sealed class SourceRangeJsonConverter : JsonConverter<Source.SourceRange>

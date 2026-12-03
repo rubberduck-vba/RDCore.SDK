@@ -110,13 +110,13 @@ public sealed record class LineContinuationTriviaNode(SyntaxNodeId Identity, Sou
 /// </para>
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the unbuilt expression.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the unbuilt expression.</param>
 /// <param name="Source">The exact original source text of the unbuilt expression.</param>
 /// <param name="Inputs">
 /// Whatever sub-expression(s) the grammar's own walk already built underneath it; none for an expression nested too deeply to be analyzed.
 /// </param>
-public sealed record class UnbuiltExpressionTriviaNode(SyntaxNodeId Identity, SourceLocation Location, string Source, ImmutableArray<SyntaxNode> Inputs)
-    : ExpressionNode(Identity, Location, Inputs)
+public sealed record class UnbuiltExpressionTriviaNode(SyntaxNodeId Identity, SourceLocation SourceLocation, string Source, ImmutableArray<SyntaxNode> Inputs)
+    : ExpressionNode(Identity, SourceLocation, Inputs)
 {
     /// <summary>
     /// The names written in <see cref="Source"/> that no node of <see cref="ExpressionNode.Inputs"/> stands for, in the order they are written, as the VBA lexer reads them.

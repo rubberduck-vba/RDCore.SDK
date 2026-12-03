@@ -18,8 +18,8 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// </para>
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the expression.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the expression.</param>
 /// <param name="TypeName">The name of the intrinsic type, without the brackets it may be written in.</param>
 /// <param name="IsBracketed"><see langword="true"/> when the name is written in square brackets (<c>[Long]</c>).</param>
-public sealed record class BuiltInTypeExpressionNode(SyntaxNodeId Identity, SourceLocation Location, string TypeName, bool IsBracketed = false)
-    : ExpressionNode(Identity, Location, []);
+public sealed record class BuiltInTypeExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, string TypeName, bool IsBracketed = false)
+    : ExpressionNode(Identity, SourceLocation, []);
