@@ -26,6 +26,11 @@ public interface IProjectFileLoader
     /// <see cref="ProjectFile.Uri"/> with the workspace root everything else is relative to. A reference to the standard library, which a project file written
     /// before lists, is not read: every project has it (<see cref="RDCoreProject.References"/>).
     /// </summary>
+    /// <remarks>
+    /// A project file that names no project is the project of a name all the same: its folder's when that is an identifier, and
+    /// <see cref="RDCoreProject.DefaultName"/> otherwise, as <see cref="LoadOrSynthesizeAsync"/> names a project the folder makes up. The file is not changed
+    /// for it (<see cref="ProjectFile.IsDirty"/>).
+    /// </remarks>
     /// <param name="workspaceRoot">The absolute path of the workspace root directory.</param>
     /// <param name="token">A token that cancels the read.</param>
     /// <exception cref="FileNotFoundException">No <c>.rdproj</c> exists under the workspace root.</exception>
@@ -114,8 +119,10 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem) : IProjectFileLoad
         await using var stream = new MemoryStream(bytes, writable: false);
         try
         {
-            // read as any client of the platform reads it: what the file leaves out is empty, and the standard library is no reference of it.
-            return await ProjectFile.ReadAsync(stream, workspaceRoot, token);
+            // read as any client of the platform reads it: what the file leaves out is empty, and the standard library is no reference of it. A project it
+            // names none of is named after its folder.
+            var file = await ProjectFile.ReadAsync(stream, workspaceRoot, token);
+            return file.ProjectInfo.Name.Length > 0 ? file : file with { ProjectInfo = file.ProjectInfo with { Name = FolderNameOf(workspaceRoot) } };
         }
         catch (JsonException exception)
         {
@@ -162,7 +169,7 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem) : IProjectFileLoad
 
         var project = new RDCoreProject
         {
-            Name = ProjectNameOf(fileSystem.Path.GetFileName(fileSystem.Path.TrimEndingDirectorySeparator(workspaceRoot))),
+            Name = FolderNameOf(workspaceRoot),
             Modules = [.. modules],
             Folders = [.. folders.Order(StringComparer.Ordinal)],
             SourceProject = SourceProjectOf(workspaceRoot),
@@ -247,6 +254,10 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem) : IProjectFileLoad
     }
 
     private string RelativeUriOf(string root, string path) => fileSystem.Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    // the name of the project of a folder that names none: the folder's.
+    private string FolderNameOf(string workspaceRoot)
+        => ProjectNameOf(fileSystem.Path.GetFileName(fileSystem.Path.TrimEndingDirectorySeparator(workspaceRoot)));
 
     // an identifier (MS-VBAL §3.3.5): a letter, then letters, digits and underscores; not VBA, which names the standard library.
     private static string ProjectNameOf(string? folderName)
