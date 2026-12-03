@@ -139,8 +139,8 @@ public sealed record class VBProjectSymbol(Uri WorkspaceRoot, string Name)
 
     // MS-VBAL §5.6.12: "<l-expression> is classified as a procedural module or a type referencing a class defined in a class module", and the module has an
     // accessible UDT or Enum definition of the name. MS-VBA finds a UDT only: it reports "User-defined type not defined" for `Module2.Cols`,
-    // `Project.Module2.Cols` and the Enum of a class named by its class, and finds the same Enum by its project (observed in Excel). The type is the module's own:
-    // a type that the module's scope reaches by being the project's is not the module's, and what the code outside the module sees of it is the
+    // `Project.Module2.Cols` and the Enum of a class named by its class, and finds the same Enum by its project (observed in Excel).
+    // The type is the module's own: a type that the module's scope reaches by being the project's is not the module's, and what the code outside the module sees of it is the
     // visibility's to say.
     private static SymbolResolutionResult ResolveTypeOfModule(
         ISymbolResolver resolver, VBModuleSymbol module, string name, Uri handle, IProjectVisibility? visibility, Uri? originProject)
