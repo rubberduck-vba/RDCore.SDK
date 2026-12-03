@@ -1,4 +1,5 @@
 using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Runtime;
 using RDCore.SDK.Semantics.Refactoring;
 using System.Globalization;
 using System.IO.Abstractions;
@@ -82,7 +83,7 @@ public sealed partial class ModuleFileText
     public static ModuleFileText Decode(byte[] bytes, int ansiCodePage)
     {
         ArgumentNullException.ThrowIfNull(bytes);
-        var ansi = AnsiEncoding(ansiCodePage);
+        var ansi = CodePageEncoding.Strict(ansiCodePage);
         var (encoding, preambleLength) = ByteOrderMarkOf(bytes) ?? (System.Text.Unicode.Utf8.IsValid(bytes) ? (new UTF8Encoding(false, throwOnInvalidBytes: true), 0) : (ansi, 0));
         var preamble = bytes[..preambleLength];
         try
@@ -241,19 +242,6 @@ public sealed partial class ModuleFileText
 
     private static string Message(string name, params object[] arguments)
         => string.Format(CultureInfo.CurrentUICulture, Messages.GetString(name, CultureInfo.CurrentUICulture)!, arguments);
-
-    private static Encoding AnsiEncoding(int codePage)
-    {
-        try
-        {
-            return CodePagesEncodingProvider.Instance.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)
-                ?? Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
-        {
-            throw new ArgumentOutOfRangeException(nameof(codePage), codePage, exception.Message);
-        }
-    }
 
     // the encoding a byte order mark says, and its length; UTF-32 LE before UTF-16 LE, whose mark it starts with.
     private static (Encoding Encoding, int Length)? ByteOrderMarkOf(byte[] bytes) => bytes switch

@@ -135,7 +135,7 @@ public sealed class ModuleFileTextTests
 
         Assert.AreEqual("Aé", ModuleFileText.Decode(bytes, ModuleFileText.DefaultAnsiCodePage).Text);
         Assert.AreEqual("Aй", ModuleFileText.Decode(bytes, 1251).Text);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ModuleFileText.Decode(bytes, 4));
+        Assert.AreEqual(4, Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ModuleFileText.Decode(bytes, 4)).ActualValue);
     }
 
     [TestMethod]
