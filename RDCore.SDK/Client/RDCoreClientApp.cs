@@ -404,6 +404,12 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>
+    /// The capabilities this client says it has, in the <c>initialize</c> request (<see cref="CreateInitializationParams"/>): work done progress as
+    /// <see cref="SupportsWorkDoneProgress"/> says, <c>workspace/configuration</c> and <c>workspace/didChangeConfiguration</c>, and edits as
+    /// <c>documentChanges</c>. An app that applies the server's edits (<c>workspace/applyEdit</c>) overrides it to say so.
+    /// </summary>
+    /// <returns>The capabilities to send.</returns>
     protected virtual ClientCapabilities GetClientCapabilities() => new()
     {
         // said either way: the language client says it supports progress unless it is told otherwise, and a server would create tokens for nothing.
