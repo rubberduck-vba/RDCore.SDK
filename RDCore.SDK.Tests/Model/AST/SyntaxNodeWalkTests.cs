@@ -69,7 +69,9 @@ public sealed class SyntaxNodeWalkTests
         CollectionAssert.AreEqual(children, procedure.WrittenChildNodes().ToList());
         CollectionAssert.AreEqual(descendants, procedure.WrittenDescendants().ToList());
         CollectionAssert.AreEqual(new SyntaxNode[] { ownParameter, statement }, procedure.ChildNodes().ToList());
-        CollectionAssert.AreEqual(new SyntaxNode[] { procedure }, new ModuleNode(Id(), At(0), [procedure]).Descendants().OfType<MemberDeclarationNode>().ToList());
+        CollectionAssert.AreEqual(
+            new SyntaxNode[] { procedure },
+            new ModuleNode(Id(), At(0), [procedure]).Descendants().OfType<MemberDeclarationNode>().ToList());
     }
 
     // the own header last, and the statement its branch's header is followed by written before it: the procedure keeps that statement after its own
