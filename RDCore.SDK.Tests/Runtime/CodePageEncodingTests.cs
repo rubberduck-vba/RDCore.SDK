@@ -32,7 +32,7 @@ public sealed class CodePageEncodingTests
         Assert.AreEqual(0, encoding.GetPreamble().Length);
     }
 
-    // the byte 0xE9 is no ASCII character: the environment's US-ASCII replaces it, and a module file in it is not read back as it was.
+    // the byte 0xE9 is not an ASCII character: the environment's US-ASCII replaces it, and a module file in it is not read back as it was.
     [TestMethod]
     public void AModuleFile_IsReadInTheSameEncoding_AsTheEnvironmentsText()
     {
