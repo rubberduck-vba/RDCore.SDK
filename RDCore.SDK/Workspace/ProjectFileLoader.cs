@@ -66,7 +66,8 @@ public interface IProjectFileLoader
     /// <param name="language">The language the workspace is written in, whose <see cref="SupportedLanguage.ModuleFileTypes"/> are its modules.</param>
     /// <param name="token">A token that cancels the read.</param>
     /// <exception cref="InvalidDataException">
-    /// The <c>.rdproj</c> is not JSON, or not a JSON object; the message says where, as <see cref="LoadAsync"/> says it.
+    /// The <c>.rdproj</c> is not JSON, or not a JSON object; the message says where, as <see cref="LoadAsync"/> says it. Or the folder's one <c>.vbp</c>
+    /// cannot be read; the message says why, on one line (<see cref="VbpImportText.NotRead"/>).
     /// </exception>
     Task<ProjectFile> LoadOrSynthesizeAsync(string workspaceRoot, SupportedLanguage language, CancellationToken token = default);
 
@@ -98,14 +99,11 @@ public interface IProjectFileLoader
 /// <inheritdoc cref="IProjectFileLoader"/>
 /// <param name="fileSystem">The file system the project is read from.</param>
 /// <param name="libraries">
-/// The descriptions of the libraries a <c>.vbp</c> references; <see langword="null"/> for none, and each library it references is then not found (a
-/// <see cref="VbpImportNote"/> of the import, which a load does not report).
+/// The descriptions of the libraries a <c>.vbp</c> references, which its import resolves them against.
 /// </param>
 /// <param name="ansiCodePage">The ANSI code page a <c>.vbp</c> without a byte order mark is written in: the environment's (<c>Environment.AnsiCodePage</c>).</param>
-public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource? libraries = null, int ansiCodePage = ModuleFileText.DefaultAnsiCodePage) : IProjectFileLoader
+public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource libraries, int ansiCodePage) : IProjectFileLoader
 {
-    private readonly ILibrarySource libraries = libraries ?? new CompositeLibrarySource();
-
     /// <inheritdoc/>
     public bool TryLocate(string workspaceRoot, out string projectFilePath)
     {
@@ -170,7 +168,18 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource? li
         {
             // what the folder's one .vbp lists, as VB6 and `rdc import` read it; the .vbp lists a file outside its folder as the project's, wherever it is.
             var ansi = CodePagesEncodingProvider.Instance.GetEncoding(ansiCodePage) ?? Encoding.Latin1;
-            var import = VbpProjectImporter.Import(VbpProjectImporter.Decode(await fileSystem.File.ReadAllBytesAsync(vbp, token), ansi),
+            byte[] bytes;
+            try
+            {
+                bytes = await fileSystem.File.ReadAllBytesAsync(vbp, token);
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+            {
+                // reported as a project file that cannot be read is: one line, with the reason.
+                throw new InvalidDataException(VbpImportText.NotRead(vbp, exception), exception);
+            }
+
+            var import = VbpProjectImporter.Import(VbpProjectImporter.Decode(bytes, ansi),
                 fileSystem.Path.GetFileName(vbp), libraries, workspaceRoot, _ => true);
             return import.Into(null, workspaceRoot) with { IsSynthesized = true };
         }

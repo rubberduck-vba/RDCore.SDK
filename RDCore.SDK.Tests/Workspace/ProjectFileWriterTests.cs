@@ -36,12 +36,12 @@ public sealed class ProjectFileWriterTests
         fileSystem.AddDirectory(Root);
         fileSystem.AddFile(ProjectFilePath, new MockFileData("""{ "Version": "0.0.9", "Configuration": [], "ProjectInfo": { "Name": "Old" } }"""));
 
-        var loaded = await new ProjectFileLoader(fileSystem).LoadAsync(Root);
+        var loaded = await ProjectFileLoaderTests.Loader(fileSystem).LoadAsync(Root);
         Assert.AreEqual("0.0.9", loaded.Version, "read as it was written");
         Assert.AreEqual("0.0.9", (loaded with { IsDirty = true }).Version, "copied as it is");
 
         await new ProjectFileWriter(fileSystem).SaveAsync(loaded);
-        Assert.AreEqual(ProjectFile.SchemaVersion, (await new ProjectFileLoader(fileSystem).LoadAsync(Root)).Version, "stamped by the write");
+        Assert.AreEqual(ProjectFile.SchemaVersion, (await ProjectFileLoaderTests.Loader(fileSystem).LoadAsync(Root)).Version, "stamped by the write");
     }
 
     // a project the platform made up for a folder stays one, however it is changed, until it is written: a copy keeps what the project file is.
@@ -50,7 +50,7 @@ public sealed class ProjectFileWriterTests
     {
         var fileSystem = new MockFileSystem();
         fileSystem.AddFile(Path.Combine(Root, "Program.bas"), new MockFileData("Attribute VB_Name = \"Program\"\r\n"));
-        var synthesized = await new ProjectFileLoader(fileSystem).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+        var synthesized = await ProjectFileLoaderTests.Loader(fileSystem).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
 
         Assert.IsTrue(synthesized.IsSynthesized);
         Assert.IsTrue(synthesized.WithUri(Root).IsSynthesized);
@@ -72,7 +72,7 @@ public sealed class ProjectFileWriterTests
         });
 
         await new ProjectFileWriter(fileSystem).SaveAsync(project);
-        var reloaded = await new ProjectFileLoader(fileSystem).LoadAsync(Root);
+        var reloaded = await ProjectFileLoaderTests.Loader(fileSystem).LoadAsync(Root);
 
         Assert.AreEqual(Root, reloaded.Uri);
         Assert.AreEqual("RoundTrip", reloaded.ProjectInfo.Name);
@@ -114,7 +114,7 @@ public sealed class ProjectFileWriterTests
         var fileSystem = new MockFileSystem();
         fileSystem.AddFile(ProjectFilePath, new MockFileData($$"""{ "Version": "0.1.0", "Configuration": [], "ProjectInfo": { "Name": "P", "Modules": [ {{module}} ], "OtherFiles": [ { "RelativeUri": "notes.txt" }, "README.md" ] } }"""));
 
-        var loaded = (await new ProjectFileLoader(fileSystem).LoadAsync(Root)).ProjectInfo;
+        var loaded = (await ProjectFileLoaderTests.Loader(fileSystem).LoadAsync(Root)).ProjectInfo;
 
         Assert.AreEqual(super, loaded.Modules.Single().Super);
         Assert.AreEqual(super is null ? "A.bas" : "Sheet1.doccls", loaded.Modules.Single().RelativeUri);
