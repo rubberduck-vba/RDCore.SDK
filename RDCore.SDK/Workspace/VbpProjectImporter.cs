@@ -227,9 +227,9 @@ public static class VbpProjectImporter
     /// <param name="libraries">The descriptions of the libraries the platform ships.</param>
     /// <param name="folder">
     /// The absolute path of the <c>.vbp</c>'s folder, which a path that climbs out of it and comes back in is resolved against (<c>..\MyProj\Util.bas</c>
-    /// from <c>MyProj\MyProj.vbp</c> is <c>Util.bas</c>), and an absolute path is written relative to; <see langword="null"/> when it is not known, and an
-    /// absolute path is noted. A file the <c>.vbp</c> lists outside its own folder (<c>..\Shared\Util.bas</c>, or an absolute path) is the project's, wherever
-    /// it is, as in VB6.
+    /// from <c>MyProj\MyProj.vbp</c> is <c>Util.bas</c>), and which an absolute path is written relative to; <see langword="null"/> when it is not known,
+    /// and an absolute path is noted. A file the <c>.vbp</c> lists outside its own folder (<c>..\Shared\Util.bas</c>, or an absolute path) is the project's,
+    /// wherever it is, as in VB6, unless it cannot be written relative to the folder (<see cref="VbpImportNoteKind.AbsolutePath"/>).
     /// </param>
     public static VbpImport Import(string vbp, string fileName, ILibrarySource libraries, string? folder = null)
     {
