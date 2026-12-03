@@ -28,4 +28,19 @@ public sealed class VBIdentifierTests
         Assert.AreEqual(keyword, VBIdentifier.IsReserved(name), nameof(VBIdentifier.IsReserved));
         Assert.AreEqual(reservedIdentifier, VBIdentifier.IsReservedIdentifier(name), nameof(VBIdentifier.IsReservedIdentifier));
     }
+
+    [TestMethod]
+    [DataRow("Shapes", true, DisplayName = "Latin letters")]
+    [DataRow("Données_2", true, DisplayName = "letters of another script, a digit and an underscore")]
+    [DataRow("Dim", true, DisplayName = "a keyword is written as an identifier")]
+    [DataRow("2D", false, DisplayName = "a digit first")]
+    [DataRow("_x", false, DisplayName = "an underscore first")]
+    [DataRow("a b", false, DisplayName = "a space")]
+    [DataRow("a$", false, DisplayName = "a type-declaration character")]
+    [DataRow("", false, DisplayName = "nothing")]
+    public void AnIdentifier_IsALetterThenLettersDigitsAndUnderscores(string name, bool identifier)
+    {
+        Assert.AreEqual(identifier, VBIdentifier.IsIdentifier(name));
+        Assert.AreEqual(identifier, VBIdentifier.Validate(name) is not (VBIdentifierValidity.NotAnIdentifier or VBIdentifierValidity.Empty), "Validate agrees");
+    }
 }

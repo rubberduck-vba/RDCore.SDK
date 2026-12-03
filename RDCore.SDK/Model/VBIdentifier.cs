@@ -97,11 +97,25 @@ public static class VBIdentifier
             return VBIdentifierValidity.Empty;
         }
 
-        if (!char.IsLetter(name[0]) || !name.All(character => char.IsLetterOrDigit(character) || character == '_'))
+        if (!IsIdentifier(name))
         {
             return VBIdentifierValidity.NotAnIdentifier;
         }
 
         return IsReserved(name) ? VBIdentifierValidity.Reserved : VBIdentifierValidity.Valid;
     }
+
+    /// <summary>
+    /// Whether <paramref name="name"/> is written as an identifier: a letter, then letters, digits and underscores (<strong>MS-VBAL §3.3.5</strong>), the
+    /// letters of any script among them. A reserved identifier is one, which <see cref="Validate"/> refuses as a name all the same.
+    /// </summary>
+    /// <param name="name">The text, without a type-declaration character.</param>
+    public static bool IsIdentifier(string name) => name.Length > 0 && char.IsLetter(name[0]) && name.All(IsIdentifierCharacter);
+
+    /// <summary>
+    /// Whether <paramref name="character"/> can be written in an identifier after its first letter: a letter of any script, a digit or an underscore
+    /// (<strong>MS-VBAL §3.3.5</strong>).
+    /// </summary>
+    /// <param name="character">The character.</param>
+    public static bool IsIdentifierCharacter(char character) => char.IsLetterOrDigit(character) || character == '_';
 }

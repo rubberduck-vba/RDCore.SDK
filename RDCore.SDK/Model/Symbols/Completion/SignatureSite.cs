@@ -315,7 +315,7 @@ public sealed partial record class SignatureSite(string Callee, int ArgumentInde
             && (before.Length == Callee.Length || !IsNameCharacter(before[^(Callee.Length + 1)]));
     }
 
-    private static bool IsNameCharacter(char character) => char.IsAsciiLetterOrDigit(character) || character is '_' or '.' or '!';
+    private static bool IsNameCharacter(char character) => VBIdentifier.IsIdentifierCharacter(character) || character is '.' or '!';
 
     [GeneratedRegex(@"(?:^|[\s(,])(?:Or|And|Xor|Not)$", RegexOptions.IgnoreCase)]
     private static partial Regex FlagOperator();
@@ -337,10 +337,10 @@ public sealed partial record class SignatureSite(string Callee, int ArgumentInde
     [GeneratedRegex(@"\b(Then|Else)\s+(?=(?:[^""]*""[^""]*"")*[^""]*$)", RegexOptions.IgnoreCase)]
     private static partial Regex ClauseKeyword();
 
-    [GeneratedRegex(@"^\s*(?<callee>\.?[A-Za-z_][A-Za-z0-9_]*[$%&#@^]?(?:[.!][A-Za-z_][A-Za-z0-9_]*[$%&#@^]?)*)\s+(?<arguments>.*)$", RegexOptions.Singleline)]
+    [GeneratedRegex(@"^\s*(?<callee>\.?[\p{L}_][\p{L}\p{Nd}_]*[$%&#@^]?(?:[.!][\p{L}_][\p{L}\p{Nd}_]*[$%&#@^]?)*)\s+(?<arguments>.*)$", RegexOptions.Singleline)]
     private static partial Regex CallStatement();
 
-    [GeneratedRegex(@"^\s*(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*:=")]
+    [GeneratedRegex(@"^\s*(?<name>[\p{L}_][\p{L}\p{Nd}_]*)\s*:=")]
     private static partial Regex NamedArgument();
 
     private sealed class ArgumentList(int opening)

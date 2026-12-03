@@ -1,3 +1,4 @@
+using RDCore.SDK.Model;
 using RDCore.SDK.Runtime.Libraries;
 using System.Globalization;
 using System.Resources;
@@ -566,7 +567,7 @@ public static class VbpProjectImporter
 
             var name = argument[..equals].Trim();
             var number = argument[(equals + 1)..].Trim();
-            if (!IsIdentifier(name)
+            if (name.Length > 255 || !VBIdentifier.IsIdentifier(name)
                 || number.Length == 0
                 || !number.TrimStart('+', '-').All(char.IsAsciiDigit)
                 || number.Count(c => c is '+' or '-') > 1
@@ -579,10 +580,6 @@ public static class VbpProjectImporter
         }
 
         return constants;
-
-        // a letter, then letters, digits and underscores (MS-VBAL §3.3.5).
-        static bool IsIdentifier(string name)
-            => name.Length is > 0 and <= 255 && char.IsLetter(name[0]) && name.All(c => char.IsLetterOrDigit(c) || c == '_');
     }
 
     // a type library's version, as the .vbp writes it: major.minor, in hexadecimal.
