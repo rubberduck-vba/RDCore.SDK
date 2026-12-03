@@ -561,7 +561,8 @@ public sealed record class MemberDescription
     /// <remarks>
     /// A type library does not say which of the two a property is: both are a property get alone, with the same flags. So the fact is measured and stated in
     /// the library's file (<c>"isDesignTimeOnly": true</c>), which a description exported again keeps through
-    /// <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. The Visual Basic 6.0 library's is measured with VB6, by assigning each such property of its controls and its form while a program runs, through an <c>Object</c>, a
+    /// <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. The Visual Basic 6.0 library's is measured with VB6, by assigning each such
+    /// property of its controls and its form while a program runs, through an <c>Object</c>, a
     /// <c>Control</c>, the form's <c>Controls</c> and a <c>Variant</c>: every one refuses the assignment, after the value is coerced to the property's type.
     /// </remarks>
     public bool IsDesignTimeOnly { get; init; }

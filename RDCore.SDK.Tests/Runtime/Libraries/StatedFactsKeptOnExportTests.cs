@@ -150,7 +150,7 @@ public sealed class StatedFactsKeptOnExportTests
     }
 
     [TestMethod]
-    public void AnExport_ThatNowDeclaresWhatWasAdded_DoesNotAddItTwice()
+    public void AnExport_ThatDeclaresWhatTheFileStatesAsAdded_DoesNotAddItTwice()
     {
         var exported = LibraryJson.Read(Exported);
         var picture = Class(exported, "StdPicture");
@@ -162,12 +162,12 @@ public sealed class StatedFactsKeptOnExportTests
         var kept = exported.KeepingWhatTypeLibrariesCannotState(LibraryJson.Read(Replaced), out var lost);
 
         var render = Class(kept, "StdPicture").Members.Single(member => member.Name == "Render");
-        Assert.IsFalse(render.IsAddition, "the type library declares it now");
+        Assert.IsFalse(render.IsAddition, "the type library declares it");
         Assert.IsEmpty(lost);
     }
 
     [TestMethod]
-    public void AnExport_NamesTheOwners_ItNoLongerDeclares()
+    public void AnExport_NamesTheOwners_ItDoesNotDeclare()
     {
         var replaced = LibraryJson.Read(Replaced);
         replaced = replaced with
