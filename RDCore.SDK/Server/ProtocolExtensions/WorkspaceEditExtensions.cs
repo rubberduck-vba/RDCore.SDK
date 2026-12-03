@@ -57,7 +57,8 @@ public static class WorkspaceEditExtensions
 
     /// <summary>
     /// Whether the client takes an edit that creates a file and tells the server it did (<strong>LSP 3.17</strong> §workspace/didCreateFiles): a server
-    /// that keeps a project file adds the file to it from that notification, which the edit alone does not send.
+    /// that keeps a project file adds the file to it from that notification, which the edit alone does not send. The client sends it only for a file that
+    /// the filters the server registered for <c>didCreate</c> match, so the server registers filters that match each file it creates.
     /// </summary>
     /// <param name="client">What the client said it can do, as it initialized; none when it is not known.</param>
     /// <returns>
@@ -75,7 +76,8 @@ public static class WorkspaceEditExtensions
     /// <returns>
     /// The edit. A file is created neither over one that exists nor taken as created when it exists (<c>overwrite</c> and <c>ignoreIfExists</c> false), so a
     /// client fails the edit rather than lose a file. Each document's edits are of the version it names, none for a document the edit creates. Pass it
-    /// through <see cref="For"/> for a client, which refuses a created file to a client that does not create files.
+    /// through <see cref="For"/> for a client, which refuses a created file to a client that cannot create one; a server that must be told of the file
+    /// offers the edit only to a client that <see cref="TakesFileCreation"/>.
     /// </returns>
     public static WorkspaceEdit ToWorkspaceEdit(this RefactorWorkspaceEdit edit)
     {

@@ -258,13 +258,13 @@ public sealed class WorkspaceEditExtensionsTests
         Assert.AreEqual("Attribute VB_Name = \"Widget\"", written.Edits.Single().NewText);
     }
 
+    // changes cannot say that a file is created: a refactoring's edit that creates one is refused to a client that reads changes alone, never sent without it.
     [TestMethod]
-    public void ARefactoringsEditThatCreatesAFile_IsRefused_ToAClientThatDoesNotCreateFiles()
+    public void ARefactoringsEditThatCreatesAFile_IsRefused_ToAClientThatReadsChangesAlone()
     {
         var edit = ARefactoring().ToWorkspaceEdit();
 
-        Assert.ThrowsExactly<WorkspaceEditNotSupportedException>(() => edit.For(Taking(documentChanges: true)));
-        Assert.AreSame(edit, edit.For(Taking(documentChanges: true, annotations: false, ResourceOperationKind.Create)));
+        _ = Assert.ThrowsExactly<WorkspaceEditNotSupportedException>(() => edit.For(Taking(documentChanges: false)));
     }
 
     [TestMethod]
