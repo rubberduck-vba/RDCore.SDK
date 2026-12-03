@@ -12,7 +12,7 @@ using RDCore.SDK.Model.Types.Complex;
 namespace RDCore.Tests.Model.Symbols;
 
 /// <summary>
-/// The declared type of a declaration is written as code writes it: an array by its bounds and its element type, never by the name of the array type
+/// The declared type of a declaration is written as code writes it: an array by its bounds and its element type
 /// (MS-VBAL §5.2.3.1.3, §5.3.1.4, §5.3.1.5), and a fixed-length string by its length (§5.2.3.1.4).
 /// </summary>
 [TestClass]
