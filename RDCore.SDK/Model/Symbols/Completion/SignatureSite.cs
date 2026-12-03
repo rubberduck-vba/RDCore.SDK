@@ -270,7 +270,7 @@ public sealed partial record class SignatureSite(string Callee, int ArgumentInde
         }
 
         // a call statement without parentheses: the name it starts with, a space, and its arguments - which an assignment is not.
-        var statement = StatementOf(text[statementStart..]);
+        var statement = CompletionStatement.StatementOf(text[statementStart..]);
         if (CallStatement().Match(statement) is not { Success: true } call || call.Groups["arguments"].Value.TrimStart().StartsWith('='))
         {
             return null;
@@ -320,22 +320,7 @@ public sealed partial record class SignatureSite(string Callee, int ArgumentInde
     [GeneratedRegex(@"(?:^|[\s(,])(?:Or|And|Xor|Not)$", RegexOptions.IgnoreCase)]
     private static partial Regex FlagOperator();
 
-    // what of a statement the call is: after its line number, and after the Then or the Else of a single-line If.
-    private static string StatementOf(string text)
-    {
-        var statement = LineNumber().Replace(text, string.Empty);
-        var clause = ClauseKeyword().Matches(statement).LastOrDefault();
-        return clause is null ? statement : statement[(clause.Index + clause.Length)..];
-    }
-
     private static string? NameOf(string argument) => NamedArgument().Match(argument) is { Success: true } named ? named.Groups["name"].Value : null;
-
-    [GeneratedRegex(@"^\s*\d*\s*")]
-    private static partial Regex LineNumber();
-
-    // a Then or an Else outside string literals: every `"` before it is closed.
-    [GeneratedRegex(@"\b(Then|Else)\s+(?=(?:[^""]*""[^""]*"")*[^""]*$)", RegexOptions.IgnoreCase)]
-    private static partial Regex ClauseKeyword();
 
     // a name, with its type character if it has one: a letter or an underscore, then letters, digits and underscores, in any script.
     private const string NamePattern = @"[\p{L}_][\p{L}\p{Nd}_]*[$%&#@^]?";

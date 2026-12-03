@@ -40,7 +40,7 @@ public static partial class DeclarationEdits
 
         var lines = TextLines.Of(text);
         var (first, end) = LinesOf(parse, lines);
-        var procedure = module.Children.OfType<MemberDeclarationNode>().FirstOrDefault(IsProcedure);
+        var procedure = module.Children.OfType<MemberDeclarationNode>().FirstOrDefault(member => member.MemberKind.IsProcedure());
         var last = (procedure is null ? end : MemberEdits.Extent(parse, text, procedure).Range.Start.Line) - 1;
         while (last >= first && lines.IsBlank(last))
         {
@@ -268,9 +268,6 @@ public static partial class DeclarationEdits
     // a position after another, relative to that one: its characters count from that one only on that one's line.
     private static SourcePosition RelativeTo(SourcePosition from, SourcePosition position)
         => new(position.Line - from.Line, position.Line == from.Line ? position.Character - from.Character : position.Character);
-
-    private static bool IsProcedure(MemberDeclarationNode member)
-        => member.MemberKind is MemberKind.Procedure or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet;
 
     // whether two variables are declared by one statement: nothing but a comma, blanks and line continuations is written between them.
     private static bool IsListSeparator(TextLines lines, VariableDeclarationNode variable, VariableDeclarationNode next)

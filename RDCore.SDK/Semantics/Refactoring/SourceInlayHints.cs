@@ -131,7 +131,7 @@ public static class SourceInlayHints
                 case CallStatementNode call when sites.Arguments && call.SourceLocation.Range.Touches(range):
                     AddArguments(hints, call.Callee, call.Arguments, signatureOf);
                     break;
-                case MemberDeclarationNode member and not ExternalMemberDeclarationNode when IsProcedure(member.MemberKind):
+                case MemberDeclarationNode member and not ExternalMemberDeclarationNode when member.MemberKind.IsProcedure():
                     if (sites.ImplicitModifiers && member.AccessModifier == AccessModifier.Implicit)
                     {
                         hints.Add(new SourceInlayHint(member.SourceLocation.Range.Start, "[Public]", InlayHintSite.ImplicitModifiers, PaddingRight: true));
@@ -211,9 +211,6 @@ public static class SourceInlayHints
             hints.Add(new SourceInlayHint(argument.SourceLocation.Range.Start, $"[{parameter.Name}:]", InlayHintSite.Arguments));
         }
     }
-
-    private static bool IsProcedure(MemberKind kind)
-        => kind is MemberKind.Procedure or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet;
 
     private static bool IsImplicitVariant(SyntaxNode declaration, string name, string? typeHint, IReadOnlyList<TypeDefDirectiveNode> directives)
         => string.IsNullOrEmpty(typeHint) && !declaration.Children.OfType<AsTypeExpressionNode>().Any()

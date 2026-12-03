@@ -707,8 +707,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit = true)
             var text = name.Trim();
             if (text.EndsWith("()", StringComparison.Ordinal))
             {
-                var element = Resolve(text[..^2], from);
-                return element is VBByteType ? VBResizableByteArrayType.TypeInfo : new VBResizableArrayType(element);
+                return VBResizableArrayType.Of(Resolve(text[..^2], from));
             }
 
             if (text.Equals("LongPtr", StringComparison.OrdinalIgnoreCase))

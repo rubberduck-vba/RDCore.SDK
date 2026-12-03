@@ -307,7 +307,7 @@ public static class SymbolDescriptorReader
         {
             null => type,
             { IsFixedSize: true } => new VBFixedSizeArrayType(type),
-            _ => type is VBByteType ? VBResizableByteArrayType.TypeInfo : new VBResizableArrayType(type),
+            _ => VBResizableArrayType.Of(type),
         };
     }
 
