@@ -130,8 +130,8 @@ public sealed class VBProjectSymbolTests
     }
 
     [TestMethod]
-    [DataRow(true, DisplayName = "Excel: oracle module-qualified-type M03 - a Public Type is a type of its module")]
-    [DataRow(false, DisplayName = "Excel: oracle module-qualified-type M01 - an Enum is no type of its module")]
+    [DataRow(true, DisplayName = "A Public Type is found by its module")]
+    [DataRow(false, DisplayName = "An Enum is not found by its module, as in Excel")]
     public void AModulesType_IsFoundByItsModule_WhenItIsAUserDefinedTypeAndNotWhenItIsAnEnum(bool userDefinedType)
     {
         var module = new VBStandardModuleSymbol(Root, Root, "Module2");
@@ -152,8 +152,8 @@ public sealed class VBProjectSymbolTests
     }
 
     [TestMethod]
-    [DataRow(true, DisplayName = "Excel: oracle module-qualified-type M21 - a Public Type is a type of its module, by its project")]
-    [DataRow(false, DisplayName = "Excel: oracle module-qualified-type M11 - an Enum is no type of its module, by its project")]
+    [DataRow(true, DisplayName = "A Public Type is found by its project and its module")]
+    [DataRow(false, DisplayName = "An Enum is not found by its project and its module, as in Excel")]
     public void AModulesType_IsFoundByItsProjectAndItsModule_WhenItIsAUserDefinedTypeAndNotWhenItIsAnEnum(bool userDefinedType)
     {
         var project = new VBProjectSymbol(Root, "MyProject");
