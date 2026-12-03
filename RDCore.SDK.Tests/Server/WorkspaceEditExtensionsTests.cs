@@ -1,6 +1,8 @@
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using RDCore.SDK.Model.Source;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Server.ProtocolExtensions;
 using RDCore.Tests.Platform;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
@@ -210,5 +212,72 @@ public sealed class WorkspaceEditExtensionsTests
 
         Assert.AreEqual(applies, client.AppliesEdits());
         Assert.IsFalse(new ClientCapabilities().AppliesEdits());
+    }
+
+    // ---- a refactoring's edit ----
+
+    private static readonly Uri Created = Wire.FileUri(Path.Combine(Root, "Widget.cls"));
+
+    // Module1 edited at version 4, and Widget.cls created and written whole.
+    private static RefactorWorkspaceEdit ARefactoring() => new()
+    {
+        Created = [Created],
+        Documents =
+        [
+            new RefactorDocumentEdit
+            {
+                Uri = First.ToUri(), Version = 4, Edits = [new RefactorTextEdit { Range = new SourceRange(2, 4, 2, 9), NewText = "Widget" }],
+            },
+            new RefactorDocumentEdit
+            {
+                Uri = Created, Edits = [new RefactorTextEdit { Range = new SourceRange(0, 0, 0, 0), NewText = "Attribute VB_Name = \"Widget\"" }],
+            },
+        ],
+    };
+
+    [TestMethod]
+    public void ARefactoringsEdit_CreatesItsDocumentsFirst_NeverOverAFile_ThenEditsEachDocument()
+    {
+        var changes = ARefactoring().ToWorkspaceEdit().DocumentChanges!.ToArray();
+
+        Assert.AreEqual(3, changes.Length);
+        Assert.IsTrue(changes[0].IsCreateFile);
+        Assert.AreEqual(DocumentUri.From(Created), changes[0].CreateFile!.Uri);
+        Assert.IsFalse(changes[0].CreateFile!.Options?.Overwrite == true || changes[0].CreateFile!.Options?.IgnoreIfExists == true,
+            "a file that exists is neither replaced nor taken as created");
+
+        var edited = changes[1].TextDocumentEdit!;
+        Assert.AreEqual(First, edited.TextDocument.Uri);
+        Assert.AreEqual(4, edited.TextDocument.Version);
+        Assert.AreEqual(new Range(2, 4, 2, 9), edited.Edits.Single().Range);
+        Assert.AreEqual("Widget", edited.Edits.Single().NewText);
+
+        var written = changes[2].TextDocumentEdit!;
+        Assert.AreEqual(DocumentUri.From(Created), written.TextDocument.Uri);
+        Assert.IsNull(written.TextDocument.Version);
+        Assert.AreEqual("Attribute VB_Name = \"Widget\"", written.Edits.Single().NewText);
+    }
+
+    // changes cannot say that a file is created: a refactoring's edit that creates one is refused to a client that reads changes alone, never sent without it.
+    [TestMethod]
+    public void ARefactoringsEditThatCreatesAFile_IsRefused_ToAClientThatReadsChangesAlone()
+    {
+        var edit = ARefactoring().ToWorkspaceEdit();
+
+        _ = Assert.ThrowsExactly<WorkspaceEditNotSupportedException>(() => edit.For(Taking(documentChanges: false)));
+    }
+
+    [TestMethod]
+    [DataRow(true, true, true, true, DisplayName = "documentChanges, create and didCreate")]
+    [DataRow(true, true, false, false, DisplayName = "no didCreate: the server is never told of the file")]
+    [DataRow(true, false, true, false, DisplayName = "no create")]
+    [DataRow(false, true, true, false, DisplayName = "no documentChanges")]
+    public void AClientTakesACreatedFile_WhenItCreatesFiles_AndTellsTheServer(bool documentChanges, bool create, bool didCreate, bool takes)
+    {
+        var client = Taking(documentChanges, resources: create ? [ResourceOperationKind.Create] : []);
+        client.Workspace!.FileOperations = new FileOperationsWorkspaceClientCapabilities { DidCreate = didCreate };
+
+        Assert.AreEqual(takes, client.TakesFileCreation());
+        Assert.IsFalse(((ClientCapabilities?)null).TakesFileCreation());
     }
 }
