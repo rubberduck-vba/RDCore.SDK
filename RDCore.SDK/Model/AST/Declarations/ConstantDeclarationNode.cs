@@ -34,7 +34,7 @@ public record class ConstantDeclarationNode(
 /// An AST node representing a precompiler constant declaration.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The source location of this module; the <c>SourceRange</c> is invalid.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="ConstKind">The scope kind of constant declaration.</param>
 /// <param name="Children">The child nodes of the declaration.</param>
 public record class PrecompilerConstantDeclarationNode(
@@ -45,7 +45,7 @@ public record class PrecompilerConstantDeclarationNode(
 /// An AST node representing a reference to a precompiler constant declaration.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The source location of this module; the <c>SourceRange</c> is invalid.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Name">The name of the referenced precompiler constant.</param>
 public record class PrecompilerNameExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, string Name)
     : ExpressionNode(Identity, SourceLocation, []);

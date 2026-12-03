@@ -15,7 +15,7 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// desync them from. Shape mirrors <see cref="MemberAccessExpressionNode"/> exactly.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Owner">
 /// The expression the member is accessed on, or <c>null</c> for a <c>with-expression</c>: a
 /// leading-<c>!</c> reference (<c>!member</c>) whose owner is implicit, legal only inside a

@@ -8,7 +8,7 @@ namespace RDCore.SDK.Model.AST.Declarations;
 /// An AST node representing a member of a module.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The source location of this module; the <c>SourceRange</c> is invalid.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Children">An immutable array containing all AST nodes of this module.</param>
 /// <param name="Name">The declared identifier name of the member.</param>
 /// <param name="MemberKind">Specifies the kind of member.</param>
@@ -99,7 +99,7 @@ public record class MemberDeclarationNode(SyntaxNodeId Identity, SourceLocation 
 /// 
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The source location of this module; the <c>SourceRange</c> is invalid.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Children">An immutable array containing all AST nodes of this module.</param>
 /// <param name="Name">The declared identifier name of the member.</param>
 /// <param name="Library">The external library.</param>

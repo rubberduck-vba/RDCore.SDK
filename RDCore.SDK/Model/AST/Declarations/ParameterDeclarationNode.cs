@@ -8,7 +8,7 @@ namespace RDCore.SDK.Model.AST.Declarations;
 /// An AST node representing a parameter (child of a member node).
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The source location of this module; the <c>SourceRange</c> is invalid.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Name">The declared identifier name of the member.</param>
 /// <param name="ParameterKind">The kind (ByRef/ByVal) of parameter.</param>
 /// <param name="IsOptional">An indicator that is <c>true</c> if the parameter is optional.</param>

@@ -10,7 +10,7 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// question the resolver answers from the callee's declared kind, not something this node encodes.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Callee">The expression being called or indexed.</param>
 /// <param name="Arguments">
 /// The argument list, in source order. Each element is a bare expression for a positional argument,
@@ -36,7 +36,7 @@ public sealed record class IndexExpressionNode(
 /// <see cref="IndexExpressionNode"/>'s argument list.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Name">The parameter name.</param>
 /// <param name="Value">The argument's value.</param>
 public sealed record class NamedArgumentNode(SyntaxNodeId Identity, SourceLocation SourceLocation, string Name, ExpressionNode Value)
@@ -49,7 +49,7 @@ public sealed record class NamedArgumentNode(SyntaxNodeId Identity, SourceLocati
 /// expression.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 public sealed record class MissingArgumentNode(SyntaxNodeId Identity, SourceLocation SourceLocation)
     : ExpressionNode(Identity, SourceLocation, []);
 
@@ -59,7 +59,7 @@ public sealed record class MissingArgumentNode(SyntaxNodeId Identity, SourceLoca
 /// call.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Target">The procedure or function being referenced.</param>
 public sealed record class AddressOfExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Target)
     : ExpressionNode(Identity, SourceLocation, [Target]);
@@ -76,7 +76,7 @@ public sealed record class AddressOfExpressionNode(SyntaxNodeId Identity, Source
 /// nothing to alias means: it is never aliased to a <c>ByRef</c> parameter.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Operand">The argument's expression.</param>
 public sealed record class ByValArgumentExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Operand)
     : ExpressionNode(Identity, SourceLocation, [Operand]);

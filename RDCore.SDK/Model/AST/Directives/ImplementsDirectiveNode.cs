@@ -8,7 +8,7 @@ namespace RDCore.SDK.Model.AST.Directives;
 /// Represents an <c>Implements</c> directive.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="SourceLocation">The <c>Location</c> of the directive.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="NameExpression">The name of the implemented interface, as it is written; <see langword="null"/> when the directive names none.</param>
 public record class ImplementsDirectiveNode(SyntaxNodeId Identity, SourceLocation SourceLocation, SyntaxNode? NameExpression = null)
     : DirectiveNode(Identity, SourceLocation, NameExpression is null ? [] : [NameExpression])
