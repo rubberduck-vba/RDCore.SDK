@@ -222,6 +222,26 @@ public sealed class PlatformEnvironment : IPlatformEnvironment
         _root = new(GivenRoot, LazyThreadSafetyMode.PublicationOnly);
     }
 
+    /// <summary>
+    /// Creates a platform environment whose <see cref="Root"/> is <paramref name="root"/>, whatever <see cref="RootEnvironmentVariable"/> says.
+    /// </summary>
+    /// <remarks>
+    /// For a component that knows its root and keeps it to itself: a process that starts a child of the platform (<see cref="Client.RDCoreServerProcess"/>
+    /// gives the child this root) with no root of its own to apply. Unlike <see cref="ApplyRoot(string)"/>, it sets nothing for the process: another
+    /// <see cref="PlatformEnvironment"/> of the process, <see cref="Default"/> included, reads the variable as it did.
+    /// </remarks>
+    /// <param name="fileSystem">The file system abstraction used to resolve and create paths.</param>
+    /// <param name="root">The platform root, absolute or relative to the working directory. A folder named with its trailing separator
+    /// (<see cref="AppContext.BaseDirectory"/>'s) is the same root as the one named without it.</param>
+    /// <exception cref="ArgumentException"><paramref name="root"/> is <see langword="null"/>, empty or white space.</exception>
+    public PlatformEnvironment(IFileSystem fileSystem, string root)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        _fileSystem = fileSystem;
+        var full = _fileSystem.Path.TrimEndingDirectorySeparator(_fileSystem.Path.GetFullPath(root));
+        _root = new(() => full, LazyThreadSafetyMode.PublicationOnly);
+    }
+
     public string Root => _root.Value;
 
     // the root is given, never derived here from where the process's files are: a process at the root says its own folder is

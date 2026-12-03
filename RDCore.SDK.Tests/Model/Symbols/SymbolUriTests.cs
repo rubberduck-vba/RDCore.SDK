@@ -11,6 +11,38 @@ public sealed class SymbolUriTests
 {
     private static readonly Uri Root = new(Path.Combine(Path.GetTempPath(), "rdcore-symboluri-ws"));
 
+    // file:///c%3A/Work, as a client may write it (LSP 3.17 §URI): the escaped colon of the drive is the folder c:\Work, as Root takes it.
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void TheFolderOfAFileRoot_ThatEscapesTheColonOfItsDrive_IsTheFolderOfTheDrive()
+        => Assert.AreEqual(@"c:\Work", SymbolUri.FolderOf(new Uri("file:///c%3A/Work")));
+
+    [TestMethod]
+    public void TheFolderOfAFileRoot_IsItsPath_WhateverItEscapes()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "rdcore symboluri", "Modèle");
+
+        Assert.AreEqual(folder, SymbolUri.FolderOf(new Uri(new Uri(folder).AbsoluteUri)));
+    }
+
+    [TestMethod]
+    public void TheFolderOfARoot_IsTheFolderItWasMadeOf()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "rdcore-symboluri-ws");
+
+        Assert.AreEqual(folder, SymbolUri.FolderOf(SymbolUri.Root(folder)));
+    }
+
+    [TestMethod]
+    [DataRow("untitled:Untitled-1", UriKind.Absolute, DisplayName = "a root that is no file")]
+    [DataRow("Work/Ledger", UriKind.Relative, DisplayName = "a relative root")]
+    public void TheFolderOfARootThatHasNone_IsItsTextAsWritten(string text, UriKind kind)
+        => Assert.AreEqual(text, SymbolUri.FolderOf(new Uri(text, kind)));
+
+    [TestMethod]
+    public void NoRoot_HasNoFolder()
+        => Assert.ThrowsExactly<ArgumentNullException>(() => SymbolUri.FolderOf(null!));
+
     [TestMethod]
     public void AModule_IsTheRootOfItsProject_ByItsName()
     {

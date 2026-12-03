@@ -89,6 +89,23 @@ public static class SymbolUri
             "'{0}' is neither an absolute path nor an absolute URI: the modules of a project are addressed under a root that is.", workspaceRoot), nameof(workspaceRoot));
     }
 
+    /// <summary>
+    /// The folder a root names, as a path a file system reads: the path of a <c>file</c> root, converted as <see cref="Root(string)"/> converts it, and the
+    /// text of any other root as it was written.
+    /// </summary>
+    /// <remarks>
+    /// The way back from <see cref="Root(string)"/> for the roots a client gives a component that has a file system to read: <c>file:///c%3A/Work</c> is
+    /// <c>c:\Work</c> on Windows, however the URI escapes its path. A root that is not a file (<c>untitled:Untitled-1</c>) has no folder, and is given back as it
+    /// was written, which a file system finds nothing at. A relative URI is given back as it was written too, never refused.
+    /// </remarks>
+    /// <param name="root">The root of a project, as a client wrote it.</param>
+    /// <returns>The path of the folder, or the text of <paramref name="root"/>.</returns>
+    public static string FolderOf(Uri root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return root.IsAbsoluteUri && root.IsFile ? FileSystemPathOf(root) : root.OriginalString;
+    }
+
     // the root of a folder, written as its file URI: a Uri made of a path keeps the path as its text.
     private static Uri FileRoot(string path) => new(new Uri(path).AbsoluteUri);
 
