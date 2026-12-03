@@ -218,7 +218,7 @@ public record class HostDebugBreakpointsParams : IRequest, IRequest<DebugBreakpo
     /// </summary>
     /// <remarks>
     /// A client that addresses modules and not files, such as the REPL, sends none. The host then takes the lines as those of the one document the module is
-    /// written in. A module written in several documents has no such document: each breakpoint is refused, not verified, with a message that says why, and
+    /// written in. A module written in several documents has no such document: each breakpoint is left unverified, with a message that says why, and
     /// the client is to set them from the module's file.
     /// </remarks>
     public Uri? DocumentUri { get; init; }

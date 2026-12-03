@@ -169,7 +169,8 @@ public sealed record class ProgramInvocation(string Module, string Procedure, IR
     /// <see cref="ProgramCall.Name"/> (compared ordinally);</description></item>
     /// <item><description>an argument is a <see cref="ProgramCallArgument"/> that names a call that is not one of the <see cref="Calls"/> made before
     /// it: a call of <see cref="Calls"/> may name only the ones before it, and every other call or hook, any of them;</description></item>
-    /// <item><description>a guard or a result call has no <see cref="ProgramCall.Procedure"/>, or is <see cref="ProgramCall.MachineHeld"/>;</description></item>
+    /// <item><description>a guard or a result call has no <see cref="ProgramCall.Procedure"/>, or is <see cref="ProgramCall.MachineHeld"/>;
+    /// </description></item>
     /// <item><description>a call that makes a new object (no <see cref="ProgramCall.Procedure"/>) is given arguments;</description></item>
     /// <item><description>an argument passes the error (<see cref="ProgramErrorArgument"/>) anywhere but to <see cref="OnError"/>, or the run's value
     /// (<see cref="ProgramResultArgument"/>) anywhere but to a result call.</description></item>
