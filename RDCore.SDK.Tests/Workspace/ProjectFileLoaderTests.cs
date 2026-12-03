@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using System.Text.Json;
+using NSubstitute;
 using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Workspace;
 
@@ -287,13 +288,16 @@ public sealed class ProjectFileLoaderTests
     [TestMethod]
     public async Task LoadOrSynthesizeAsync_AVbpThatCannotBeRead_ThrowsWhatTheFileSystemThrows()
     {
-        var fs = FolderWith(("Module1.bas", Named("Module1")));
-        fs.AddFile(Path.Combine(Root, "Probe.vbp"), new MockFileData("Type=Exe") { AllowedFileShare = FileShare.None });
+        var vbp = Path.Combine(Root, "Probe.vbp");
+        var locked = new IOException("locked");
+        var fs = Substitute.For<IFileSystem>();
+        fs.Directory.EnumerateFiles(Root).Returns([vbp]);
+        fs.Path.GetExtension(vbp).Returns(".vbp");
+        fs.File.ReadAllBytesAsync(vbp, Arg.Any<CancellationToken>()).Returns(Task.FromException<byte[]>(locked));
 
-        var thrown = await Assert.ThrowsAsync<Exception>(() => Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA));
+        var thrown = await Assert.ThrowsExactlyAsync<IOException>(() => Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA));
 
-        Assert.IsTrue(thrown is IOException or UnauthorizedAccessException, thrown.ToString());
-        Assert.IsNotInstanceOfType<InvalidDataException>(thrown);
+        Assert.AreSame(locked, thrown);
     }
 
     // the code page 65001 is one .NET has itself, and the .vbp is read in it as the project's modules are.
