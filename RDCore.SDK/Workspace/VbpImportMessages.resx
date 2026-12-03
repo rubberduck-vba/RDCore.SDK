@@ -22,11 +22,8 @@
   <data name="VbpImport_Control" xml:space="preserve">
     <value>The control '{0}' is not carried over: the platform does not host ActiveX controls.</value>
   </data>
-  <data name="VbpImport_OutsideProjectFolder" xml:space="preserve">
-    <value>'{0}' is not carried over: it is outside every folder of the workspace. Open the folder it is in as a workspace folder too, and import the project again.</value>
-  </data>
   <data name="VbpImport_AbsolutePath" xml:space="preserve">
-    <value>'{0}' is not carried over: it is outside the project's folder and every folder of the workspace, and a project file lists no absolute path.</value>
+    <value>'{0}' is not carried over: it cannot be written relative to the project's folder, and a project file lists no absolute path.</value>
   </data>
   <data name="VbpImport_NotAModule" xml:space="preserve">
     <value>'{0}' is a file of the project, and not a module: the platform does not compile it.</value>

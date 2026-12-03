@@ -167,7 +167,7 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
         {
             // what the folder's one .vbp lists, as VB6 and `rdc import` read it; the .vbp lists a file outside its folder as the project's, wherever it is.
             var text = ModuleFileText.Decode(await fileSystem.File.ReadAllBytesAsync(vbp, token), ansiCodePage).Text;
-            var import = VbpProjectImporter.Import(text, fileSystem.Path.GetFileName(vbp), libraries, workspaceRoot, _ => true);
+            var import = VbpProjectImporter.Import(text, fileSystem.Path.GetFileName(vbp), libraries, workspaceRoot);
             return import.Into(null, workspaceRoot) with { IsSynthesized = true };
         }
 

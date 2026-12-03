@@ -268,15 +268,18 @@ public sealed class ProjectFileLoaderTests
     [TestMethod]
     public async Task LoadOrSynthesizeAsync_AFolderOfOneVbp_IsWhatTheVbpLists()
     {
+        var absolute = Path.Combine(Path.GetTempPath(), "rdcore-elsewhere", "Abs.bas");
         var fs = FolderWith(
-            ("Probe.vbp", "Type=Exe\r\nName=\"Probe\"\r\nModule=Main; Main.bas\r\nModule=Util; ..\\shared\\Util.bas\r\nCondComp=\"DEBUG = 1 : MODE = 2\"\r\n"),
+            ("Probe.vbp",
+                $"Type=Exe\r\nName=\"Probe\"\r\nModule=Main; Main.bas\r\nModule=Util; ..\\shared\\Util.bas\r\nModule=Abs; {absolute}\r\nCondComp=\"DEBUG = 1 : MODE = 2\"\r\n"),
             ("Main.bas", Named("Main")),
             ("Unlisted.bas", Named("Unlisted")));
 
         var project = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
 
         Assert.AreEqual("Probe", project.ProjectInfo.Name);
-        CollectionAssert.AreEqual(new[] { "Main.bas", "../shared/Util.bas" }, project.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray());
+        CollectionAssert.AreEqual(new[] { "Main.bas", "../shared/Util.bas", "../rdcore-elsewhere/Abs.bas" },
+            project.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray());
         Assert.AreEqual("1", project.ProjectInfo.PrecompilerConstants["DEBUG"]);
         Assert.AreEqual("2", project.ProjectInfo.PrecompilerConstants["MODE"]);
         Assert.AreEqual("Probe.vbp", project.ProjectInfo.SourceProject);
