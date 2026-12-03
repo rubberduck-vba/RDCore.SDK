@@ -32,7 +32,7 @@ public static class DescribedSymbols
         VBEnumConstMemberSymbol => DescribedSymbolKind.EnumMember,
         VBUserDefinedTypeMemberSymbol => DescribedSymbolKind.Type,
         VBUserDefinedTypeFieldSymbol => DescribedSymbolKind.TypeMember,
-        VBParameterSymbol or UnboundVBParameterSymbol or ParamArrayParameterSymbol => DescribedSymbolKind.Parameter,
+        VBParameterSymbol or ParamArrayParameterSymbol => DescribedSymbolKind.Parameter,
         VBLocalConstantSymbol or VBConstantMemberSymbol => DescribedSymbolKind.Constant,
         VBLocalVariableSymbol or VBModuleFieldVariableMemberSymbol or VBInstanceFieldVariableMemberSymbol => DescribedSymbolKind.Variable,
         VBFunctionMemberSymbol or VBProcedureMemberSymbol or VBExternalFunctionMemberSymbol or VBExternalSubMemberSymbol => DescribedSymbolKind.Procedure,
@@ -57,7 +57,7 @@ public static class DescribedSymbols
     /// <param name="symbol">The symbol.</param>
     public static DescribedScope ScopeOf(Symbol symbol) => symbol switch
     {
-        VBLocalVariableSymbol or VBLocalConstantSymbol or VBParameterSymbol or UnboundVBParameterSymbol or ParamArrayParameterSymbol => DescribedScope.Procedure,
+        VBLocalVariableSymbol or VBLocalConstantSymbol or VBParameterSymbol or ParamArrayParameterSymbol => DescribedScope.Procedure,
         _ when symbol.GetProperty(SymbolProperties.Library) is { Length: > 0 } => DescribedScope.Library,
         _ => DescribedScope.Module,
     };

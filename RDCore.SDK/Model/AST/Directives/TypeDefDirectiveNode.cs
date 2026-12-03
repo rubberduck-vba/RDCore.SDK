@@ -59,27 +59,4 @@ public record class TypeDefDirectiveNode(SyntaxNodeId Identity, SourceLocation L
     /// <param name="identifierName">The name of an entity that is declared without a type.</param>
     public static TypeDefDirectiveNode? Covering(IEnumerable<TypeDefDirectiveNode> directives, string identifierName)
         => directives.FirstOrDefault(directive => directive.Covers(identifierName));
-
-    /// <summary>
-    /// The type this directive gives to the names it covers, with <see cref="VBUnknownType"/> for a token that is no <c>Def&lt;Type&gt;</c>.
-    /// </summary>
-    /// <param name="is64bit">Whether <c>DefLngPtr</c> is a 64-bit pointer.</param>
-    public VBType GetVBType(bool is64bit) => TypeName switch
-    {
-        VBTypeNames.VBBoolean => VBBooleanType.TypeInfo,
-        VBTypeNames.VBByte => VBByteType.TypeInfo,
-        VBTypeNames.VBCurrency => VBCurrencyType.TypeInfo,
-        VBTypeNames.VBDate => VBDateType.TypeInfo,
-        VBTypeNames.VBDouble => VBDoubleType.TypeInfo,
-        VBTypeNames.VBInteger => VBIntegerType.TypeInfo,
-        VBTypeNames.VBLong => VBLongType.TypeInfo,
-        VBTypeNames.VBLongLong => VBLongLongType.TypeInfo,
-        VBTypeNames.VBLongPtr => is64bit ? VBLongPtrType_x64.TypeInfo : VBLongPtrType_x86.TypeInfo,
-        VBTypeNames.VBObject => VBObjectType.TypeInfo,
-        VBTypeNames.VBSingle => VBSingleType.TypeInfo,
-        VBTypeNames.VBString => VBStringType.TypeInfo,
-        VBTypeNames.VBVariant => VBVariantType.TypeInfo,
-
-        _ => VBUnknownType.TypeInfo // illegal
-    };
 }

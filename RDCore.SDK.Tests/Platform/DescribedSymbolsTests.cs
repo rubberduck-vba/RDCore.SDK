@@ -28,7 +28,6 @@ public sealed class DescribedSymbolsTests
         [new VBClassModuleSymbol(Root, Root, "Class1"), DescribedSymbolKind.Class, DescribedScope.Module],
         [new VBLocalVariableSymbol(Root, Procedure, "count", ScopeKind.Local, Range, Range), DescribedSymbolKind.Variable, DescribedScope.Procedure],
         [new VBParameterSymbol(Root, Procedure, "value", Range, Range, ParameterKind.ImplicitByRef, VBLongType.TypeInfo), DescribedSymbolKind.Parameter, DescribedScope.Procedure],
-        [new UnboundVBParameterSymbol(Root, Procedure, "value", ParameterKind.ImplicitByRef, VBLongType.TypeInfo), DescribedSymbolKind.Parameter, DescribedScope.Procedure],
         [new VBModuleFieldVariableMemberSymbol(Root, Module, "total", ScopeKind.Module, VBLongType.TypeInfo, Range, Range, AccessModifier.Private), DescribedSymbolKind.Variable, DescribedScope.Module],
         [new VBFunctionMemberSymbol(Root, Module, "Compute", ScopeKind.Module, SymbolKindExt.Function, VBLongType.TypeInfo, Range, Range, AccessModifier.Public), DescribedSymbolKind.Procedure, DescribedScope.Module],
         [new VBEnumConstMemberSymbol(Root, Module, "First", ScopeKind.Module, SymbolKindExt.EnumMember, Range, Range), DescribedSymbolKind.EnumMember, DescribedScope.Module],

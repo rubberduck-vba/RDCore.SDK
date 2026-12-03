@@ -30,13 +30,3 @@ public sealed record class VBEventMemberSymbol(Uri WorkspaceRoot, Uri ParentUri,
     /// </remarks>
     protected override string? UriSuffix => SymbolUri.EventSuffix;
 }
-
-/// <summary>
-/// Represents an unbound <c>Event</c> declaration symbol.
-/// </summary>
-/// <param name="WorkspaceRoot">A <c>Uri</c> representing the absolute path to the library or project workspace that defines this symbol.</param>
-/// <param name="ParentUri">The <c>Uri</c> of the parent symbol.</param>
-/// <param name="Name">The name of the symbol.</param>
-/// <param name="Scope">The allocation scope of the symbol.</param>
-public sealed record class UnboundVBEventMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, ScopeKind Scope)
-    : UnboundVBTypeMemberSymbol(WorkspaceRoot, ParentUri, Name, Scope, SymbolKindExt.Event, VBVoidType.TypeInfo) { }

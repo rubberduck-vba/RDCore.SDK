@@ -28,11 +28,6 @@ public record VBParameterSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, S
     : VBLocalVariableSymbol(WorkspaceRoot, ParentUri, Name, ScopeKind.Local, Range, SelectionRange, ResolvedType: ResolvedType)
 { }
 
-public record UnboundVBParameterSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, ParameterKind ParameterKind, VBType ResolvedType, bool IsOptional = false)
-    : UnboundTypedSymbol(WorkspaceRoot, ParentUri, Name, ScopeKind.Local, SymbolKindExt.Variable, ResolvedType)
-{
-}
-
 /// <param name="WorkspaceRoot">The workspace root for this symbol. For an external project or library, this should be different than the user's project workspace.</param>
 /// <param name="ParentUri">The <c>Uri</c> of the parent symbol.</param>
 /// <param name="Name">The identifier name of the symbol.</param>
