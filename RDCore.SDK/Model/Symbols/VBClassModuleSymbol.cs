@@ -67,6 +67,40 @@ public record class VBClassModuleSymbol : VBModuleSymbol
     public ImmutableArray<SourceLocation> ImplementedInterfaceLocations { get; init; } = [];
 
     /// <summary>
+    /// The index of the first of <paramref name="written"/>, the names of <c>Implements</c> directives (<strong>MS-VBAL §5.2.4.2</strong>), that names this
+    /// class, or <c>-1</c> when none does. A name names the class when its own name is the class's and its qualifier, if it has one, is the class's
+    /// <see cref="SymbolProperties.Library"/>; a name that is qualified like the class is preferred to a bare one, which a class of the implementing
+    /// project and a class of a library may both be meant by.
+    /// </summary>
+    /// <param name="written">The names, as written (<see cref="ImplementedInterfaceNames"/>).</param>
+    public int IndexOfImplementedName(IReadOnlyList<string> written)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+
+        var library = this.GetProperty(SymbolProperties.Library);
+        var bare = -1;
+        for (var index = 0; index < written.Count; index++)
+        {
+            var (qualifier, name) = VBProjectSymbol.SplitWrittenName(written[index]);
+            if (!string.Equals(name, Name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (qualifier is null)
+            {
+                bare = bare < 0 ? index : bare;
+            }
+            else if (string.Equals(qualifier, library, StringComparison.OrdinalIgnoreCase))
+            {
+                return index;
+            }
+        }
+
+        return bare;
+    }
+
+    /// <summary>
     /// <see cref="ImplementedInterfaceNames"/>, resolved to the sibling <see cref="VBClassModuleSymbol"/>
     /// each name refers to: populated by a third pass in <c>WorkspaceSymbolResolver.Compose</c>, once
     /// every module in the composition has its own symbol built. A name that doesn't resolve to a
