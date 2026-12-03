@@ -13,7 +13,8 @@ namespace RDCore.Tests.Extensibility;
 /// <remarks>
 /// A row's layout is the module, one character per line: <c>D</c> a declaration, <c>M</c> a member that stays, <c>X</c> a member that is removed (two
 /// <c>X</c> together are one member of two lines), <c>C</c> a comment, <c>_</c> a blank line. The text ends with a line end after its last line, unless the
-/// row says it does not. In a file of blocks, <c>H</c> is a block's header, <c>E</c> its end line, and <c>B</c> a line that is not the module's.
+/// row says it does not. In a file of blocks, <c>H</c> is a block's header, <c>E</c> its end line, and <c>B</c> a line that is not the module's. An
+/// <c>#If</c> block starts at <c>I</c>, has its <c>#Else</c> at <c>L</c>, and ends at its <c>#End If</c>, <c>F</c>.
 /// </remarks>
 [TestClass]
 public sealed class LineEditsBlankLinesTests
