@@ -220,12 +220,8 @@ public class ExtensionsClient(
                 }
                 else if(logger.IsEnabled(LogLevel.Warning))
                 {
-                    var message = Exceptions.InvalidExtension_Message;
-                    var verbose = string.Empty;
-                    if (options.Value.Server.Verbose)
-                    {
-                        verbose += GetVerboseValidationFlags(validation);
-                    }
+                    var message = Exceptions.InvalidExtension_Message.Replace("{$NAME}", extensionInfo.Name);
+                    var verbose = options.Value.Server.Verbose ? $" {VerboseValidationFlags(validation)}" : string.Empty;
                     logger.LogWarning("{message}{verbose}", message, verbose);
                 }
             }
@@ -338,13 +334,8 @@ public class ExtensionsClient(
         }
     }
 
-    private static string GetVerboseValidationFlags(ExtensionValidationFlags flags)
+    private static string VerboseValidationFlags(ExtensionValidationFlags flags)
     {
-        if (flags == ExtensionValidationFlags.NoFlags)
-        {
-            return string.Empty;
-        }
-
         var builder = new StringBuilder();
         builder.AppendLine(Exceptions.InvalidExtension_Verbose);
 
@@ -364,7 +355,7 @@ public class ExtensionsClient(
     {
         if (flags.HasFlag(check))
         {
-            builder.AppendLine($"[{check}:{(int)check}:X2] {verbose}");
+            builder.AppendLine($"[{check}:{(int)check:X2}] {verbose}");
         }
     }
 }
