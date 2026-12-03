@@ -343,11 +343,12 @@ public static class ModuleNodeExtensions
 
     /// <summary>
     /// The interface names named by this module's own <c>Implements</c> directives
-    /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written — unresolved, in source order. The name is a
+    /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written: unresolved, in source order. The name is a
     /// <c>defined-type-expression</c>, so a qualified one (<c>Implements Lib.IFoo</c>) keeps its qualifier and yields <c>Lib.IFoo</c>:
     /// <see cref="VBProjectSymbol.ResolveWrittenType"/> binds it the way it binds <c>As Lib.IFoo</c>. A half-typed
     /// <c>Implements</c> with no name at all is skipped.
     /// </summary>
+    /// <param name="module">The module whose directives are read.</param>
     public static ImmutableArray<string> GetImplementedInterfaceNames(this ModuleNode module)
         => [.. ImplementsDirectivesOf(module).Select(directive => directive.Name)];
 
@@ -374,7 +375,8 @@ public static class ModuleNodeExtensions
     private static string? WrittenNameOf(SyntaxNode? expression) => expression switch
     {
         SimpleNameExpressionNode simple => simple.IdentifierName,
-        MemberAccessExpressionNode { Owner: { } owner, Member: { } member } => WrittenNameOf(owner) is { } qualifier ? $"{qualifier}.{member.IdentifierName}" : null,
+        MemberAccessExpressionNode { Owner: { } owner, Member: { } member }
+            => WrittenNameOf(owner) is { } qualifier ? $"{qualifier}.{member.IdentifierName}" : null,
         _ => null,
     };
 
