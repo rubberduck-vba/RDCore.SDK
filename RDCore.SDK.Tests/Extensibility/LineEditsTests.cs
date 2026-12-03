@@ -205,6 +205,50 @@ public sealed class LineEditsTests
         Assert.AreEqual("\r\nPrivate m As Long", edit.NewText);
     }
 
+    // a block's module, as the file's parse gives it (RDCoreDocument.ParseOf): its lines are those between its header (line 1) and its end line, and its
+    // parse has no node for the header, nor for the end line.
+    //   0 Option Explicit
+    //   1 Class Account
+    //   2 [Private n As Long]
+    //   2 or 3 Public Property Let Balance(...) / End Property
+    //   then End Class
+    private static ModuleParseResult Block(bool withDeclaration, bool withProcedure = true)
+    {
+        var first = withDeclaration ? 3 : 2;
+        var children = new List<SyntaxNode>();
+        if (withDeclaration)
+        {
+            children.Add(new KeywordStatementNode(Id(), At(2, 0, 2, 17), "Private", []));
+        }
+
+        if (withProcedure)
+        {
+            children.Add(new MemberDeclarationNode(Id(), At(first, 0, first + 1, 12), [], "Balance", MemberKind.PropertyLet));
+        }
+
+        var end = withProcedure ? first + 2 : first;
+        return new ModuleParseResult
+        {
+            SyntaxTree = new ModuleNode(Id(), new SourceLocation { Uri = Module, Range = new SourceRange(2, 0, end, 0) }, [.. children]),
+            BlockRange = new SourceRange(1, 0, end, 9),
+        };
+    }
+
+    [TestMethod]
+    [DataRow(false, true, 2, "Private m As Long\r\n\r\n", DisplayName = "a block that declares nothing before its first procedure: after its header")]
+    [DataRow(true, true, 3, "Private m As Long\r\n\r\n", DisplayName = "a block that declares something before its first procedure: after it")]
+    [DataRow(true, false, 3, "Private m As Long\r\n", DisplayName = "a block with no procedure: before its end line")]
+    [DataRow(false, false, 2, "Private m As Long\r\n", DisplayName = "an empty block: between its header and its end line")]
+    public void LinesAfterTheDeclarationsOfABlock_AreWrittenInsideTheBlock(bool withDeclaration, bool withProcedure, int line, string written)
+    {
+        var parse = Block(withDeclaration, withProcedure);
+
+        var edit = LineEdits.InsertLinesAfterDeclarations(parse, "Private m As Long");
+
+        Assert.AreEqual(new Range(line, 0, line, 0), edit!.Range);
+        Assert.AreEqual(written, edit.NewText);
+    }
+
     [TestMethod]
     public void AParse_EndsItsLinesWithACarriageReturnAndALineFeed_UnlessItSaysOtherwise()
         => Assert.AreEqual("\r\n", new ModuleParseResult().LineEnding);
