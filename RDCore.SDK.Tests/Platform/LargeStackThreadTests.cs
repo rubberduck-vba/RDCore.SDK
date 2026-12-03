@@ -55,6 +55,59 @@ public sealed class LargeStackThreadTests
     }
 
     [TestMethod]
+    public async Task RunAsync_ReturnsWhatTheWorkReturns_OnAStackLargerThanAThreadsDefault()
+        => Assert.AreEqual(50_000, await LargeStackThread.RunAsync(() => Recurse(50_000), "test program"));
+
+    [TestMethod]
+    public async Task RunAsync_FaultsWithWhatTheWorkThrows()
+    {
+        var thrown = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => LargeStackThread.RunAsync(Fail, "test program"));
+
+        Assert.AreEqual("work", thrown.Message);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_RunsOnAThreadOfItsOwn_WithTheNameItIsGiven_AndLetsTheCallerGo()
+    {
+        using var release = new ManualResetEventSlim();
+        var running = LargeStackThread.RunAsync(() =>
+        {
+            release.Wait();
+            return (Environment.CurrentManagedThreadId, Thread.CurrentThread.Name);
+        }, "test program");
+
+        Assert.IsFalse(running.IsCompleted, "the caller is not held while the work runs");
+        release.Set();
+        var (thread, name) = await running;
+
+        Assert.AreNotEqual(Environment.CurrentManagedThreadId, thread);
+        Assert.AreEqual("test program", name);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_OnTheThreadOfAProgram_StillRunsOnAThreadOfItsOwn()
+    {
+        var (outer, inner) = (0, 0);
+        var program = LargeStackThread.NewThread(() =>
+        {
+            var started = LargeStackThread.RunAsync(() => Environment.CurrentManagedThreadId, "inner");
+            (outer, inner) = (Environment.CurrentManagedThreadId, started.Result);
+        }, "outer");
+
+        program.Start();
+        await Task.Run(program.Join);
+
+        Assert.AreNotEqual(outer, inner);
+    }
+
+    [TestMethod]
+    public void RunAsync_RefusesNoWork_AndNoName()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => LargeStackThread.RunAsync<int>(null!, "name"));
+        Assert.ThrowsExactly<ArgumentNullException>(() => LargeStackThread.RunAsync(() => 1, null!));
+    }
+
+    [TestMethod]
     public void Run_InsideRun_RunsOnTheSameThread()
     {
         var (outer, inner) = LargeStackThread.Run(() => (Environment.CurrentManagedThreadId, LargeStackThread.Run(() => Environment.CurrentManagedThreadId)));

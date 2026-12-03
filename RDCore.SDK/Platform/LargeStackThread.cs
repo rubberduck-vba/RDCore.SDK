@@ -96,6 +96,47 @@ public static class LargeStackThread
     }
 
     /// <summary>
+    /// Runs <paramref name="work"/> on a thread of <see cref="StackSize"/> of its own, and does not block the caller's: the asynchronous sibling of
+    /// <see cref="Run{T}"/>, for work that takes as long as it pleases.
+    /// </summary>
+    /// <typeparam name="T">What the work returns.</typeparam>
+    /// <param name="work">The work.</param>
+    /// <param name="name">The name of the thread, as <see cref="NewThread"/> names it.</param>
+    /// <returns>
+    /// A task that completes with what <paramref name="work"/> returned, or is faulted with what it threw, once the work is done.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="work"/> or <paramref name="name"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// <para>
+    /// The thread of a request is the thread that reads the connection: a handler that waits there for work that waits for an answer over the same
+    /// connection, or for a cancellation the connection delivers, is never answered. Work that runs for as long as a program pleases runs here instead.
+    /// </para>
+    /// <para>
+    /// The work always gets a thread, as a program's own does (<see cref="NewThread"/>): even when the caller is on a thread of <see cref="StackSize"/>
+    /// (<see cref="IsCurrent"/>), it does not run there, and the thread starts in the culture every thread starts in, not the caller's. It is not counted
+    /// among the threads of <see cref="Start(Action, CancellationToken)"/>. Continuations of the returned task do not run on the work's thread.
+    /// </para>
+    /// </remarks>
+    public static Task<T> RunAsync<T>(Func<T> work, string name)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        ArgumentNullException.ThrowIfNull(name);
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        NewThread(() =>
+        {
+            try
+            {
+                done.SetResult(work());
+            }
+            catch (Exception exception)
+            {
+                done.SetException(exception);
+            }
+        }, name).Start();
+        return done.Task;
+    }
+
+    /// <summary>
     /// Starts <paramref name="work"/> on a thread of <see cref="StackSize"/>, and does not wait for it.
     /// </summary>
     /// <param name="work">The work.</param>
