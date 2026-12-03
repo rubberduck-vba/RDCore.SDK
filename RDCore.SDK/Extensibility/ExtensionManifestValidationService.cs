@@ -152,18 +152,20 @@ public class ExtensionManifestValidationService(IOptions<SdkAppOptions> options,
                 return ExtensionValidationFlags.LocationMismatch;
             }
 
-            flags |= FlagFileNotFound(manifest, folder);
+            if (ExtensionFile(manifest, folder) is not { } file)
+            {// no file, or more than one, is the extension's executable.
+                return ExtensionValidationFlags.FileNotFound;
+            }
+
+            // the extension exists in the expected location.
+
+            flags |= FlagFileHashMismatch(manifest, file);
+            // the extension executable matches the file hash specified in the manifest.
+
             if (flags == ExtensionValidationFlags.NoFlags)
-            {// the extension exists in the expected location.
-
-                flags |= FlagFileHashMismatch(manifest, folder);
-                // the extension executable matches the file hash specified in the manifest.
-
-                if (flags == ExtensionValidationFlags.NoFlags)
-                {
-                    flags |= FlagContentMismatch(manifest, folder);
-                    // every file of the extension's folder matches the file hashes the manifest lists.
-                }
+            {
+                flags |= FlagContentMismatch(manifest, folder);
+                // every file of the extension's folder matches the file hashes the manifest lists.
             }
         }
 
@@ -219,16 +221,19 @@ public class ExtensionManifestValidationService(IOptions<SdkAppOptions> options,
         return folders.Length == 1 ? folders[0] : null;
     }
 
-    private static ExtensionValidationFlags FlagFileNotFound(ExtensionInfo manifest, IDirectoryInfo folder)
-        => folder.GetFiles(manifest.Name, SearchOption.TopDirectoryOnly)
-            .SingleOrDefault() != default
-                ? ExtensionValidationFlags.NoFlags
-                : ExtensionValidationFlags.FileNotFound;
+    // the one file of the extension's folder named for the manifest's Name (without case), or none when there is no such file or more than one:
+    // two files that differ by case only leave the executable undetermined, which is a Name that points to no file.
+    private static IFileInfo? ExtensionFile(ExtensionInfo manifest, IDirectoryInfo folder)
+    {
+        var files = folder.EnumerateFiles()
+            .Where(file => string.Equals(file.Name, manifest.Name, StringComparison.OrdinalIgnoreCase))
+            .Take(2)
+            .ToArray();
+        return files.Length == 1 ? files[0] : null;
+    }
 
-    private ExtensionValidationFlags FlagFileHashMismatch(ExtensionInfo manifest, IDirectoryInfo folder)
-        => options.Value.Server.UnsafeDevMode || folder
-            .GetFiles(manifest.Name, SearchOption.TopDirectoryOnly)
-            .SingleOrDefault(file => GetFileHash(file) == manifest.FileHash) != default
+    private ExtensionValidationFlags FlagFileHashMismatch(ExtensionInfo manifest, IFileInfo file)
+        => options.Value.Server.UnsafeDevMode || GetFileHash(file) == manifest.FileHash
                 ? ExtensionValidationFlags.NoFlags
                 : ExtensionValidationFlags.FileHashMismatch;
 

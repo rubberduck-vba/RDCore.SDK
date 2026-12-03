@@ -247,12 +247,36 @@ public sealed class ExtensionManifestValidationServiceTests
     [TestMethod]
     public void AnExtensionWithTwoFoldersThatMatchItsTitleByCase_IsALocationMismatch()
     {
-        var folders = new[] { Title, Title.ToLowerInvariant() }.Select(name =>
+        var folders = new[] { Title, Title.ToLowerInvariant() }.Select(name => NamedFolder(name)).ToArray();
+
+        Assert.AreEqual(ExtensionValidationFlags.LocationMismatch, SutOver(folders).Validate(Manifest(Sdk)));
+    }
+
+    // the same on the executable: two files that differ by case only, and the Name points to neither one in particular.
+    [TestMethod]
+    public void AnExtensionWithTwoFilesThatMatchItsNameByCase_IsAFileNotFound()
+    {
+        var name = $"{Title}.exe";
+        var files = new[] { name, name.ToUpperInvariant() }.Select(fileName =>
         {
-            var folder = Substitute.For<System.IO.Abstractions.IDirectoryInfo>();
-            folder.Name.Returns(name);
-            return folder;
+            var file = Substitute.For<System.IO.Abstractions.IFileInfo>();
+            file.Name.Returns(fileName);
+            return file;
         }).ToArray();
+
+        Assert.AreEqual(ExtensionValidationFlags.FileNotFound, SutOver([NamedFolder(Title, files)]).Validate(Manifest(Sdk)));
+    }
+
+    private static System.IO.Abstractions.IDirectoryInfo NamedFolder(string name, params System.IO.Abstractions.IFileInfo[] files)
+    {
+        var folder = Substitute.For<System.IO.Abstractions.IDirectoryInfo>();
+        folder.Name.Returns(name);
+        folder.EnumerateFiles().Returns(files);
+        return folder;
+    }
+
+    private ExtensionManifestValidationService SutOver(System.IO.Abstractions.IDirectoryInfo[] folders)
+    {
         var extensions = Substitute.For<System.IO.Abstractions.IDirectoryInfo>();
         extensions.Exists.Returns(true);
         extensions.EnumerateDirectories().Returns(folders);
@@ -260,8 +284,6 @@ public sealed class ExtensionManifestValidationServiceTests
         fileSystem.DirectoryInfo.New(Arg.Any<string>()).Returns(extensions);
         var environment = Substitute.For<IPlatformEnvironment>();
         environment.Resolve("Extensions").Returns(Path.Combine(_root, "Extensions"));
-        var sut = new ExtensionManifestValidationService(Options.Create(new SdkAppOptions()), fileSystem, environment);
-
-        Assert.AreEqual(ExtensionValidationFlags.LocationMismatch, sut.Validate(Manifest(Sdk)));
+        return new ExtensionManifestValidationService(Options.Create(new SdkAppOptions()), fileSystem, environment);
     }
 }
