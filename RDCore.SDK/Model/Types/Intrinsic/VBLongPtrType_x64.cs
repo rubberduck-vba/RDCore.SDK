@@ -6,7 +6,7 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBIntrinsicType{Int64}"/> representing the <c>LongPtr</c> data type <em>in the context of a <strong>64-bit</strong> execution environment</em>.
+/// A <see cref="VBIntrinsicType"/> representing the <c>LongPtr</c> data type <em>in the context of a <strong>64-bit</strong> execution environment</em>.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>long</c>.<br/>

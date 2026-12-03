@@ -7,7 +7,7 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBNumericType{Byte}"/> representing the <c>Byte</c> data type.
+/// A <see cref="VBNumericType"/> representing the <c>Byte</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>byte</c>.

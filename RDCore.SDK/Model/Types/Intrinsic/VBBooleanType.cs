@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBIntrinsicType{Boolean}"/> representing the <c>Boolean</c> data type.
+/// A <see cref="VBIntrinsicType"/> representing the <c>Boolean</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>bool</c>.

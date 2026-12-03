@@ -8,7 +8,7 @@ using RDCore.SDK.Model.Values.Intrinsic;
 namespace RDCore.SDK.Model.Types;
 
 /// <summary>
-/// A <see cref="VBIntrinsicType{DateTime}"/> representing the <c>Date</c> data type.
+/// A <see cref="VBIntrinsicType"/> representing the <c>Date</c> data type.
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>DateTime</c>.<br/>
