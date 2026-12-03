@@ -3,10 +3,9 @@ using RDCore.SDK.Semantics.Flags;
 
 namespace RDCore.SDK.Semantics.Context;
 
-public sealed record class UnaryLogicalOperatorSemanticContext : OperatorSemanticContext<LogicalOperatorSemanticFlags>
+/// <summary>
+/// The semantic context of a unary logical operator expression.
+/// </summary>
+public sealed record class UnaryLogicalOperatorSemanticContext : SemanticContext<LogicalOperatorSemanticFlags>
 {
-    /// <summary>
-    /// Gets the conversion semantic context of the operand.
-    /// </summary>
-    public ConversionOperationSemanticContext UnaryOperandConversionContext => ConversionContextOf(InputIndex.UnaryOperand);
 }
