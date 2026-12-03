@@ -110,7 +110,7 @@ public sealed class ProcedureNameParameterTests
     }
 
     [TestMethod]
-    public void AnExport_NamesTheParameters_ItNoLongerDeclares()
+    public void AnExport_NamesTheParameters_ItDoesNotDeclare()
     {
         var kept = Exported("varg1").KeepingWhatTypeLibrariesCannotState(LibraryJson.Read(Library), out var lost);
 
