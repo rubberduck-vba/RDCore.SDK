@@ -54,7 +54,7 @@ public sealed class VisualBasic6DesignedModuleTests
         fs.AddFile(Path.Combine(Root, "GaugePage.pag"), new MockFileData(Designed("VB.PropertyPage", "GaugePage")));
         fs.AddFile(Path.Combine(Root, "Report.dsr"), new MockFileData("VERSION 5.00\r\nBegin {78E93846-85FD-11D0-8487-00A0C90DC8A9} Report \r\nEnd\r\n"));
 
-        var project = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.VB6);
+        var project = await ProjectFileLoaderTests.Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.VB6);
 
         CollectionAssert.AreEqual(new[] { "Gauge.ctl", "GaugeDocument.dob", "GaugePage.pag" },
             project.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray());

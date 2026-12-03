@@ -486,7 +486,8 @@ public abstract class AppHost<TApp>() : IDisposable
             .AddTransient<ILanguageServerProtocolTransportLayer, RDCorePlatformDefaultTransportLayer>()
             .AddSingleton<IChildConnectionFactory, ChildConnectionFactory>()
             .AddSingleton<IFileSystem, FileSystem>()
-            .AddSingleton<IProjectFileLoader, ProjectFileLoader>()
+            .AddSingleton<IProjectFileLoader>(provider => new ProjectFileLoader(provider.GetRequiredService<IFileSystem>(),
+                provider.GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>(), provider.GetRequiredService<IRuntimeEnvironmentProfile>().AnsiCodePage))
             .AddSingleton<IProjectFileWriter, ProjectFileWriter>()
             .AddSingleton<IPlatformEnvironment, PlatformEnvironment>()
             // the calls the execution policy decides are recorded where the platform's Audit settings say, from every component alike.

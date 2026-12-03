@@ -20,14 +20,9 @@ public enum VbpImportNoteKind
     Control,
 
     /// <summary>
-    /// A file outside of the folder of the project (<c>..\Shared\Utils.bas</c>) that is in no folder of the workspace: the platform never takes in a folder outside
-    /// the workspace folders it is given. In one, it is a module of this project, as in VB6, written by its relative path.
-    /// </summary>
-    OutsideProjectFolder,
-
-    /// <summary>
-    /// A file named by an absolute path that is in no folder of the workspace, nor in the project's own. In one, it is the project's, written by its path relative
-    /// to the project's folder: nothing a project file lists is absolute.
+    /// A file named by a path that cannot be written relative to the project's folder: an absolute path on another drive, or any absolute path when the
+    /// folder is not known. Any other file the <c>.vbp</c> lists is the project's, wherever it is, as in VB6, written by its path relative to the project's
+    /// folder (<c>../Shared/Util.bas</c>): nothing a project file lists is absolute.
     /// </summary>
     AbsolutePath,
 
@@ -216,24 +211,13 @@ public sealed record class VbpImport(RDCoreProject Project, IReadOnlyList<VbpImp
 /// </para>
 /// <para>
 /// What a <c>.rdproj</c> cannot say is not carried over, and is noted (<see cref="VbpImportNote"/>): a reference to another project, an ActiveX control,
-/// a library the platform has no description of, a file outside of the project's folder, a <c>Startup</c>.
+/// a library the platform has no description of, a file that cannot be written relative to the project's folder, a <c>Startup</c>.
 /// </para>
 /// </remarks>
 public static class VbpProjectImporter
 {
     // the type library of VBA itself, which VB6 writes in no .vbp and an exported project may: the standard library, which every project has, unlisted.
     private static readonly Guid VBA = RDCoreReference.StandardLibraryGuid;
-
-    /// <summary>
-    /// The text of a <c>.vbp</c>, as VB6 writes it: in the ANSI code page of the machine, unless it starts with a byte order mark.
-    /// </summary>
-    /// <param name="bytes">The content of the file.</param>
-    /// <param name="ansi">The ANSI code page of the machine.</param>
-    public static string Decode(byte[] bytes, Encoding ansi)
-    {
-        using var reader = new StreamReader(new MemoryStream(bytes), ansi, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
-    }
 
     /// <summary>
     /// The project a <c>.vbp</c> makes.
@@ -243,15 +227,11 @@ public static class VbpProjectImporter
     /// <param name="libraries">The descriptions of the libraries the platform ships.</param>
     /// <param name="folder">
     /// The absolute path of the <c>.vbp</c>'s folder, which a path that climbs out of it and comes back in is resolved against (<c>..\MyProj\Util.bas</c>
-    /// from <c>MyProj\MyProj.vbp</c> is <c>Util.bas</c>); <see langword="null"/> when it is not known, and such a path is outside of the folder.
+    /// from <c>MyProj\MyProj.vbp</c> is <c>Util.bas</c>), and an absolute path is written relative to; <see langword="null"/> when it is not known, and an
+    /// absolute path is noted. A file the <c>.vbp</c> lists outside its own folder (<c>..\Shared\Util.bas</c>, or an absolute path) is the project's, wherever
+    /// it is, as in VB6.
     /// </param>
-    /// <param name="inWorkspace">
-    /// Whether an absolute path lies in a folder of the workspace. A file the <c>.vbp</c> lists outside its own folder
-    /// (<c>..\Shared\Util.bas</c>, or an absolute path) is the project's when it does, as in VB6, and is written relative to the <c>.vbp</c>'s folder
-    /// (<c>../Shared/Util.bas</c>): nothing a project file lists is absolute. <see langword="null"/> where there are no workspace folders (<c>rdc import</c>),
-    /// and only the <c>.vbp</c>'s own folder is in bounds.
-    /// </param>
-    public static VbpImport Import(string vbp, string fileName, ILibrarySource libraries, string? folder = null, Func<string, bool>? inWorkspace = null)
+    public static VbpImport Import(string vbp, string fileName, ILibrarySource libraries, string? folder = null)
     {
         var notes = new List<VbpImportNote>();
         var modules = new List<RDCoreModule>();
@@ -347,12 +327,11 @@ public static class VbpProjectImporter
             var relative = isAbsolute ? null : InFolder(path, folder);
             if (relative is null)
             {
-                // a file outside the .vbp's folder is the project's when a workspace folder holds it - or, for an absolute path, the .vbp's own folder does - and
-                // it is written relative to the .vbp's folder; one that cannot be (another drive) is in none of them.
+                // a file outside the .vbp's folder is the project's, written relative to the .vbp's folder; one that cannot be (another drive) is noted.
                 relative = OutsideRelative(path, isAbsolute);
                 if (relative is null)
                 {
-                    notes.Add(new VbpImportNote(isAbsolute ? VbpImportNoteKind.AbsolutePath : VbpImportNoteKind.OutsideProjectFolder, path));
+                    notes.Add(new VbpImportNote(VbpImportNoteKind.AbsolutePath, path));
                     return null;
                 }
             }
@@ -380,7 +359,7 @@ public static class VbpProjectImporter
             return relative;
         }
 
-        // a path outside the .vbp's folder, relative to it with its .. (../Shared/Util.bas), when it is in bounds; null when it is not, or cannot be made relative.
+        // a path outside the .vbp's folder, relative to it with its .. (../Shared/Util.bas); null when it cannot be made relative.
         string? OutsideRelative(string path, bool isAbsolute)
         {
             if (folder is null)
@@ -398,9 +377,8 @@ public static class VbpProjectImporter
                 return null;
             }
 
-            var inBounds = (isAbsolute && InFolder(Path.GetRelativePath(folder, full), folder) is { Length: > 0 }) || inWorkspace?.Invoke(full) == true;
             var fromFolder = Path.GetRelativePath(folder, full);
-            return inBounds && !Path.IsPathRooted(fromFolder) ? fromFolder.Replace('\\', '/') : null;
+            return Path.IsPathRooted(fromFolder) ? null : fromFolder.Replace('\\', '/');
         }
 
         // Reference=*\G{GUID}#maj.min#lcid#path#description, or *\A<path> for another project.
@@ -491,8 +469,8 @@ public static class VbpProjectImporter
     }
 
     // a path the .vbp writes, relative to its folder, with its . and .. resolved: the folder is climbed out of only to come back in when its own name is named
-    // again (..\MyProj\Util.bas from MyProj), and a sub-folder's .. is the folder it is in (Sub\..\Util.bas). Null when it leaves the folder - or climbs out of
-    // a folder that is not known. Names compare in any case, as VB6's file system does.
+    // again (..\MyProj\Util.bas from MyProj), and a sub-folder's .. is the folder it is in (Sub\..\Util.bas). Null when it leaves the folder; a folder that is
+    // not known is left by any ".." (../Shared/Util.bas). Names compare in any case, as VB6's file system does.
     private static string? InFolder(string path, string? folder)
     {
         var folderSegments = (folder ?? string.Empty).Split('/', '\\').Where(segment => segment.Length > 0).ToList();
@@ -504,9 +482,11 @@ public static class VbpProjectImporter
                 case "" or ".":
                     continue;
                 case "..":
-                    if (resolved.Count == 0)
+                    // no folder to climb out of: the path keeps its .. (../Shared/Util.bas), and no folder holds it.
+                    if (resolved.Count == 0 || resolved[^1] == "..")
                     {
-                        return null;
+                        resolved.Add("..");
+                        break;
                     }
 
                     resolved.RemoveAt(resolved.Count - 1);

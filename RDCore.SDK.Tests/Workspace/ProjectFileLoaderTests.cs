@@ -1,5 +1,8 @@
+using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using System.Text.Json;
+using NSubstitute;
+using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Workspace;
 
 namespace RDCore.Tests.Workspace;
@@ -7,6 +10,9 @@ namespace RDCore.Tests.Workspace;
 [TestClass]
 public sealed class ProjectFileLoaderTests
 {
+    /// <summary>A loader over a file system, with no libraries and the code page of an English Windows.</summary>
+    internal static ProjectFileLoader Loader(IFileSystem fileSystem) => new(fileSystem, new CompositeLibrarySource(), ModuleFileText.DefaultAnsiCodePage);
+
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "rdcore-loader-ws");
     private static readonly string ProjectFilePath = Path.Combine(Root, ProjectFile.FileName);
 
@@ -18,12 +24,12 @@ public sealed class ProjectFileLoaderTests
     [TestMethod]
     public void TryLocate_ResolvesTheRdprojPath_AndReportsExistence()
     {
-        var sut = new ProjectFileLoader(FileSystemWith(new RDCoreProject()));
+        var sut = Loader(FileSystemWith(new RDCoreProject()));
 
         Assert.IsTrue(sut.TryLocate(Root, out var path));
         Assert.AreEqual(ProjectFilePath, path);
 
-        Assert.IsFalse(new ProjectFileLoader(new MockFileSystem()).TryLocate(Root, out _));
+        Assert.IsFalse(Loader(new MockFileSystem()).TryLocate(Root, out _));
     }
 
     [TestMethod]
@@ -34,7 +40,7 @@ public sealed class ProjectFileLoaderTests
             Modules = [new RDCoreModule { RelativeUri = "src/Mod1.bas" }],
             PrecompilerConstants = { ["RDDEBUG"] = "1" },
         };
-        var sut = new ProjectFileLoader(FileSystemWith(project));
+        var sut = Loader(FileSystemWith(project));
 
         var loaded = await sut.LoadAsync(Root);
 
@@ -72,7 +78,7 @@ public sealed class ProjectFileLoaderTests
     {
         var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [ProjectFilePath] = new MockFileData(WrittenBefore) });
 
-        var loaded = await new ProjectFileLoader(fs).LoadAsync(Root);
+        var loaded = await Loader(fs).LoadAsync(Root);
 
         CollectionAssert.AreEqual(new[] { "Scripting" }, loaded.ProjectInfo.References.Select(reference => reference.Name).ToArray(), "every project has the standard library");
         Assert.AreEqual("modMain.bas", loaded.ProjectInfo.Modules.Single().RelativeUri);
@@ -89,7 +95,7 @@ public sealed class ProjectFileLoaderTests
         Assert.IsEmpty(new RDCoreProject().References);
         StringAssert.DoesNotMatch(JsonSerializer.Serialize(new ProjectFile(Root)), new System.Text.RegularExpressions.Regex("VBE7|\"VBA\""));
 
-        var synthesized = await new ProjectFileLoader(FolderWith(("Program.bas", Named("Program")))).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+        var synthesized = await Loader(FolderWith(("Program.bas", Named("Program")))).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
         Assert.IsEmpty(synthesized.ProjectInfo.References);
     }
 
@@ -104,7 +110,7 @@ public sealed class ProjectFileLoaderTests
     [TestMethod]
     public async Task LoadAsync_NoProjectFile_ThrowsFileNotFound()
         => await Assert.ThrowsExactlyAsync<FileNotFoundException>(
-            () => new ProjectFileLoader(new MockFileSystem()).LoadAsync(Root));
+            () => Loader(new MockFileSystem()).LoadAsync(Root));
 
     // the message says where the file stops being a project file once, in the lines and columns an editor counts from 1: the JSON reader's own count of them,
     // from 0, and its path in the document, are not repeated after its description of what is wrong.
@@ -116,7 +122,7 @@ public sealed class ProjectFileLoaderTests
     {
         var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData> { [ProjectFilePath] = new MockFileData(text) });
 
-        var thrown = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => new ProjectFileLoader(fileSystem).LoadAsync(Root));
+        var thrown = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => Loader(fileSystem).LoadAsync(Root));
 
         StringAssert.Contains(thrown.Message, where);
         Assert.AreEqual(1, thrown.Message.Split("line ").Length - 1, thrown.Message);
@@ -137,7 +143,7 @@ public sealed class ProjectFileLoaderTests
         {
             var text = $"{{\n  \"Name\": \"{name}\" \"Modules\": []\n}}";
             var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData> { [ProjectFilePath] = new MockFileData(text) });
-            var thrown = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => new ProjectFileLoader(fileSystem).LoadAsync(Root));
+            var thrown = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => Loader(fileSystem).LoadAsync(Root));
             return System.Text.RegularExpressions.Regex.Match(thrown.Message, @"line \d+, position \d+").Value;
         }
 
@@ -155,7 +161,7 @@ public sealed class ProjectFileLoaderTests
         byte[] bytes = [.. System.Text.Encoding.UTF8.Preamble, .. System.Text.Encoding.UTF8.GetBytes("{\"Name\": \"Événement\" \"Modules\": []}")];
         var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData> { [ProjectFilePath] = new MockFileData(bytes) });
 
-        var thrown = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => new ProjectFileLoader(fileSystem).LoadAsync(Root));
+        var thrown = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => Loader(fileSystem).LoadAsync(Root));
 
         // `{"Name": "`, the name, and its quote and space: 21 characters before `"Modules"`.
         StringAssert.Contains(thrown.Message, "line 1, position 22");
@@ -178,7 +184,7 @@ public sealed class ProjectFileLoaderTests
     [TestMethod]
     public async Task LoadOrSynthesizeAsync_AProjectFile_IsLoaded()
     {
-        var sut = new ProjectFileLoader(FileSystemWith(new RDCoreProject { Name = "Listed", Modules = [new RDCoreModule { RelativeUri = "Mod1.bas" }] }));
+        var sut = Loader(FileSystemWith(new RDCoreProject { Name = "Listed", Modules = [new RDCoreModule { RelativeUri = "Mod1.bas" }] }));
 
         var loaded = await sut.LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
 
@@ -197,7 +203,7 @@ public sealed class ProjectFileLoaderTests
             (".git/hooks/Hook.bas", Named("Hook")),
             ("notes/.hidden/Hidden.bas", Named("Hidden")));
 
-        var project = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+        var project = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
 
         Assert.IsTrue(project.IsSynthesized);
         Assert.AreEqual(Root, project.Uri);
@@ -211,8 +217,8 @@ public sealed class ProjectFileLoaderTests
     {
         var fs = FolderWith(("Program.bas", Named("Program")), ("Sheet1.doccls", Named("Sheet1")), ("Shell.rdc", "PRINT 1"));
 
-        var vb6 = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.VB6);
-        var basic = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.BASIC);
+        var vb6 = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.VB6);
+        var basic = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.BASIC);
 
         CollectionAssert.AreEqual(new[] { "Program.bas" }, vb6.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray());
         CollectionAssert.AreEqual(new[] { "Program.bas", "Sheet1.doccls" }, basic.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray(),
@@ -224,7 +230,7 @@ public sealed class ProjectFileLoaderTests
     {
         var fs = FolderWith(("a/Utils.bas", Named("Utils")), ("b/Utils.bas", Named("Utils")), ("b/Other.bas", Named("utils")));
 
-        var project = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+        var project = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
 
         CollectionAssert.AreEqual(new[] { "a/Utils.bas" }, project.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray());
         CollectionAssert.AreEqual(new[] { "a" }, project.ProjectInfo.Folders);
@@ -241,7 +247,7 @@ public sealed class ProjectFileLoaderTests
         var fs = new MockFileSystem();
         fs.AddFile(Path.Combine(root, "Module1.bas"), new MockFileData(Named("Module1")));
 
-        var project = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(root, SupportedLanguages.RDVBA);
+        var project = await Loader(fs).LoadOrSynthesizeAsync(root, SupportedLanguages.RDVBA);
 
         Assert.AreEqual(expected, project.ProjectInfo.Name);
     }
@@ -252,10 +258,85 @@ public sealed class ProjectFileLoaderTests
     {
         var fs = FolderWith(("Probe.vbp", "Type=Exe"), ("Module1.bas", Named("Module1")));
 
-        var project = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+        var project = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
 
         Assert.AreEqual("Probe.vbp", project.ProjectInfo.SourceProject);
         Assert.AreSame(SupportedLanguages.VB6, SupportedLanguages.OfProject(project.ProjectInfo));
+    }
+
+    // as vb6.exe opens it: the .vbp is the member list, wherever its files are, and what it says of the project is the project's.
+    [TestMethod]
+    public async Task LoadOrSynthesizeAsync_AFolderOfOneVbp_IsWhatTheVbpLists()
+    {
+        var absolute = Path.Combine(Path.GetTempPath(), "rdcore-elsewhere", "Abs.bas");
+        var fs = FolderWith(
+            ("Probe.vbp",
+                $"Type=Exe\r\nName=\"Probe\"\r\nModule=Main; Main.bas\r\nModule=Util; ..\\shared\\Util.bas\r\nModule=Abs; {absolute}\r\nCondComp=\"DEBUG = 1 : MODE = 2\"\r\n"),
+            ("Main.bas", Named("Main")),
+            ("Unlisted.bas", Named("Unlisted")));
+
+        var project = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        Assert.AreEqual("Probe", project.ProjectInfo.Name);
+        CollectionAssert.AreEqual(new[] { "Main.bas", "../shared/Util.bas", "../rdcore-elsewhere/Abs.bas" },
+            project.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray());
+        Assert.AreEqual("1", project.ProjectInfo.PrecompilerConstants["DEBUG"]);
+        Assert.AreEqual("2", project.ProjectInfo.PrecompilerConstants["MODE"]);
+        Assert.AreEqual("Probe.vbp", project.ProjectInfo.SourceProject);
+        Assert.IsTrue(project.IsSynthesized);
+        Assert.IsFalse(fs.FileExists(ProjectFilePath));
+    }
+
+    // what the file system throws of a .vbp that cannot be read reaches the caller as it does of an .rdproj: InvalidDataException says the .rdproj is no project file.
+    [TestMethod]
+    public async Task LoadOrSynthesizeAsync_AVbpThatCannotBeRead_ThrowsWhatTheFileSystemThrows()
+    {
+        var vbp = Path.Combine(Root, "Probe.vbp");
+        var locked = new IOException("locked");
+        var fs = Substitute.For<IFileSystem>();
+        fs.Directory.EnumerateFiles(Root).Returns([vbp]);
+        fs.Path.GetExtension(vbp).Returns(".vbp");
+        fs.File.ReadAllBytesAsync(vbp, Arg.Any<CancellationToken>()).Returns(Task.FromException<byte[]>(locked));
+
+        var thrown = await Assert.ThrowsExactlyAsync<IOException>(() => Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA));
+
+        Assert.AreSame(locked, thrown);
+    }
+
+    // the code page 65001 is one .NET has itself, and the .vbp is read in it as the project's modules are.
+    [TestMethod]
+    public async Task LoadOrSynthesizeAsync_AVbpInCodePage65001_IsReadAsItsModulesAre()
+    {
+        var fs = new MockFileSystem();
+        fs.AddFile(Path.Combine(Root, "Probe.vbp"), new MockFileData("Name=\"Café\""u8.ToArray()));
+
+        var project = await new ProjectFileLoader(fs, new CompositeLibrarySource(), 65001).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        Assert.AreEqual("Café", project.ProjectInfo.Name);
+    }
+
+    // a .vbp that is not lines of Key=Value lists no file; it is read as VB6 reads it, and throws nothing.
+    [TestMethod]
+    public async Task LoadOrSynthesizeAsync_AVbpOfNoKeyValueLines_ListsNothing()
+    {
+        var fs = FolderWith(("Probe.vbp", "\u0001\u0002 not a project\r\n{\"Name\": 5}\r\n"), ("Module1.bas", Named("Module1")));
+
+        var project = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        Assert.AreEqual(0, project.ProjectInfo.Modules.Length);
+        Assert.AreEqual("Probe.vbp", project.ProjectInfo.SourceProject);
+    }
+
+    [TestMethod]
+    public async Task LoadOrSynthesizeAsync_AVbpWithoutAByteOrderMark_IsReadInTheCodePageItIsGiven()
+    {
+        // 0xE9 is a Cyrillic letter in 1251 and an accented one in 1252.
+        var fs = new MockFileSystem();
+        fs.AddFile(Path.Combine(Root, "Probe.vbp"), new MockFileData([.. "Name=\""u8, 0xE9, (byte)'"']));
+
+        var project = await new ProjectFileLoader(fs, new CompositeLibrarySource(), 1251).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        Assert.AreEqual("й", project.ProjectInfo.Name);
     }
 
     [TestMethod]
@@ -268,7 +349,7 @@ public sealed class ProjectFileLoaderTests
     {
         var fs = FolderWith([("Module1.bas", Named("Module1")), .. projects.Select(project => (project, "Type=Exe"))]);
 
-        var project = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+        var project = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
 
         Assert.IsNull(project.ProjectInfo.SourceProject);
         Assert.IsNull(SupportedLanguages.OfProject(project.ProjectInfo));
