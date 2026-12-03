@@ -78,33 +78,13 @@ public static class ModuleNodeExtensions
     /// Whether the module declares <c>Option Private Module</c> (<strong>MS-VBAL §5.2.1.4</strong>).
     /// </summary>
     public static bool HasOptionPrivateModule(this ModuleNode module)
-    {
-        foreach (var child in module.Children)
-        {
-            if (child is ModuleOptionDirectiveNode { ModuleOption: ModuleOptions.OptionPrivateModule })
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+        => module.Children.Any(child => child is ModuleOptionDirectiveNode { ModuleOption: ModuleOptions.OptionPrivateModule });
 
     /// <summary>
     /// Whether the module declares <c>Option Explicit</c> (<strong>MS-VBAL §5.2.1.3</strong>).
     /// </summary>
     public static bool HasOptionExplicit(this ModuleNode module)
-    {
-        foreach (var child in module.Children)
-        {
-            if (child is ModuleOptionDirectiveNode { ModuleOption: ModuleOptions.OptionExplicit })
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+        => module.Children.Any(child => child is ModuleOptionDirectiveNode { ModuleOption: ModuleOptions.OptionExplicit });
 
     /// <summary>
     /// The comparison mode the module declares with an <c>Option Compare</c> directive (<strong>MS-VBAL §5.2.1.1</strong>),
@@ -155,17 +135,7 @@ public static class ModuleNodeExtensions
     /// such attribute — so this is meaningful to call on any module, not just class modules.
     /// </summary>
     public static bool IsCreatable(this ModuleNode module)
-    {
-        foreach (var attribute in module.Children.OfType<AttributeDirectiveNode>())
-        {
-            if (attribute.Binding is null && string.Equals(attribute.Name, Tokens.VB_Creatable, StringComparison.OrdinalIgnoreCase))
-            {
-                return string.Equals(attribute.Value.Trim(), "True", StringComparison.OrdinalIgnoreCase);
-            }
-        }
-
-        return true;
-    }
+        => AttributeSaysTrue(module, Tokens.VB_Creatable, whenAbsent: true);
 
     /// <summary>
     /// Whether a class module is accessible within the projects that reference its project, per its <c>Attribute VB_Exposed</c> directive
@@ -174,17 +144,7 @@ public static class ModuleNodeExtensions
     /// </summary>
     /// <param name="module">The module.</param>
     public static bool IsExposed(this ModuleNode module)
-    {
-        foreach (var attribute in module.Children.OfType<AttributeDirectiveNode>())
-        {
-            if (attribute.Binding is null && string.Equals(attribute.Name, Tokens.VB_Exposed, StringComparison.OrdinalIgnoreCase))
-            {
-                return string.Equals(attribute.Value.Trim(), "True", StringComparison.OrdinalIgnoreCase);
-            }
-        }
-
-        return false;
-    }
+        => AttributeSaysTrue(module, Tokens.VB_Exposed, whenAbsent: false);
 
     /// <summary>
     /// Whether a class module has a predeclared default instance, per its
@@ -192,17 +152,7 @@ public static class ModuleNodeExtensions
     /// <c>false</c> — VBE's own default for a class module that declares no such attribute.
     /// </summary>
     public static bool IsPredeclared(this ModuleNode module)
-    {
-        foreach (var attribute in module.Children.OfType<AttributeDirectiveNode>())
-        {
-            if (attribute.Binding is null && string.Equals(attribute.Name, Tokens.VB_PredeclaredId, StringComparison.OrdinalIgnoreCase))
-            {
-                return string.Equals(attribute.Value.Trim(), "True", StringComparison.OrdinalIgnoreCase);
-            }
-        }
-
-        return false;
-    }
+        => AttributeSaysTrue(module, Tokens.VB_PredeclaredId, whenAbsent: false);
 
     /// <summary>
     /// Whether a module is an extensible module (<strong>MS-VBAL §4.2.1</strong>) - what a host's document modules are -
@@ -210,17 +160,14 @@ public static class ModuleNodeExtensions
     /// attribute is an ordinary one.
     /// </summary>
     public static bool IsExtensible(this ModuleNode module)
-    {
-        foreach (var attribute in module.Children.OfType<AttributeDirectiveNode>())
-        {
-            if (attribute.Binding is null && string.Equals(attribute.Name, Tokens.VB_Extensible, StringComparison.OrdinalIgnoreCase))
-            {
-                return string.Equals(attribute.Value.Trim(), "True", StringComparison.OrdinalIgnoreCase);
-            }
-        }
+        => AttributeSaysTrue(module, Tokens.VB_Extensible, whenAbsent: false);
 
-        return false;
-    }
+    // whether the module's own Attribute <name> directive says True; whenAbsent when the module declares none.
+    private static bool AttributeSaysTrue(ModuleNode module, string name, bool whenAbsent)
+        => module.Children.OfType<AttributeDirectiveNode>().FirstOrDefault(attribute => attribute.Binding is null
+            && string.Equals(attribute.Name, name, StringComparison.OrdinalIgnoreCase)) is { } declared
+                ? string.Equals(declared.Value.Trim(), "True", StringComparison.OrdinalIgnoreCase)
+                : whenAbsent;
 
     /// <summary>
     /// The value of a member's own <c>Attribute &lt;member&gt;.VB_UserMemId</c> directive, or
