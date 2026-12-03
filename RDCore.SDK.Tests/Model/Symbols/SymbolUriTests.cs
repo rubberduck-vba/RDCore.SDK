@@ -12,6 +12,32 @@ public sealed class SymbolUriTests
     private static readonly Uri Root = new(Path.Combine(Path.GetTempPath(), "rdcore-symboluri-ws"));
 
     [TestMethod]
+    public void TheFolderOfAFileRoot_IsItsLocalPath_WhateverItEscapes()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "rdcore symboluri", "Modèle");
+
+        Assert.AreEqual(folder, SymbolUri.FolderOf(new Uri(new Uri(folder).AbsoluteUri)));
+    }
+
+    [TestMethod]
+    public void TheFolderOfARoot_IsTheFolderItWasMadeOf()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "rdcore-symboluri-ws");
+
+        Assert.AreEqual(folder, SymbolUri.FolderOf(SymbolUri.Root(folder)));
+    }
+
+    [TestMethod]
+    [DataRow("untitled:Untitled-1", UriKind.Absolute, DisplayName = "a root that is no file")]
+    [DataRow("Work/Ledger", UriKind.Relative, DisplayName = "a relative root")]
+    public void TheFolderOfARootThatHasNone_IsItsTextAsWritten(string text, UriKind kind)
+        => Assert.AreEqual(text, SymbolUri.FolderOf(new Uri(text, kind)));
+
+    [TestMethod]
+    public void NoRoot_HasNoFolder()
+        => Assert.ThrowsExactly<ArgumentNullException>(() => SymbolUri.FolderOf(null!));
+
+    [TestMethod]
     public void AModule_IsTheRootOfItsProject_ByItsName()
     {
         var module = SymbolUri.Module(Root, "GameBoard");
