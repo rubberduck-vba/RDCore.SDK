@@ -32,17 +32,21 @@ public enum ExtensionValidationFlags
     /// </remarks>
     NotAllowed = 1 << 1,
     /// <summary>
-    /// The <c>Title</c> specified in the extension manifest mismatches its folder location.
+    /// The <c>Title</c> specified in the extension manifest mismatches its folder location: the extensions folder holds no folder of that name, in any case,
+    /// or more than one that differ by case only.
     /// </summary>
     /// <remarks>
-    /// Folder location <strong>ensures uniqueness of extension titles</strong> available to a given server host.
+    /// Folder location <strong>ensures uniqueness of extension titles</strong> available to a given server host. Without its folder, nothing else of the
+    /// extension is checked: this is the only flag set.
     /// </remarks>
     LocationMismatch = 1 << 2,
     /// <summary>
-    /// The <c>Name</c> specified in the extension manifest does not point to an existing file in this location.
+    /// The <c>Name</c> specified in the extension manifest does not point to an existing file in this location: the extension's folder holds no file of that
+    /// name, in any case, or more than one that differ by case only.
     /// </summary>
     /// <remarks>
-    /// The server executable may have been moved, renamed, or deleted.
+    /// The server executable may have been moved, renamed, or deleted. Without its executable, the extension's file hashes are not checked: this is the only
+    /// flag set.
     /// </remarks>
     FileNotFound = 1 << 3,
     /// <summary>
