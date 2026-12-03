@@ -31,7 +31,10 @@ public record class VBApplicationErrorInfo(int CustomErrorCode, SourceLocation L
     /// <c>VBA</c> (<strong>RD-VBAL §2.6.3</strong>): a pseudo-code: the numeric portion is whatever the
     /// workspace supplied, so unlike the other families it names no documented condition.
     /// </remarks>
-    public string ToDiagnosticCode() => $"VBA{ErrorId:00000}";
+    public override string ToDiagnosticCode() => $"VBA{ErrorId:00000}";
+
+    /// <inheritdoc/>
+    public override string ToDiagnosticTitle() => Exceptions.ErrorTitle_Application;
 
     /// <inheritdoc/>
     public VBErrorInfo AsErrorInfo => this;

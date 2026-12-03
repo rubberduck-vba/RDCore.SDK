@@ -21,7 +21,10 @@ public record class VBRuntimeErrorInfo(int ErrorId, SourceLocation Location, str
     /// <c>VBR</c> (<strong>RD-VBAL 2.6.3</strong>): the numeric portion matches the corresponding MS-VBA
     /// run-time error code.
     /// </remarks>
-    public string ToDiagnosticCode() => $"VBR{ErrorId:00000}";
+    public override string ToDiagnosticCode() => $"VBR{ErrorId:00000}";
+
+    /// <inheritdoc/>
+    public override string ToDiagnosticTitle() => Exceptions.ErrorTitle_Runtime;
 
     /// <summary>
     /// Whether the error is raised whatever values the operation is given: decided by their types alone - a <c>Byte()</c> let-coerced to a <c>Long</c> is
