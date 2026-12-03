@@ -94,6 +94,32 @@ public sealed class PlatformRootRuleTests
         Assert.AreEqual(named, new PlatformEnvironment(new FileSystem()).Root);
     }
 
+    // a component that knows its root and keeps it to itself: the environment is rooted there, and the process's variable, and so the root of every other
+    // environment of the process, is as it was.
+    [TestMethod]
+    public void AnEnvironmentGivenARoot_IsRootedThere_AndSetsNothingForTheProcess()
+    {
+        var folder = Path.Combine(_folder, "Ledger", "bin") + Path.DirectorySeparatorChar;
+
+        var environment = new PlatformEnvironment(new FileSystem(), folder);
+
+        Assert.AreEqual(Path.Combine(_folder, "Ledger", "bin"), environment.Root);
+        Assert.AreEqual(Path.Combine(_folder, "Ledger", "bin", PlatformManifest.FileName), environment.ManifestPath);
+        Assert.AreEqual(_elsewhere, Environment.GetEnvironmentVariable(PlatformEnvironment.RootEnvironmentVariable));
+        Assert.AreEqual(_elsewhere, new PlatformEnvironment(new FileSystem()).Root);
+    }
+
+    [TestMethod]
+    public void AnEnvironmentGivenARelativeRoot_IsRootedInTheWorkingDirectory()
+        => Assert.AreEqual(Path.GetFullPath("bin"), new PlatformEnvironment(new FileSystem(), "bin").Root);
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("  ")]
+    public void AnEnvironmentGivenNoRoot_IsRefused(string? root)
+        => Assert.Throws<ArgumentException>(() => new PlatformEnvironment(new FileSystem(), root!));
+
     // a built program's output folder holds what it runs with, and no manifest: it is the program's root as it is.
     [TestMethod]
     public void AFolderMadeTheRoot_IsTheRootOfTheProcess_WhetherOrNotItHoldsAManifest()
