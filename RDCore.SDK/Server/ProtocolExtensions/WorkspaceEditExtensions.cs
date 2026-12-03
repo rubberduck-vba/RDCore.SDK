@@ -74,8 +74,8 @@ public static class WorkspaceEditExtensions
     /// </summary>
     /// <param name="edit">The refactoring's edit.</param>
     /// <returns>
-    /// The edit. A file is created neither over one that exists nor taken as created when it exists (<c>overwrite</c> and <c>ignoreIfExists</c> false), so a
-    /// client fails the edit rather than lose a file. Each document's edits are of the version it names, none for a document the edit creates. Pass it
+    /// The edit. Each file is created only where none exists (<c>overwrite</c> and <c>ignoreIfExists</c> false): a client fails the edit rather than
+    /// replace a file or take one that exists as created. Each document's edits are of the version it names, none for a document the edit creates. Pass it
     /// through <see cref="For"/> for a client, which refuses a created file to a client that cannot create one; a server that must be told of the file
     /// offers the edit only to a client that <see cref="TakesFileCreation"/>.
     /// </returns>
