@@ -8,7 +8,7 @@ namespace RDCore.SDK.Model.AST.Declarations;
 /// An AST node representing a parameter (child of a member node).
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The source location of this module; the <c>SourceRange</c> is invalid.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Name">The declared identifier name of the member.</param>
 /// <param name="ParameterKind">The kind (ByRef/ByVal) of parameter.</param>
 /// <param name="IsOptional">An indicator that is <c>true</c> if the parameter is optional.</param>
@@ -29,8 +29,11 @@ namespace RDCore.SDK.Model.AST.Declarations;
 /// The keywords before the name are each at a range of their own (<see cref="OptionalRange"/>, <see cref="PassingRange"/>, <see cref="ParamArrayRange"/>),
 /// which is where a fix that removes or writes one of them places its edit, without counting the blanks between them.
 /// </remarks>
-public record class ParameterDeclarationNode(SyntaxNodeId Identity, SourceLocation Location, string Name, ParameterKind ParameterKind = ParameterKind.ImplicitByRef, bool IsOptional = false, bool IsParamArray = false, ImmutableArray<SyntaxNode> Children = default, bool IsArray = false, string? TypeHint = null, bool IsByRefIgnored = false, SourceRange? NameRange = null)
-    : SyntaxNode(Identity, Location, Children)
+public record class ParameterDeclarationNode(
+    SyntaxNodeId Identity, SourceLocation SourceLocation, string Name, ParameterKind ParameterKind = ParameterKind.ImplicitByRef, bool IsOptional = false,
+    bool IsParamArray = false, ImmutableArray<SyntaxNode> Children = default, bool IsArray = false, string? TypeHint = null, bool IsByRefIgnored = false,
+    SourceRange? NameRange = null)
+    : SyntaxNode(Identity, SourceLocation, Children)
 {
     /// <summary>
     /// Where the <c>Optional</c> keyword is written; <see langword="null"/> when it is not, or when it is not known.

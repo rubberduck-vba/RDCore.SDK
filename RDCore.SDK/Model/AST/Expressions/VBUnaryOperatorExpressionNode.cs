@@ -13,22 +13,26 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// </remarks>
 /// <param name="Token">The operator token associated with this <em>operator expression</em>.</param>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Children">The child nodes of this expression: its single operand.</param>
-public record class VBUnaryOperatorExpressionNode(string Token, SyntaxNodeId Identity, SourceLocation Location, ImmutableArray<SyntaxNode> Children)
-    : VBOperatorExpression(Identity, Location, Children)
+public record class VBUnaryOperatorExpressionNode(string Token, SyntaxNodeId Identity, SourceLocation SourceLocation, ImmutableArray<SyntaxNode> Children)
+    : VBOperatorExpression(Identity, SourceLocation, Children)
 {
     /// <summary>
-    /// Deserialization path: <c>Operand</c> is what the JSON actually carries now (see
-    /// <c>SyntaxNodeJson</c>) — <c>Children</c> is redundant with it and gets omitted on write, so it
-    /// can't be relied on to arrive from the wire.
+    /// Deserialization path: <c>Operand</c> is what the JSON carries (see <c>SyntaxNodeJson</c>). <c>Children</c> is redundant with it and is omitted on
+    /// write, so it can't be relied on to arrive from the wire.
     /// </summary>
+    /// <param name="Token">The operator token associated with this <em>operator expression</em>.</param>
+    /// <param name="Identity">A unique identifier for this specific syntax node.</param>
+    /// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
+    /// <param name="Operand">The operand, the node's single child.</param>
     [JsonConstructor]
-    public VBUnaryOperatorExpressionNode(string Token, SyntaxNodeId Identity, SourceLocation Location, ExpressionNode Operand)
-        : this(Token, Identity, Location, (ImmutableArray<SyntaxNode>)[Operand]) { }
+    public VBUnaryOperatorExpressionNode(string Token, SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Operand)
+        : this(Token, Identity, SourceLocation, (ImmutableArray<SyntaxNode>)[Operand]) { }
 
     /// <summary>
-    /// Where in the document the operator token is written: the <c>Not</c> of <c>Not a</c>, where <see cref="ExpressionNode.Location"/> is the whole operation.
+    /// Where in the document the operator token is written: the <c>Not</c> of <c>Not a</c>, where <see cref="SyntaxNode.SourceLocation"/> is the whole
+    /// operation.
     /// </summary>
     /// <remarks>
     /// A diagnostic about the operator is located here. A run-time error of the operation is located at the operation itself. <see langword="null"/> for

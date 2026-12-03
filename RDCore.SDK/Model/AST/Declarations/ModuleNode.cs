@@ -15,7 +15,7 @@ namespace RDCore.SDK.Model.AST.Declarations;
 /// (<c>RDCore.SDK.Workspace.ModuleHeader.IsClassModule</c>), on whichever side of the pipe needs it.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The source location of this module; the <c>SourceRange</c> is invalid.</param>
+/// <param name="SourceLocation">The source location of this module; the <c>SourceRange</c> is invalid.</param>
 /// <param name="Children">An immutable array containing all AST nodes of this module.</param>
-public record class ModuleNode(SyntaxNodeId Identity, SourceLocation Location, ImmutableArray<SyntaxNode> Children)
-    : SyntaxNode(Identity, Location, Children);
+public record class ModuleNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ImmutableArray<SyntaxNode> Children)
+    : SyntaxNode(Identity, SourceLocation, Children);

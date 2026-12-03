@@ -10,6 +10,6 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// like a named symbol lookup.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
-public sealed record class InstanceExpressionNode(SyntaxNodeId Identity, SourceLocation Location)
-    : ExpressionNode(Identity, Location, []);
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
+public sealed record class InstanceExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation)
+    : ExpressionNode(Identity, SourceLocation, []);

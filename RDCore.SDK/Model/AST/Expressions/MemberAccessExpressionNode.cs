@@ -18,15 +18,16 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// desync them from.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Owner">
 /// The expression the member is accessed on, or <c>null</c> for a <c>with-expression</c>: a
 /// leading-dot reference (<c>.member</c>) whose owner is implicit, legal only inside a <c>With</c>
 /// block.
 /// </param>
 /// <param name="Member">The identifier naming the member being accessed.</param>
-public sealed record class MemberAccessExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode? Owner, SimpleNameExpressionNode Member)
-    : ExpressionNode(Identity, Location, Owner is null ? [Member] : [Owner, Member])
+public sealed record class MemberAccessExpressionNode(
+    SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode? Owner, SimpleNameExpressionNode Member)
+    : ExpressionNode(Identity, SourceLocation, Owner is null ? [Member] : [Owner, Member])
 {
     /// <summary>
     /// The expression the member is accessed on, or <c>null</c> for a <c>with-expression</c>: a

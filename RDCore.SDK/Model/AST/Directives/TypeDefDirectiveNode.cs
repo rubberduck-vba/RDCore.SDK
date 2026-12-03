@@ -10,11 +10,11 @@ namespace RDCore.SDK.Model.AST.Directives;
 /// A <c>DirectiveNode</c> representing a <c>Def&lt;Type&gt;</c> module directive.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> of the directive.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Token">The <c>DefType</c> token as written (any casing) mapping to a specific <c>VBType</c> (per the semantics defined in MS-VBAL 5.2.2 Implicit Definition Directives).</param>
 /// <param name="Mappings">The prefixing scheme defined by this directive.</param>
-public record class TypeDefDirectiveNode(SyntaxNodeId Identity, SourceLocation Location, string Token, ImmutableArray<DefTypePrefixMapping> Mappings)
-    : DirectiveNode(Identity, Location, [])
+public record class TypeDefDirectiveNode(SyntaxNodeId Identity, SourceLocation SourceLocation, string Token, ImmutableArray<DefTypePrefixMapping> Mappings)
+    : DirectiveNode(Identity, SourceLocation, [])
 {
     private static readonly ImmutableDictionary<string, string> _typeNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {

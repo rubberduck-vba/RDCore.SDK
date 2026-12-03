@@ -16,10 +16,10 @@ namespace RDCore.SDK.Model.AST.Declarations;
 /// semantic pass's concern.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The source location of the array-dimension clause.</param>
+/// <param name="SourceLocation">The source location of the array-dimension clause.</param>
 /// <param name="Bounds">One entry per declared dimension, outermost first; empty for a dynamic array.</param>
-public record class ArrayBoundsNode(SyntaxNodeId Identity, SourceLocation Location, ImmutableArray<ArrayDimensionBound> Bounds)
-    : SyntaxNode(Identity, Location, [])
+public record class ArrayBoundsNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ImmutableArray<ArrayDimensionBound> Bounds)
+    : SyntaxNode(Identity, SourceLocation, [])
 {
     /// <summary>
     /// <c>true</c> when the clause declares a dynamic array: an empty <c>()</c> with no bounds,

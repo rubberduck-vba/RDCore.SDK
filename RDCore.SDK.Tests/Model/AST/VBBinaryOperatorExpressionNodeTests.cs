@@ -3,6 +3,7 @@ using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Collections.Immutable;
+using System.Text.Json;
 
 namespace RDCore.Tests.Model.AST;
 
@@ -41,6 +42,28 @@ public sealed class VBBinaryOperatorExpressionNodeTests
         var children = Enumerable.Range(0, count).Select(i => (SyntaxNode)Literal((short)i)).ToImmutableArray();
 
         Assert.ThrowsExactly<ArgumentException>(() => _ = new VBBinaryOperatorExpressionNode("+", Id(), Location, children));
+    }
+
+    // a + b crosses the wire as a parse result does (SyntaxNodeJson): each parameter of the constructor it is read back with binds to what is written.
+    [TestMethod]
+    public void AnOperation_IsReadBack_AsItWasWritten()
+    {
+        var uri = new Uri("file:///m.bas");
+        var written = new VBBinaryOperatorExpressionNode("+", Id(), new SourceLocation(uri, new SourceRange(0, 4, 0, 9)),
+            [new LiteralExpressionNode(Id(), new SourceLocation(uri, new SourceRange(0, 4, 0, 5)), new VBIntegerValue(1)),
+             new LiteralExpressionNode(Id(), new SourceLocation(uri, new SourceRange(0, 8, 0, 9)), new VBIntegerValue(2))])
+        {
+            OperatorLocation = new SourceLocation(uri, new SourceRange(0, 6, 0, 7)),
+        };
+
+        var read = (VBBinaryOperatorExpressionNode)JsonSerializer.Deserialize<SyntaxNode>(
+            JsonSerializer.Serialize<SyntaxNode>(written, SyntaxNodeJson.Options), SyntaxNodeJson.Options)!;
+
+        Assert.AreEqual("+", read.Token);
+        Assert.AreEqual(written.SourceLocation, read.SourceLocation);
+        Assert.AreEqual(written.OperatorLocation, read.OperatorLocation);
+        Assert.AreEqual(written.Left.SourceLocation, read.Left.SourceLocation);
+        Assert.AreEqual(written.Right.SourceLocation, read.Right.SourceLocation);
     }
 
     [TestMethod]

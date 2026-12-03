@@ -37,7 +37,7 @@ public readonly record struct ForLoopState(Symbol Counter, ExpressionNode Contro
     /// each iteration.
     /// </summary>
     public VBBinaryOperatorExpressionNode CounterAssignment { get; } = new(
-        OperatorSymbolNames.BinaryAssignmentValueOp, ControlExpression.Identity, ControlExpression.Location, ControlExpression, ControlExpression);
+        OperatorSymbolNames.BinaryAssignmentValueOp, ControlExpression.Identity, ControlExpression.SourceLocation, ControlExpression, ControlExpression);
 
     /// <summary>
     /// What the runtime that runs the loop keeps of it from one <c>Next</c> to the next - what it would otherwise work out again on every iteration, of

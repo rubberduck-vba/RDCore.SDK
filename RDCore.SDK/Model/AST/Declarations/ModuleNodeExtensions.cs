@@ -366,7 +366,7 @@ public static class ModuleNodeExtensions
         {
             if (WrittenNameOf(directive.NameExpression) is { } name)
             {
-                yield return (name, directive.Location);
+                yield return (name, directive.SourceLocation);
             }
         }
     }

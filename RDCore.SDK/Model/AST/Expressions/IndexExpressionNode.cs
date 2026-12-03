@@ -10,7 +10,7 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// question the resolver answers from the callee's declared kind, not something this node encodes.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Callee">The expression being called or indexed.</param>
 /// <param name="Arguments">
 /// The argument list, in source order. Each element is a bare expression for a positional argument,
@@ -18,8 +18,9 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// <see cref="AddressOfExpressionNode"/> for the other <strong>MS-VBAL 5.6.13.1</strong> argument
 /// forms.
 /// </param>
-public sealed record class IndexExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode Callee, ImmutableArray<ExpressionNode> Arguments)
-    : ExpressionNode(Identity, Location, [Callee, .. Arguments])
+public sealed record class IndexExpressionNode(
+    SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Callee, ImmutableArray<ExpressionNode> Arguments)
+    : ExpressionNode(Identity, SourceLocation, [Callee, .. Arguments])
 {
     /// <summary>
     /// Whether <paramref name="arguments"/> is an empty argument list (<strong>MS-VBAL 5.6.13.1</strong>): no argument at all, or the parentheses of <c>F()</c>,
@@ -35,11 +36,11 @@ public sealed record class IndexExpressionNode(SyntaxNodeId Identity, SourceLoca
 /// <see cref="IndexExpressionNode"/>'s argument list.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Name">The parameter name.</param>
 /// <param name="Value">The argument's value.</param>
-public sealed record class NamedArgumentNode(SyntaxNodeId Identity, SourceLocation Location, string Name, ExpressionNode Value)
-    : ExpressionNode(Identity, Location, [Value]);
+public sealed record class NamedArgumentNode(SyntaxNodeId Identity, SourceLocation SourceLocation, string Name, ExpressionNode Value)
+    : ExpressionNode(Identity, SourceLocation, [Value]);
 
 /// <summary>
 /// <strong>MS-VBAL 5.6.13.1</strong> a skipped positional argument (e.g. the middle position in
@@ -48,9 +49,9 @@ public sealed record class NamedArgumentNode(SyntaxNodeId Identity, SourceLocati
 /// expression.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
-public sealed record class MissingArgumentNode(SyntaxNodeId Identity, SourceLocation Location)
-    : ExpressionNode(Identity, Location, []);
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
+public sealed record class MissingArgumentNode(SyntaxNodeId Identity, SourceLocation SourceLocation)
+    : ExpressionNode(Identity, SourceLocation, []);
 
 /// <summary>
 /// <strong>MS-VBAL 5.6.16.8</strong> an <c>AddressOf</c> expression: legal only as an
@@ -58,10 +59,10 @@ public sealed record class MissingArgumentNode(SyntaxNodeId Identity, SourceLoca
 /// call.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Target">The procedure or function being referenced.</param>
-public sealed record class AddressOfExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode Target)
-    : ExpressionNode(Identity, Location, [Target]);
+public sealed record class AddressOfExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Target)
+    : ExpressionNode(Identity, SourceLocation, [Target]);
 
 /// <summary>
 /// <strong>MS-VBAL 5.6.13.1</strong> an argument written with the <c>ByVal</c> keyword
@@ -75,7 +76,7 @@ public sealed record class AddressOfExpressionNode(SyntaxNodeId Identity, Source
 /// nothing to alias means: it is never aliased to a <c>ByRef</c> parameter.
 /// </remarks>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
 /// <param name="Operand">The argument's expression.</param>
-public sealed record class ByValArgumentExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ExpressionNode Operand)
-    : ExpressionNode(Identity, Location, [Operand]);
+public sealed record class ByValArgumentExpressionNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ExpressionNode Operand)
+    : ExpressionNode(Identity, SourceLocation, [Operand]);

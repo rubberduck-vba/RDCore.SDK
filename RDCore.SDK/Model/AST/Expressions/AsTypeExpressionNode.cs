@@ -7,7 +7,7 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// An <c>ExpressionNode</c> with static semantics that resolve the <c>VBType</c> of a <c>VBTypedDeclarationExpression</c>.
 /// </summary>
 /// <param name="Identity">A unique identifier for this specific syntax node.</param>
-/// <param name="Location">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
+/// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
 /// <param name="TypeName">The <em>name value</em> of the <c>As &lt;Type&gt;</c> clause.</param>
 /// <param name="QualifierName">The qualifying module or library name, if present.</param>
 /// <param name="AsAutoObject"><c>true</c> if the expression includes a <c>New</c> token, declaring an <em>auto-object</em>.</param>
@@ -17,6 +17,6 @@ namespace RDCore.SDK.Model.AST.Expressions;
 /// <c>null</c> when there is none.
 /// </param>
 public record class AsTypeExpressionNode(
-    SyntaxNodeId Identity, SourceLocation Location, string TypeName, string? QualifierName = default, bool AsAutoObject = false, bool IsArrayDef = false,
+    SyntaxNodeId Identity, SourceLocation SourceLocation, string TypeName, string? QualifierName = default, bool AsAutoObject = false, bool IsArrayDef = false,
     string? FixedLength = default)
-    : ExpressionNode(Identity, Location, []);
+    : ExpressionNode(Identity, SourceLocation, []);
