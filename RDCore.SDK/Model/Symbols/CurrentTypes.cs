@@ -13,14 +13,15 @@ namespace RDCore.SDK.Model.Symbols;
 /// <remarks>
 /// A declaration bound to a class of the workspace (<c>Dim o As Widget</c>) holds the class by its identity, and what the class declares - its members, its
 /// default member (<strong>MS-VBAL §5.5.1.2.13</strong>) - is read from the class as it is when it is asked, not as it was when the declaration was bound: a
-/// module listed before the class it uses is bound before the class is composed (HexIDE's findings desk #1). A class of a library is the library's from the
-/// start, and so is a type that is more than a class (a <c>Collection</c>).
+/// module listed before the class it uses is bound before the class is composed. A class of a source project that the enclosing project references
+/// (<see cref="SymbolProperties.OfSourceProject"/>) is a class of the workspace too, found again by its library and its name. A class of a library project
+/// (<see cref="SymbolProperties.IsOfALibraryProject"/>) is the library's from the start, and so is a type that is more than a class (a <c>Collection</c>).
 /// </remarks>
 public static class CurrentTypes
 {
     /// <summary>
     /// The class of <paramref name="declared"/> as the composition has it now; <paramref name="declared"/> itself when there is nothing to resolve it in, it is
-    /// a library's, or the composition no longer has it.
+    /// a library project's, or the composition does not have it.
     /// </summary>
     /// <param name="resolver">The resolver names are bound by, as the composition has it now; <see langword="null"/> when there is none.</param>
     /// <param name="declared">The class a declaration was bound to.</param>
@@ -28,7 +29,7 @@ public static class CurrentTypes
     public static VBClassType Of(ISymbolResolver? resolver, VBClassType declared)
         => resolver is not null
             && declared.GetType() == typeof(VBClassType)
-            && string.IsNullOrEmpty(declared.Symbol.GetProperty(SymbolProperties.Library))
+            && !SymbolProperties.IsOfALibraryProject(declared.Symbol)
             && VBProjectSymbol.ResolveClass(resolver, declared.Symbol) is { } current
             && !ReferenceEquals(current, declared.Symbol)
                 ? VBClassType.Of(current) with { IsHidden = declared.IsHidden }
