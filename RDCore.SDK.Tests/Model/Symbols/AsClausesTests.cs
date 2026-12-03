@@ -68,7 +68,8 @@ public sealed class AsClausesTests
     public void AFixedLengthString_IsWrittenWithItsLength()
     {
         Assert.AreEqual(" As String * 10", AsClauses.Of(Field("Code", new VBFixedStringType(10))));
-        Assert.AreEqual("(1 To 3) As String * 4", AsClauses.Of(Field("Codes", new VBFixedSizeArrayType(new VBFixedStringType(4)), new("1", "3"))));
+        var codes = Field("Codes", new VBFixedSizeArrayType(new VBFixedStringType(4)), new ArrayDimensionBound("1", "3"));
+        Assert.AreEqual("(1 To 3) As String * 4", AsClauses.Of(codes));
     }
 
     [TestMethod]
@@ -83,7 +84,7 @@ public sealed class AsClausesTests
         var record = new VBUserDefinedType(new VBUserDefinedTypeMemberSymbol(uri, uri, "TPlayGrid", ScopeKind.Module, SourceRange.Empty, SourceRange.Empty,
             AccessModifier.Public),
         [
-            (VBTypeMemberSymbol)Field("Codes", new VBFixedSizeArrayType(new VBFixedStringType(4)), new("1", "3")),
+            (VBTypeMemberSymbol)Field("Codes", new VBFixedSizeArrayType(new VBFixedStringType(4)), new ArrayDimensionBound("1", "3")),
             (VBTypeMemberSymbol)Field("Rows", new VBResizableArrayType(GridState)),
             (VBTypeMemberSymbol)Field("Current", GridState),
         ]);

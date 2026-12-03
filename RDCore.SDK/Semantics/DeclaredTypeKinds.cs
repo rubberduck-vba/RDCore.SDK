@@ -41,7 +41,8 @@ public static class DeclaredTypeKinds
 
     /// <summary>
     /// A declared type that travels as a name and whether it is an array, written as the <c>As</c> clause of a function's result writes it: <c>Long()</c>
-    /// for an array of <c>Long</c> (<strong>MS-VBAL §5.3.1.4</strong>).
+    /// for an array of <c>Long</c> (<strong>MS-VBAL §5.3.1.4</strong>). A signature writes a function's result with it
+    /// (<see cref="RDCore.SDK.Model.Symbols.AsClauses.OfResult"/>).
     /// </summary>
     /// <param name="name">The name of the type, or of its elements' type for an array (<see cref="NameOf"/>).</param>
     /// <param name="isArray">Whether it is an array.</param>

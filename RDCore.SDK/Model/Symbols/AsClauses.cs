@@ -3,6 +3,7 @@ using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
+using RDCore.SDK.Semantics;
 
 namespace RDCore.SDK.Model.Symbols;
 
@@ -56,19 +57,18 @@ public static class AsClauses
     }
 
     /// <summary>
-    /// What a function or a property writes after its parameters for the type of its result: <c>As Long</c>, and <c>As Long()</c> for an array.
+    /// What a function or a property writes after its parameters for the type of its result: <c>As Long</c>, and <c>As Long()</c> for an array, as
+    /// <see cref="DeclaredTypeKinds.Written"/> writes the name a declared type travels with (<see cref="DeclaredTypeKinds.NameOf"/>).
     /// </summary>
     /// <param name="type">The type of the result.</param>
     /// <returns>The text, with a leading space; empty for an array whose element type is not known.</returns>
-    public static string OfResult(VBType type) => type switch
-    {
-        VBArrayType { ItemType: VBUnknownType } => string.Empty,
-        VBArrayType array => $" As {array.ItemType.Name}()",
-        _ => $" As {type.Name}",
-    };
+    public static string OfResult(VBType type) => type is VBArrayType { ItemType: VBUnknownType }
+        ? string.Empty
+        : $" As {DeclaredTypeKinds.Written(DeclaredTypeKinds.NameOf(type)!, type is VBArrayType)}";
 
-    // a type-spec as written (MS-VBAL §5.2.3.1.4): a fixed-length-string-spec, String * 10, or the name of the type.
-    private static string TypeSpecOf(VBType type) => type is VBFixedStringType fixedLength ? $"{VBTypeNames.VBString} * {fixedLength.Length}" : type.Name;
+    // a type-spec as written (MS-VBAL §5.2.3.1.4): a fixed-length-string-spec, String * 10, or the name of the type (DeclaredTypeKinds.NameOf).
+    private static string TypeSpecOf(VBType type)
+        => type is VBFixedStringType fixedLength ? $"{VBTypeNames.VBString} * {fixedLength.Length}" : DeclaredTypeKinds.NameOf(type)!;
 
     // a dim-spec as written (MS-VBAL §5.2.3.1.3): [<lower-bound> To] <upper-bound>.
     private static string DimensionOf(ArrayDimensionBound bound) => bound switch
