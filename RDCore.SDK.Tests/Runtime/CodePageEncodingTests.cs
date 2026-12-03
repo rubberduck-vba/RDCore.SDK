@@ -53,7 +53,11 @@ public sealed class CodePageEncodingTests
         Assert.AreEqual((1, 2), (refused.ActualValue, copied.ActualValue));
     }
 
+    // 0 would follow the machine; UTF-16 and UTF-32 are encodings, but no ANSI code page is one.
     [TestMethod]
-    public void AModuleFileInACodePageNoEncodingHas_IsRefused_NamingIt()
-        => Assert.AreEqual(1, Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ModuleFileText.Decode([0xE9], 1)).ActualValue);
+    [DataRow(0, DisplayName = "the machine's own")]
+    [DataRow(1200, DisplayName = "UTF-16")]
+    [DataRow(12000, DisplayName = "UTF-32")]
+    public void AnEnvironmentConfiguredWithACodePageThatIsNotAnAnsiOne_IsRefused_NamingIt(int codePage)
+        => Assert.AreEqual(codePage, Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ProfileOf(codePage)).ActualValue);
 }

@@ -59,7 +59,15 @@ public sealed record class RuntimeEnvironmentProfile(
     /// refused.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The code page is not one an encoding has; the message names it.</exception>
-    public int AnsiCodePage { get; init => field = Configured(value); } = Configured(AnsiCodePage);
+    public int AnsiCodePage
+    {
+        get;
+        init
+        {
+            field = value;
+            AnsiEncoding = CodePageEncoding.Of(value);
+        }
+    } = AnsiCodePage;
 
     /// <inheritdoc/>
     public ExecutionPolicy ExecutionPolicy => (Policy ?? ExecutionPolicy.Default).Allowing(_allowDllImports, _allowAutomation);
@@ -182,12 +190,5 @@ public sealed record class RuntimeEnvironmentProfile(
 
     /// <inheritdoc/>
     /// <remarks>The encoding <see cref="CodePageEncoding.Of"/> has for <see cref="AnsiCodePage"/>.</remarks>
-    public Encoding AnsiEncoding => CodePageEncoding.Of(AnsiCodePage);
-
-    // a code page the profile is made with, or one a copy is made with: refused when no encoding has it.
-    private static int Configured(int codePage)
-    {
-        _ = CodePageEncoding.Of(codePage);
-        return codePage;
-    }
+    public Encoding AnsiEncoding { get; private set; } = CodePageEncoding.Of(AnsiCodePage);
 }
