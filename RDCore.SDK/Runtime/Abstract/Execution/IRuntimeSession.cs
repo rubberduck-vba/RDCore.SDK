@@ -405,27 +405,39 @@ public interface ISessionSymbols
 
     /// <summary>
     /// Resolves <paramref name="name"/> visible from <paramref name="scope"/> in the default binding
-    /// context (<see cref="ISymbolResolver.ResolveValue"/>) — the context of a simple name expression.
+    /// context (<see cref="ISymbolResolver.ResolveValue"/>): the context of a simple name expression.
     /// </summary>
+    /// <param name="name">The name to resolve.</param>
+    /// <param name="scope">The symbol the name is written in.</param>
+    /// <param name="symbol">The symbol the name binds, when it binds one.</param>
     /// <returns><c>true</c> if the name bound to exactly one symbol.</returns>
-    bool TryResolveValue(string name, Symbol scope, out Symbol? symbol);
+    bool TryResolveValue(string name, Symbol scope, [NotNullWhen(true)] out Symbol? symbol)
+        => (symbol = Resolver.ResolveValue(name, ScopeKind.Unallocated, scope.Uri).Symbol) is not null;
 
     /// <summary>
     /// Resolves <paramref name="name"/> visible from <paramref name="scope"/> in the type binding
-    /// context (<see cref="ISymbolResolver.ResolveType"/>) — the context of an <c>As</c> clause or the
+    /// context (<see cref="ISymbolResolver.ResolveType"/>): the context of an <c>As</c> clause or the
     /// operand of <c>New</c>.
     /// </summary>
+    /// <param name="name">The name to resolve.</param>
+    /// <param name="scope">The symbol the name is written in.</param>
+    /// <param name="symbol">The symbol the name binds, when it binds one.</param>
     /// <returns><c>true</c> if the name bound to exactly one symbol.</returns>
-    bool TryResolveType(string name, Symbol scope, out Symbol? symbol);
+    bool TryResolveType(string name, Symbol scope, [NotNullWhen(true)] out Symbol? symbol)
+        => (symbol = Resolver.ResolveType(name, ScopeKind.Unallocated, scope.Uri).Symbol) is not null;
 
     /// <summary>
     /// Resolves <paramref name="name"/> visible from <paramref name="scope"/> as a conditional
-    /// compilation constant (<see cref="ISymbolResolver.ResolveConditionalConstant"/>) — the context of a
+    /// compilation constant (<see cref="ISymbolResolver.ResolveConditionalConstant"/>): the context of a
     /// <c>#If</c> directive's expression, and the only one such a constant is accessible to
     /// (<strong>MS-VBAL §3.4.1</strong>).
     /// </summary>
+    /// <param name="name">The name to resolve.</param>
+    /// <param name="scope">The symbol the name is written in.</param>
+    /// <param name="symbol">The constant the name binds, when it binds one.</param>
     /// <returns><c>true</c> if the name bound to exactly one constant.</returns>
-    bool TryResolveConditionalConstant(string name, Symbol scope, out Symbol? symbol);
+    bool TryResolveConditionalConstant(string name, Symbol scope, [NotNullWhen(true)] out Symbol? symbol)
+        => (symbol = Resolver.ResolveConditionalConstant(name, ScopeKind.Unallocated, scope.Uri).Symbol) is not null;
 
     /// <summary>
     /// The resolver over this table: resolves a name visible from a scope by walking the scope tree
