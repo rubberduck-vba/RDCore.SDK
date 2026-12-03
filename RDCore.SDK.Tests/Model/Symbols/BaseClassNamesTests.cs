@@ -1,3 +1,4 @@
+using NSubstitute;
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
@@ -5,6 +6,7 @@ using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.Completion;
 using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
+using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Workspace.Forms;
 
 namespace RDCore.Tests.Model.Symbols;
@@ -35,7 +37,8 @@ public sealed class BaseClassNamesTests
         return ScopeTreeBuilder.Build([library, backColor, resize, userControl1, caption, class1], AccessModifierVisibility.Instance);
     }
 
-    private static string[] Labels(ScopeTree tree, Uri origin) => [.. CompletionCandidates.Names(tree, origin).Select(candidate => candidate.Label)];
+    private static string[] Labels(ScopeTree tree, Uri origin)
+        => [.. CompletionCandidates.Names(tree, Substitute.For<ISymbolResolver>(), origin).Select(candidate => candidate.Label)];
 
     [TestMethod]
     public void TheMembersOfTheBaseClass_AreNamesOfTheModule_AfterItsOwn()

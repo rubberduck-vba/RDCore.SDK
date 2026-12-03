@@ -1,9 +1,11 @@
+using NSubstitute;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Formatting;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Completion;
 using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Runtime.Abstract.Execution;
 
 namespace RDCore.Tests.Model.Symbols;
 
@@ -34,7 +36,8 @@ public sealed class CompletionSnippetsTests
     {
         lines = [.. lines];
         lines[line] += typed;
-        return CompletionRules.At(Tree, Class1.Uri, CompletionSite.Read(lines[line]), CompletionPlacement.Read(lines, line), new CompletionLanguage(), snippets);
+        return CompletionRules.At(Tree, Substitute.For<ISymbolResolver>(), Class1.Uri, CompletionSite.Read(lines[line]), CompletionPlacement.Read(lines, line),
+            new CompletionLanguage(), snippets);
     }
 
     private static CompletionCandidate Offered(IReadOnlyList<CompletionCandidate> candidates, string label)
