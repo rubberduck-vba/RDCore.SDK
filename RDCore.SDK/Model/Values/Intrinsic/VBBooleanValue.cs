@@ -26,7 +26,8 @@ public sealed record class VBBooleanValue : VBTypedValue, IVBTypedValue<VBBoolea
 
 
     public VBRuntimeBooleanValue Value => (VBRuntimeBooleanValue)RuntimeValue;
-    public override int Size { get; } = 16; // yes, really.
+    // MS-VBAL §2.1: a Boolean data value is a 16-bit integer, two bytes - what LenB of a Boolean variable reports, and how wide one is in a record.
+    public override int Size => sizeof(short);
 
     public override string ToString() => Value.StoredValue != 0 ? Tokens.True : Tokens.False;
 

@@ -36,6 +36,24 @@ public sealed class VBUserDefinedTypeLayoutTests
         return new VBUserDefinedTypeFieldSymbol(uri, uri, name, type, SourceRange.Empty, SourceRange.Empty, AccessModifier.Public);
     }
 
+    // one width for a scalar type: what a value of it occupies (VBTypedValue.Size, which Len and LenB of a variable report) is what a field of it does.
+    [TestMethod]
+    [DataRow(VBTypeNames.VBByte)]
+    [DataRow(VBTypeNames.VBBoolean)]
+    [DataRow(VBTypeNames.VBInteger)]
+    [DataRow(VBTypeNames.VBLong)]
+    [DataRow(VBTypeNames.VBLongLong)]
+    [DataRow(VBTypeNames.VBSingle)]
+    [DataRow(VBTypeNames.VBDouble)]
+    [DataRow(VBTypeNames.VBCurrency)]
+    [DataRow(VBTypeNames.VBDate)]
+    public void AScalarValue_IsAsWideAsAFieldOfItsType(string name)
+    {
+        Assert.IsTrue(IntrinsicVBTypes.TryResolve(name, out var type), name);
+
+        Assert.AreEqual(VBUserDefinedTypeLayout.WidthOf(type, VBUserDefinedTypeLayout.DefaultPointerWidth), type.DefaultValue.Size);
+    }
+
     [TestMethod]
     public void AnEmptyType_HasNoSize()
     {
