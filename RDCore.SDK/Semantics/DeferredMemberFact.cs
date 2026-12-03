@@ -10,9 +10,10 @@ namespace RDCore.SDK.Semantics;
 /// <remarks>
 /// <para>
 /// <strong>RD-VBA addition.</strong> The receiver is a name: a variable declared <c>Object</c> or <c>Variant</c>, a name nothing declares
-/// (<see cref="DeferredSymbolFact"/>), or a variable of a class of the project that declares no member of the name (<c>Method or data member not
-/// found</c>). Tooling reads the fact to offer the member in completion and to generate it. A late-bound access is stated whatever the classes its object
-/// may be of: whether one of them has the member is the evaluation's to say (<see cref="Facts.MemberAccessFact.LateBoundCandidates"/>).
+/// (<see cref="DeferredSymbolFact"/>), a variable of a class of the project that declares no member of the name (<c>Method or data member not
+/// found</c>), or a variable declared as a type nothing declares (<c>User-defined type not defined</c>). Tooling reads the fact to offer the member in
+/// completion and to generate it. A late-bound access is stated whatever the classes its object may be of: whether one of them has the member is the
+/// evaluation's to say (<see cref="Facts.MemberAccessFact.LateBoundCandidates"/>).
 /// </para>
 /// <para>
 /// A use's kind says what the code does with the member: <see cref="DeferredUseKind.Read"/> for its value, <see cref="DeferredUseKind.Let"/> and
@@ -30,8 +31,9 @@ public sealed record class DeferredMemberFact(
     string Receiver, string Member, SourceLocation Location, ImmutableArray<DeferredUseFact> Uses, ImmutableArray<string> Candidates)
 {
     /// <summary>
-    /// The name of the declared type of the receiver: <c>Object</c>, <c>Variant</c>, or the class that declares no member of the name;
-    /// <see langword="null"/> when the receiver is a name nothing declares under <c>Option Explicit</c>.
+    /// The name of the declared type of the receiver: <c>Object</c>, <c>Variant</c>, the class that declares no member of the name, or the name of a
+    /// type nothing declares, as the receiver's <c>As</c> clause writes it; <see langword="null"/> when the receiver is a name nothing declares under
+    /// <c>Option Explicit</c>.
     /// </summary>
     public string? ReceiverType { get; init; }
 
