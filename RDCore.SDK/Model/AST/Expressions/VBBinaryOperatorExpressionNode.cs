@@ -15,14 +15,14 @@ public record class VBBinaryOperatorExpressionNode : VBOperatorExpression
 {
     /// <param name="token">The operator token (e.g. <c>+</c>, <c>And</c>).</param>
     /// <param name="identity">A unique identifier for this specific syntax node.</param>
-    /// <param name="location">The <c>Location</c> (holds the document <c>Uri</c> and a <c>Range</c>) of the bound expression.</param>
+    /// <param name="sourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
     /// <param name="children">The left and right operands, in that order.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="children"/> is not exactly two <see cref="ExpressionNode"/> operands: the
     /// grammar guarantees a binary operator has two, so this signals a parse-listener desync.
     /// </exception>
-    public VBBinaryOperatorExpressionNode(string token, SyntaxNodeId identity, SourceLocation location, ImmutableArray<SyntaxNode> children)
-        : base(identity, location, children)
+    public VBBinaryOperatorExpressionNode(string token, SyntaxNodeId identity, SourceLocation sourceLocation, ImmutableArray<SyntaxNode> children)
+        : base(identity, sourceLocation, children)
     {
         if (children is not [ExpressionNode, ExpressionNode])
         {
@@ -33,13 +33,17 @@ public record class VBBinaryOperatorExpressionNode : VBOperatorExpression
     }
 
     /// <summary>
-    /// Deserialization path: <c>Left</c>/<c>Right</c> are what the JSON actually carries now (see
-    /// <c>SyntaxNodeJson</c>) — <c>Children</c> is redundant with them and gets omitted on write, so it
-    /// can't be relied on to arrive from the wire.
+    /// Deserialization path: <c>Left</c>/<c>Right</c> are what the JSON carries (see <c>SyntaxNodeJson</c>). <c>Children</c> is redundant with them and
+    /// is omitted on write, so it can't be relied on to arrive from the wire. Each parameter binds to the property of its name.
     /// </summary>
+    /// <param name="token">The operator token (e.g. <c>+</c>, <c>And</c>).</param>
+    /// <param name="identity">A unique identifier for this specific syntax node.</param>
+    /// <param name="sourceLocation">Where the node is written: its document <c>Uri</c> and <c>Range</c>.</param>
+    /// <param name="left">The left-hand side operand.</param>
+    /// <param name="right">The right-hand side operand.</param>
     [JsonConstructor]
-    public VBBinaryOperatorExpressionNode(string token, SyntaxNodeId identity, SourceLocation location, ExpressionNode left, ExpressionNode right)
-        : this(token, identity, location, [left, right]) { }
+    public VBBinaryOperatorExpressionNode(string token, SyntaxNodeId identity, SourceLocation sourceLocation, ExpressionNode left, ExpressionNode right)
+        : this(token, identity, sourceLocation, [left, right]) { }
 
     public string Token { get; }
 
