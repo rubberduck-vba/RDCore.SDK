@@ -76,9 +76,10 @@ public record class VBClassModuleSymbol : VBModuleSymbol
     /// </summary>
     /// <param name="written">The names, as written (<see cref="ImplementedInterfaceNames"/>).</param>
     /// <param name="resolver">
-    /// Binds a qualifier to the project it names. Without one, a class of the enclosing project is named by a bare name only.
+    /// Binds a qualifier to the project it names. <see langword="null"/> matches bare names and library qualifiers only: a class of the enclosing project
+    /// is then named by a bare name alone.
     /// </param>
-    public int IndexOfImplementedName(IReadOnlyList<string> written, ISymbolResolver? resolver = null)
+    public int IndexOfImplementedName(IReadOnlyList<string> written, ISymbolResolver? resolver)
     {
         ArgumentNullException.ThrowIfNull(written);
 

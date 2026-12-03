@@ -23,8 +23,8 @@ public sealed class ImplementedNameIndexTests
         var workspaceClass = new VBClassModuleSymbol(WorkspaceRoot, WorkspaceRoot, "IFoo");
         var libraryClass = (VBClassModuleSymbol)new VBClassModuleSymbol(LibraryRoot, LibraryRoot, "IFoo").With(SymbolProperties.Library, "Lib");
 
-        Assert.AreEqual(0, workspaceClass.IndexOfImplementedName(Written));
-        Assert.AreEqual(1, libraryClass.IndexOfImplementedName(Written));
+        Assert.AreEqual(0, workspaceClass.IndexOfImplementedName(Written, resolver: null));
+        Assert.AreEqual(1, libraryClass.IndexOfImplementedName(Written, resolver: null));
     }
 
     private static ISymbolResolver ResolverOfProjects()
@@ -66,6 +66,6 @@ public sealed class ImplementedNameIndexTests
     {
         var other = new VBClassModuleSymbol(WorkspaceRoot, WorkspaceRoot, "IBar");
 
-        Assert.AreEqual(-1, other.IndexOfImplementedName(Written));
+        Assert.AreEqual(-1, other.IndexOfImplementedName(Written, resolver: null));
     }
 }
