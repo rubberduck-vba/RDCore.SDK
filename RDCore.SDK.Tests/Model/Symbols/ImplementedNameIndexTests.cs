@@ -1,5 +1,8 @@
+using NSubstitute;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Runtime.Abstract.Execution;
+using RDCore.SDK.Runtime.Shared;
 
 namespace RDCore.Tests.Model.Symbols;
 
@@ -22,6 +25,40 @@ public sealed class ImplementedNameIndexTests
 
         Assert.AreEqual(0, workspaceClass.IndexOfImplementedName(Written));
         Assert.AreEqual(1, libraryClass.IndexOfImplementedName(Written));
+    }
+
+    private static ISymbolResolver ResolverOfProjects()
+    {
+        var resolver = Substitute.For<ISymbolResolver>();
+        resolver.ResolveQualifier("MyProject", ScopeKind.Global, Arg.Any<Uri>())
+            .Returns(SymbolResolutionResult.Resolved(new VBProjectSymbol(WorkspaceRoot, "MyProject")));
+        resolver.ResolveQualifier("Lib", ScopeKind.Global, Arg.Any<Uri>())
+            .Returns(SymbolResolutionResult.Resolved(new VBProjectSymbol(LibraryRoot, "Lib").With(SymbolProperties.Library, "Lib")));
+        return resolver;
+    }
+
+    [TestMethod]
+    public void AClassOfTheWorkspace_IsNamedByItsOwnProjectsName()
+    {
+        var workspaceClass = new VBClassModuleSymbol(WorkspaceRoot, WorkspaceRoot, "IFoo");
+
+        Assert.AreEqual(0, workspaceClass.IndexOfImplementedName(["MyProject.IFoo"], ResolverOfProjects()));
+    }
+
+    [TestMethod]
+    public void AClassOfTheWorkspace_IsNotNamedByTheNameOfALibrary()
+    {
+        var workspaceClass = new VBClassModuleSymbol(WorkspaceRoot, WorkspaceRoot, "IFoo");
+
+        Assert.AreEqual(-1, workspaceClass.IndexOfImplementedName(["Lib.IFoo"], ResolverOfProjects()));
+    }
+
+    [TestMethod]
+    public void AClassOfALibrary_IsNotNamedByTheNameOfTheEnclosingProject()
+    {
+        var libraryClass = (VBClassModuleSymbol)new VBClassModuleSymbol(LibraryRoot, LibraryRoot, "IFoo").With(SymbolProperties.Library, "Lib");
+
+        Assert.AreEqual(-1, libraryClass.IndexOfImplementedName(["MyProject.IFoo"], ResolverOfProjects()));
     }
 
     [TestMethod]

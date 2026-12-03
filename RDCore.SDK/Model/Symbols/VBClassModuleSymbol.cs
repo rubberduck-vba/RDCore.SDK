@@ -1,6 +1,7 @@
 ﻿using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Runtime.Abstract.Execution;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
@@ -69,11 +70,15 @@ public record class VBClassModuleSymbol : VBModuleSymbol
     /// <summary>
     /// The index of the first of <paramref name="written"/>, the names of <c>Implements</c> directives (<strong>MS-VBAL §5.2.4.2</strong>), that names this
     /// class, or <c>-1</c> when none does. A name names the class when its own name is the class's and its qualifier, if it has one, is the class's
-    /// <see cref="SymbolProperties.Library"/>; a name that is qualified like the class is preferred to a bare one, which a class of the implementing
+    /// <see cref="SymbolProperties.Library"/>, or, for a class that has none, the name of the enclosing project (<see cref="VBProjectSymbol"/>), which
+    /// <paramref name="resolver"/> binds; a name that is qualified like the class is preferred to a bare one, which a class of the implementing
     /// project and a class of a library may both be meant by.
     /// </summary>
     /// <param name="written">The names, as written (<see cref="ImplementedInterfaceNames"/>).</param>
-    public int IndexOfImplementedName(IReadOnlyList<string> written)
+    /// <param name="resolver">
+    /// Binds a qualifier to the project it names. Without one, a class of the enclosing project is named by a bare name only.
+    /// </param>
+    public int IndexOfImplementedName(IReadOnlyList<string> written, ISymbolResolver? resolver = null)
     {
         ArgumentNullException.ThrowIfNull(written);
 
@@ -91,7 +96,10 @@ public record class VBClassModuleSymbol : VBModuleSymbol
             {
                 bare = bare < 0 ? index : bare;
             }
-            else if (string.Equals(qualifier, library, StringComparison.OrdinalIgnoreCase))
+            else if (library is not null
+                ? string.Equals(qualifier, library, StringComparison.OrdinalIgnoreCase)
+                : resolver?.ResolveQualifier(qualifier, ScopeKind.Global, Uri).Symbol is VBProjectSymbol project
+                    && project.GetProperty(SymbolProperties.Library) is null)
             {
                 return index;
             }
