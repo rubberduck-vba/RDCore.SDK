@@ -110,8 +110,8 @@ public sealed record class LibraryDescription
 
     /// <summary>
     /// This description, with what <paramref name="replaced"/> states that a type library cannot: each parameter of a class's member that
-    /// <paramref name="replaced"/> states is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>) is stated as one here, matched by
-    /// its class's name, its member's name and kind, and its own name, ignoring case.
+    /// <paramref name="replaced"/> states is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>) is stated as one
+    /// here, matched by its class's name, its member's name and kind, and its own name, ignoring case.
     /// </summary>
     /// <remarks>
     /// Call it on a description exported from a type library that replaces the file of an earlier export, as <see cref="KeepingDesignTimeOnly"/> is.
