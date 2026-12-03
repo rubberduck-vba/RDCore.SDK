@@ -4,6 +4,7 @@ using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client;
 using System.Text.Json;
+using static RDCore.SDK.Platform.OmniSharpJson;
 
 namespace RDCore.SDK.Client.Connection;
 
@@ -88,15 +89,7 @@ public sealed class OmniSharpPlatformChannel(ILanguageClient client, ILogger? lo
     public Task SendNotificationAsync(string method, JsonElement? parameters, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (parameters is { } json)
-        {
-            client.SendNotification(method, ToToken(json));
-        }
-        else
-        {
-            client.SendNotification(method);
-        }
-
+        client.SendJsonNotification(method, parameters);
         return Task.CompletedTask;
     }
 
@@ -161,16 +154,4 @@ public sealed class OmniSharpPlatformChannel(ILanguageClient client, ILogger? lo
             }
         }
     }
-
-    private static JToken ToToken(JsonElement json)
-    {
-        // read as written: a string that looks like a date stays the string it is, on the way out (the way in is the serializer's, see the remarks).
-        using var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(json.GetRawText())) { DateParseHandling = Newtonsoft.Json.DateParseHandling.None };
-        return JToken.ReadFrom(reader);
-    }
-
-    private static JsonElement? ToElement(JToken? token)
-        => token is null || token.Type is JTokenType.Null or JTokenType.Undefined
-            ? null
-            : JsonSerializer.Deserialize<JsonElement>(token.ToString(Newtonsoft.Json.Formatting.None));
 }

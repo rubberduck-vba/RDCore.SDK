@@ -356,6 +356,13 @@ public abstract class RDCoreServerApp(
             {
                 services.AddSingleton(new Extensibility.Commands.ExtensionCliVerbs(verbs));
             }
+
+            // what an extension sends the language server, for its handlers and verbs to be made with.
+            if (PlatformComponent is CoreServerComponent.Extension)
+            {
+                services.AddScoped<Extensibility.IPlatformRequests, Extensibility.LanguageServerPlatformRequests>();
+            }
+
             services.AddSingleton(_incomingChanges);
             if (DocumentSelector is { } selector)
             {
