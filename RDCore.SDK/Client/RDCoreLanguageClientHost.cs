@@ -52,29 +52,51 @@ public abstract class RDCoreLanguageClientHost<TApp>() : AppHost<TApp>()
     protected virtual IEnumerable<(string, string?)> ConfigureOverrides(string[] initialArgs, SdkAppCommandLineArgs baseArgs) => [];
 
     /// <summary>
-    /// Keeps the client <em>process</em> alive for the lifetime of the JSON-RPC connection.
+    /// Keeps the client <em>process</em> alive for the lifetime of the JSON-RPC connection: runs <see cref="RunSessionAsync"/>, then tears the client
+    /// down whether the session ended, faulted or was cancelled.
     /// </summary>
     /// <remarks>
     /// <see cref="RDCoreClientApp.RunAsync(IServiceProvider, string[])"/> returns as soon as the language client is
     /// connected and initialized. A <strong>standalone</strong> client process (e.g. <c>rdc.exe</c>) must not exit at
-    /// that point, otherwise the transport pipe closes and the language server tears down. Block here until the host
-    /// is asked to stop (Ctrl+C / <c>SIGTERM</c>, surfaced as <see cref="IHostApplicationLifetime.ApplicationStopping"/>)
-    /// or <see cref="AppHost{TApp}.ProcessTokenSource"/> is cancelled.
+    /// that point, otherwise the transport pipe closes and the language server tears down. The teardown is the host's, so an override of
+    /// <see cref="RunSessionAsync"/> does not repeat it: the host is asked to stop (<see cref="IHostApplicationLifetime.StopApplication"/>), then the
+    /// child server gets its graceful LSP <c>shutdown</c> and <c>exit</c> (<see cref="RDCoreClientApp.ShutdownAsync"/>) before the host tears down.
     /// </remarks>
     protected override async Task AfterAppRunAsync(IServiceProvider provider)
     {
         var lifetime = provider.GetRequiredService<IHostApplicationLifetime>();
+        try
+        {
+            await RunSessionAsync(provider, lifetime.ApplicationStopping);
+        }
+        finally
+        {
+            lifetime.StopApplication();
+            await provider.GetRequiredService<TApp>().ShutdownAsync();
+        }
+    }
+
+    /// <summary>
+    /// The session: what the client process does while the connection is up, and the process ends when it returns.
+    /// </summary>
+    /// <remarks>
+    /// The base implementation waits until the host is asked to stop (Ctrl+C / <c>SIGTERM</c>, surfaced as
+    /// <see cref="IHostApplicationLifetime.ApplicationStopping"/>) or <see cref="AppHost{TApp}.ProcessTokenSource"/> is cancelled, which is what a client
+    /// with no user interface wants. Override it for a client whose session is something else, such as a shell, or a single request: return when the
+    /// session is over, and do not stop the host or shut the client down, which the caller does afterwards, whatever the way the session ends.
+    /// </remarks>
+    /// <param name="provider">The services of the running host.</param>
+    /// <param name="stopping">Cancelled when the host is asked to stop (<see cref="IHostApplicationLifetime.ApplicationStopping"/>).</param>
+    protected virtual async Task RunSessionAsync(IServiceProvider provider, CancellationToken stopping)
+    {
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         static void Signal(object? state) => ((TaskCompletionSource)state!).TrySetResult();
-        using var lifetimeRegistration = lifetime.ApplicationStopping.Register(Signal, shutdown);
+        using var lifetimeRegistration = stopping.Register(Signal, shutdown);
         using var processRegistration = ProcessTokenSource.Token.Register(Signal, shutdown);
 
         LogIfEnabled(LogLevel.Information, "🔌 Language client connected. Press Ctrl+C to disconnect and exit.");
         await shutdown.Task;
         LogIfEnabled(LogLevel.Information, "🔌 Shutdown signal received; disconnecting language client...");
-
-        // graceful LSP shutdown/exit of the child server before the host tears down.
-        await provider.GetRequiredService<TApp>().ShutdownAsync();
     }
 }

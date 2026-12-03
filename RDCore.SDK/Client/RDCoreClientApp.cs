@@ -132,7 +132,11 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
     /// <remarks>
     /// If <see cref="CoreServerComponent.Extension"/>, <see cref="ExtensionInfo"/> should not be <c>null</c>.
     /// </remarks>
-    public abstract CoreServerComponent PlatformComponent { get; }
+    /// <value>
+    /// <see cref="CoreServerComponent.ClientApp"/>, the standalone client that connects to the language server. A proxy to another component overrides
+    /// it with that component's.
+    /// </value>
+    public virtual CoreServerComponent PlatformComponent => CoreServerComponent.ClientApp;
     /// <summary>
     /// The extension manifest for this <see cref="CoreServerComponent.Extension"/> component.
     /// </summary>
@@ -375,9 +379,21 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
         _hostServices?.GetService<IHostApplicationLifetime>()?.StopApplication();
     }
 
-    protected abstract ClientCapabilities ConfigureClientCapabilities(ClientCapabilities capabilities);
+    /// <summary>
+    /// The hook for adjusting the capabilities this client says it has (<see cref="GetClientCapabilities"/>).
+    /// </summary>
+    /// <param name="capabilities">The capabilities as the SDK built them.</param>
+    /// <returns>The capabilities to send. The base implementation returns <paramref name="capabilities"/> as they are.</returns>
+    protected virtual ClientCapabilities ConfigureClientCapabilities(ClientCapabilities capabilities) => capabilities;
 
-    protected abstract void Dispose(bool disposing);
+    /// <summary>
+    /// Override to release what a derived app owns, once; the connection to the child server is already disposed. Called from <see cref="Dispose()"/>
+    /// the first time only. The base implementation does nothing.
+    /// </summary>
+    /// <param name="disposing"><see langword="true"/>: called from <see cref="Dispose()"/>.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+    }
 
     public void Dispose()
     {
