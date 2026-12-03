@@ -337,7 +337,10 @@ public sealed partial record class SignatureSite(string Callee, int ArgumentInde
     [GeneratedRegex(@"\b(Then|Else)\s+(?=(?:[^""]*""[^""]*"")*[^""]*$)", RegexOptions.IgnoreCase)]
     private static partial Regex ClauseKeyword();
 
-    [GeneratedRegex(@"^\s*(?<callee>\.?[\p{L}_][\p{L}\p{Nd}_]*[$%&#@^]?(?:[.!][\p{L}_][\p{L}\p{Nd}_]*[$%&#@^]?)*)\s+(?<arguments>.*)$", RegexOptions.Singleline)]
+    // a name, with its type character if it has one: a letter or an underscore, then letters, digits and underscores, in any script.
+    private const string NamePattern = @"[\p{L}_][\p{L}\p{Nd}_]*[$%&#@^]?";
+
+    [GeneratedRegex(@"^\s*(?<callee>\.?" + NamePattern + @"(?:[.!]" + NamePattern + @")*)\s+(?<arguments>.*)$", RegexOptions.Singleline)]
     private static partial Regex CallStatement();
 
     [GeneratedRegex(@"^\s*(?<name>[\p{L}_][\p{L}\p{Nd}_]*)\s*:=")]
