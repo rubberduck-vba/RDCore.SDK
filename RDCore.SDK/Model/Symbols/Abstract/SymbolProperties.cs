@@ -230,6 +230,16 @@ public static class SymbolProperties
     /// </remarks>
     public static readonly SymbolProperty<Model.Symbols.ValueDestination> ValueDestination = new(nameof(ValueDestination));
     /// <summary>
+    /// Whether a parameter of a library's member is given, as a string, the name of a procedure that the member calls by that name: Excel's
+    /// <c>Application.Run</c> is given it in <c>Macro</c>, Word's in <c>MacroName</c>, <c>CallByName</c> in <c>ProcName</c>. A rename of the procedure
+    /// renames it in a string given to the parameter.
+    /// </summary>
+    /// <remarks>
+    /// Set by whatever contributed the symbol: the library's reader, off <see cref="RDCore.SDK.Runtime.Libraries.ParameterDescription.IsProcedureName"/>, and
+    /// the standard library's. Absent on every parameter a workspace declares.
+    /// </remarks>
+    public static readonly SymbolProperty<bool> ProcedureName = new(nameof(ProcedureName));
+    /// <summary>
     /// The value of a member of an enumeration that something other than the workspace's source declares: the library that stated it, or the standard library.
     /// </summary>
     /// <remarks>

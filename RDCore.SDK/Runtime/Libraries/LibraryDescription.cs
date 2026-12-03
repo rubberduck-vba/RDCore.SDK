@@ -73,20 +73,22 @@ public sealed record class LibraryDescription
     public ImmutableArray<ModuleDescription> Modules { get; init; } = [];
 
     /// <summary>
-    /// This description, with what <paramref name="replaced"/> states that a type library cannot: each member that is design-time only there
-    /// (<see cref="MemberDescription.IsDesignTimeOnly"/>) is design-time only here, matched by its class's name, its name and its kind, ignoring case.
+    /// This description, with what <paramref name="replaced"/> states that a type library cannot: each member of a class or a module that is design-time only
+    /// there (<see cref="MemberDescription.IsDesignTimeOnly"/>), the members each hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>)
+    /// and each parameter that is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>), taken from the member of
+    /// <paramref name="replaced"/> of the same class or module, name and kind (and the same name, for a parameter), ignoring case.
     /// </summary>
     /// <remarks>
     /// Call it on a description exported from a type library that replaces the file of an earlier export. The type library declares a property that is
-    /// design-time only the same way as a read-only one, so the earlier file is the only place the fact is stated.
+    /// design-time only the same way as a read-only one, and cannot state the other two facts at all, so the earlier file is the only place they are stated.
     /// </remarks>
     /// <param name="replaced">The description this one replaces; <see langword="null"/> for none, which leaves this one as it is.</param>
     /// <param name="lost">
-    /// The members that are design-time only in <paramref name="replaced"/> and that this description does not declare, as <c>Class.Member</c>, sorted; empty
+    /// What <paramref name="replaced"/> states and this description does not declare, as <c>Class.Member</c> or <c>Class.Member(Parameter)</c>, sorted; empty
     /// when none.
     /// </param>
-    /// <returns>The description, with the members that are design-time only in <paramref name="replaced"/> stated as such.</returns>
-    public LibraryDescription KeepingDesignTimeOnly(LibraryDescription? replaced, out IReadOnlyList<string> lost)
+    /// <returns>The description, with the facts <paramref name="replaced"/> states about the members and parameters it declares.</returns>
+    public LibraryDescription KeepingWhatTypeLibrariesCannotState(LibraryDescription? replaced, out IReadOnlyList<string> lost)
     {
         if (replaced is null)
         {
@@ -94,60 +96,64 @@ public sealed record class LibraryDescription
             return this;
         }
 
-        var stated = replaced.Classes
-            .SelectMany(owner => owner.Members.Where(member => member.IsDesignTimeOnly).Select(member => (Key: KeyOf(owner, member), Shown: $"{owner.Name}.{member.Name}")))
-            .ToDictionary(entry => entry.Key, entry => entry.Shown, StringComparer.OrdinalIgnoreCase);
-        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        ImmutableArray<ClassDescription> classes = [.. Classes.Select(owner => owner with
+        var earlier = new Dictionary<string, MemberDescription>(StringComparer.OrdinalIgnoreCase);
+        var stated = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Note(string kind, string owner, ImmutableArray<MemberDescription> members)
         {
-            Members = [.. owner.Members.Select(member => stated.ContainsKey(KeyOf(owner, member)) && kept.Add(KeyOf(owner, member)) ? member with { IsDesignTimeOnly = true } : member)],
-        })];
+            foreach (var member in members)
+            {
+                var key = KeyOf(kind, owner, member);
+                earlier.TryAdd(key, member);
+                if (member.IsDesignTimeOnly || member.WrittenAs is not null)
+                {
+                    stated.TryAdd(key, $"{owner}.{member.Name}");
+                }
+                foreach (var parameter in member.Parameters.Where(parameter => parameter.IsProcedureName))
+                {
+                    stated.TryAdd($"{key}({parameter.Name})", $"{owner}.{member.Name}({parameter.Name})");
+                }
+            }
+        }
+
+        foreach (var owner in replaced.Classes)
+        {
+            Note("class", owner.Name, owner.Members);
+        }
+        foreach (var owner in replaced.Modules)
+        {
+            Note("module", owner.Name, owner.Members);
+        }
+
+        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ImmutableArray<MemberDescription> Carry(string kind, string owner, ImmutableArray<MemberDescription> members) =>
+        [
+            .. members.Select(member =>
+            {
+                var key = KeyOf(kind, owner, member);
+                var carried = earlier.TryGetValue(key, out var was) && stated.ContainsKey(key) && kept.Add(key)
+                    ? member with { IsDesignTimeOnly = member.IsDesignTimeOnly || was.IsDesignTimeOnly, WrittenAs = was.WrittenAs ?? member.WrittenAs }
+                    : member;
+                return carried with
+                {
+                    Parameters = [.. carried.Parameters.Select(parameter => $"{key}({parameter.Name})" is var parameterKey && stated.ContainsKey(parameterKey) && kept.Add(parameterKey)
+                        ? parameter with { IsProcedureName = true }
+                        : parameter)],
+                };
+            }),
+        ];
+
+        var result = this with
+        {
+            Classes = [.. Classes.Select(owner => owner with { Members = Carry("class", owner.Name, owner.Members) })],
+            Modules = [.. Modules.Select(owner => owner with { Members = Carry("module", owner.Name, owner.Members) })],
+        };
 
         lost = [.. stated.Where(entry => !kept.Contains(entry.Key)).Select(entry => entry.Value).Order(StringComparer.OrdinalIgnoreCase)];
-        return this with { Classes = classes };
-    }
-
-    /// <summary>
-    /// This description, with what <paramref name="replaced"/> states that a type library cannot: the members each hidden default member stands for
-    /// (<see cref="MemberDescription.WrittenAs"/>), taken from the member of <paramref name="replaced"/> of the same class, name and kind, ignoring case.
-    /// </summary>
-    /// <remarks>
-    /// Call it on a description exported from a type library that replaces the file of an earlier export, as <see cref="KeepingDesignTimeOnly"/> is.
-    /// </remarks>
-    /// <param name="replaced">The description this one replaces; <see langword="null"/> for none, which leaves this one as it is.</param>
-    /// <param name="lost">
-    /// The members of <paramref name="replaced"/> that state what they stand for and that this description does not declare, as <c>Class.Member</c>,
-    /// sorted; empty when none.
-    /// </param>
-    /// <returns>The description, with what its hidden default members stand for, as <paramref name="replaced"/> states it.</returns>
-    public LibraryDescription KeepingWrittenAs(LibraryDescription? replaced, out IReadOnlyList<string> lost)
-    {
-        if (replaced is null)
-        {
-            lost = [];
-            return this;
-        }
-
-        var stated = replaced.Classes
-            .SelectMany(owner => owner.Members.Where(member => member.WrittenAs is not null)
-                .Select(member => (Key: KeyOf(owner, member), Shown: $"{owner.Name}.{member.Name}", member.WrittenAs)))
-            .ToDictionary(entry => entry.Key, entry => (entry.Shown, entry.WrittenAs), StringComparer.OrdinalIgnoreCase);
-        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        ImmutableArray<ClassDescription> classes = [.. Classes.Select(owner => owner with
-        {
-            Members = [.. owner.Members.Select(member => stated.TryGetValue(KeyOf(owner, member), out var entry) && kept.Add(KeyOf(owner, member))
-                ? member with { WrittenAs = entry.WrittenAs }
-                : member)],
-        })];
-
-        lost = [.. stated.Where(entry => !kept.Contains(entry.Key)).Select(entry => entry.Value.Shown).Order(StringComparer.OrdinalIgnoreCase)];
-        return this with { Classes = classes };
+        return result;
     }
 
     // the accessors of a property share its name: the kind tells them apart.
-    private static string KeyOf(ClassDescription owner, MemberDescription member) => $"{owner.Name}.{member.Name}/{member.Kind}";
+    private static string KeyOf(string kind, string owner, MemberDescription member) => $"{kind}:{owner}.{member.Name}/{member.Kind}";
 }
 
 /// <summary>
@@ -431,7 +437,7 @@ public sealed record class MemberDescription
     /// <remarks>
     /// A type library does not say which of the two a property is: both are a property get alone, with the same flags. So the fact is measured and stated in
     /// the library's file (<c>"isDesignTimeOnly": true</c>), which a description exported again keeps through
-    /// <see cref="LibraryDescription.KeepingDesignTimeOnly"/>. The Visual Basic 6.0 library's is measured with VB6, by assigning each such property of its controls and its form while a program runs, through an <c>Object</c>, a
+    /// <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. The Visual Basic 6.0 library's is measured with VB6, by assigning each such property of its controls and its form while a program runs, through an <c>Object</c>, a
     /// <c>Control</c>, the form's <c>Controls</c> and a <c>Variant</c>: every one refuses the assignment, after the value is coerced to the property's type.
     /// </remarks>
     public bool IsDesignTimeOnly { get; init; }
@@ -454,7 +460,7 @@ public sealed record class MemberDescription
     /// </summary>
     /// <remarks>
     /// A type library cannot state it, so it is stated in the file (<c>"writtenAs": { "withArguments": "Item", "withoutArguments": "Value" }</c>), which a
-    /// description exported again keeps through <see cref="LibraryDescription.KeepingWrittenAs"/>. A file states it from format version 7
+    /// description exported again keeps through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format version 7
     /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public RDCore.SDK.Semantics.DefaultMemberNames? WrittenAs { get; init; }
@@ -490,6 +496,18 @@ public sealed record class ParameterDescription
 
     /// <summary>Whether it is a <c>ParamArray</c>.</summary>
     public bool IsParamArray { get; init; }
+
+    /// <summary>
+    /// Whether the parameter is given, as a string, the name of a procedure that its member calls by that name: Excel's <c>Application.Run</c> is given it
+    /// in <c>Macro</c>, Word's in <c>MacroName</c>, and the <c>Property Let</c> of an <c>OnAction</c> in <c>Value</c>. A rename of the procedure renames
+    /// it in a string given to the parameter.
+    /// </summary>
+    /// <remarks>
+    /// A type library cannot state it, so it is stated in the file (<c>"isProcedureName": true</c>), which a description exported again keeps through
+    /// <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>, and is left out where it is <see langword="false"/>. A file states it from format version 8
+    /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
+    /// </remarks>
+    public bool IsProcedureName { get; init; }
 }
 
 /// <summary>

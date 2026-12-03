@@ -44,6 +44,7 @@ public static class LibraryJson
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
+    /// <item>Version 8 states the parameters that are given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>).</item>
     /// <item>Version 7 states the members a hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>).</item>
     /// <item>Version 6 states the classes an object of a class is as well (<see cref="ClassDescription.Implements"/>).</item>
     /// <item>Version 5 states what RD-VBA adds to a library that its type library does not declare (<see cref="MemberDescription.IsAddition"/>).</item>
@@ -54,7 +55,7 @@ public static class LibraryJson
     /// <item>Version 1 states a dependency by its name alone.</item>
     /// </list>
     /// </remarks>
-    public const int CurrentFormatVersion = 7;
+    public const int CurrentFormatVersion = 8;
 
     /// <summary>
     /// The oldest version of the format this reads.
@@ -131,6 +132,13 @@ public static class LibraryJson
                 + $"default member stands for, and states them for '{writtenAs}'.");
         }
 
+        if (description.FormatVersion < 8 && ProcedureNamesOf(description).FirstOrDefault() is { } procedureName)
+        {
+            throw new InvalidDataException(
+                $"The library description of '{description.Name}' is of format version {description.FormatVersion}, which states no parameter that is "
+                + $"given the name of a procedure, and states '{procedureName}' as one.");
+        }
+
         // a name is one type or module of the library, whatever its case: VBA names are not case sensitive, and a library that declares one twice is not one a
         // project can be checked against.
         var twice = description.Classes.Select(declared => declared.Name).Concat(description.Enums.Select(declared => declared.Name))
@@ -154,6 +162,13 @@ public static class LibraryJson
                 .Select(member => $"{declared.Name}.{member.Name}"))
             .Concat(description.Modules.SelectMany(declared => declared.Members.Where(member => member.WrittenAs is not null)
                 .Select(member => $"{declared.Name}.{member.Name}")));
+
+    // the parameters a description states are given the name of a procedure, as Member(Parameter), wherever a member can be.
+    private static IEnumerable<string> ProcedureNamesOf(LibraryDescription description)
+        => description.Classes.Select(declared => (declared.Name, declared.Members))
+            .Concat(description.Modules.Select(declared => (declared.Name, declared.Members)))
+            .SelectMany(owner => owner.Members.SelectMany(member => member.Parameters.Where(parameter => parameter.IsProcedureName)
+                .Select(parameter => $"{owner.Name}.{member.Name}({parameter.Name})")));
 
     // the names of what a description states RD-VBA adds, wherever an addition can be.
     private static IEnumerable<string> AdditionsOf(LibraryDescription description)
