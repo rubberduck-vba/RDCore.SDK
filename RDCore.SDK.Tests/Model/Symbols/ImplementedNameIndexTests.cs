@@ -1,4 +1,5 @@
 using RDCore.SDK.Model.Symbols;
+using RDCore.SDK.Model.Symbols.Abstract;
 
 namespace RDCore.Tests.Model.Symbols;
 
