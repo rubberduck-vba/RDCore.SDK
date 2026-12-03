@@ -121,7 +121,7 @@ public static class SourceInlayHints
 
         var directives = module.Children.OfType<TypeDefDirectiveNode>().ToList();
         var hints = new List<SourceInlayHint>();
-        foreach (var node in NodesOf(module))
+        foreach (var node in module.WrittenDescendants())
         {
             switch (node)
             {
@@ -173,26 +173,6 @@ public static class SourceInlayHints
         return [.. hints
             .Where(hint => hint.Site == InlayHintSite.Arguments || hint.Position >= range.Start && hint.Position <= range.End)
             .OrderBy(hint => hint.Position)];
-    }
-
-    // the nodes of the module, and the headers a procedure has in the other branches of a #If block, with their parameters.
-    private static IEnumerable<SyntaxNode> NodesOf(ModuleNode module)
-    {
-        foreach (var node in module.Descendants())
-        {
-            yield return node;
-            if (node is MemberDeclarationNode { HeaderAlternatives.IsDefaultOrEmpty: false } member)
-            {
-                foreach (var alternative in member.HeaderAlternatives)
-                {
-                    yield return alternative with { EndRange = null };
-                    foreach (var child in alternative.HeaderChildren)
-                    {
-                        yield return child;
-                    }
-                }
-            }
-        }
     }
 
     private static void AddArguments(List<SourceInlayHint> hints, ExpressionNode callee, IReadOnlyList<ExpressionNode> arguments, Func<ExpressionNode, SignatureDescription?> signatureOf)

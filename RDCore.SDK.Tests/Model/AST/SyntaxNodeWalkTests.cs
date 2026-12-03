@@ -47,4 +47,28 @@ public sealed class SyntaxNodeWalkTests
         CollectionAssert.AreEqual(new SyntaxNode[] { range, single, statement }, caseBlock.ChildNodes().ToList());
         CollectionAssert.AreEqual(new SyntaxNode[] { range, low, high, single, value, statement }, caseBlock.Descendants().ToList());
     }
+
+    private static SourceLocation At(int line) => new(new Uri("file:///m.bas"), new SourceRange(line, 0, line, 10));
+
+    // #If VBA7 Then / Function F(ByVal p As LongPtr) / #Else / Function F(ByVal p As Long) / #End If / body / End Function, the main pass having read
+    // either branch: each header is walked where it is written, with its parameter, and before the body. ChildNodes walks the procedure's own header only.
+    [TestMethod]
+    [DataRow(true, DisplayName = "the procedure's own header written first")]
+    [DataRow(false, DisplayName = "the procedure's own header written last")]
+    public void TheOtherHeadersOfAProcedure_AreWritten_WhereTheirBranchIs(bool ownHeaderFirst)
+    {
+        var (ownLine, otherLine) = ownHeaderFirst ? (1, 3) : (3, 1);
+        var ownParameter = new ParameterDeclarationNode(Id(), At(ownLine), "p");
+        var otherParameter = new ParameterDeclarationNode(Id(), At(otherLine), "p");
+        var statement = new SimpleNameExpressionNode(Id(), At(5), "body");
+        var other = new MemberDeclarationNode(Id(), At(otherLine), [otherParameter], "F", MemberKind.Function);
+        var procedure = new MemberDeclarationNode(Id(), At(ownLine), [ownParameter, statement], "F", MemberKind.Function) { HeaderAlternatives = [other] };
+
+        SyntaxNode[] children = ownHeaderFirst ? [ownParameter, other, statement] : [other, ownParameter, statement];
+        SyntaxNode[] descendants = ownHeaderFirst ? [ownParameter, other, otherParameter, statement] : [other, otherParameter, ownParameter, statement];
+        CollectionAssert.AreEqual(children, procedure.WrittenChildNodes().ToList());
+        CollectionAssert.AreEqual(descendants, procedure.WrittenDescendants().ToList());
+        CollectionAssert.AreEqual(new SyntaxNode[] { ownParameter, statement }, procedure.ChildNodes().ToList());
+        CollectionAssert.AreEqual(new SyntaxNode[] { procedure }, new ModuleNode(Id(), At(0), [procedure]).Descendants().OfType<MemberDeclarationNode>().ToList());
+    }
 }

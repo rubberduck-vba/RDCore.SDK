@@ -83,10 +83,70 @@ public static class SyntaxNodeWalk
     /// <remarks>
     /// The walk keeps its own stack of the nodes it is in: however deep the tree is, it uses no more of the caller's thread's stack than for a shallow one.
     /// </remarks>
-    public static IEnumerable<SyntaxNode> Descendants(this SyntaxNode node)
+    public static IEnumerable<SyntaxNode> Descendants(this SyntaxNode node) => Walk(node, ChildNodes);
+
+    /// <summary>
+    /// The nodes written in the source that <paramref name="node"/> is directly made of: its <see cref="ChildNodes"/>, and, for a procedure whose header is
+    /// written once in each branch of a <c>#If</c> block, each of its other headers (<see cref="Declarations.MemberDeclarationNode.HeaderAlternatives"/>),
+    /// in the order they are written.
+    /// </summary>
+    /// <param name="node">A node of the tree.</param>
+    /// <remarks>
+    /// <see cref="ChildNodes"/> leaves the other headers out: each one declares the same procedure, which a walk for what is declared would find more than once.
+    /// A walk for what is written where needs them (a name to rename, a reference to find, a hint to show): a name written in the header of a branch that is
+    /// not compiled is still written there. Each header is walked with what it declares, its parameters and its <c>As</c> clause.
+    /// </remarks>
+    /// <returns>The nodes, in the order they are written.</returns>
+    public static IEnumerable<SyntaxNode> WrittenChildNodes(this SyntaxNode node)
+    {
+        if (node is not Declarations.MemberDeclarationNode { HeaderAlternatives.IsDefaultOrEmpty: false } procedure)
+        {
+            foreach (var child in node.ChildNodes())
+            {
+                yield return child;
+            }
+
+            yield break;
+        }
+
+        // the headers of the branches written before the procedure's own, then its own (its parameters and As clause), then those written after it, then
+        // its body.
+        var start = procedure.SourceLocation.Range.Start;
+        foreach (var alternative in procedure.HeaderAlternatives.Where(alternative => alternative.SourceLocation.Range.Start.CompareTo(start) < 0))
+        {
+            yield return alternative;
+        }
+
+        var children = procedure.ChildNodes().ToList();
+        var header = procedure.HeaderChildren.Count();
+        foreach (var child in children.Take(header))
+        {
+            yield return child;
+        }
+
+        foreach (var alternative in procedure.HeaderAlternatives.Where(alternative => alternative.SourceLocation.Range.Start.CompareTo(start) >= 0))
+        {
+            yield return alternative;
+        }
+
+        foreach (var child in children.Skip(header))
+        {
+            yield return child;
+        }
+    }
+
+    /// <summary>
+    /// Every node written in the source under <paramref name="node"/>, as <see cref="Descendants"/> walks it, with the other headers of a procedure whose header
+    /// is written once in each branch of a <c>#If</c> block (<see cref="WrittenChildNodes"/>); not the node itself.
+    /// </summary>
+    /// <param name="node">A node of the tree.</param>
+    public static IEnumerable<SyntaxNode> WrittenDescendants(this SyntaxNode node) => Walk(node, WrittenChildNodes);
+
+    // depth first, with a stack of its own: however deep the tree is, the walk uses no more of the caller's thread's stack than for a shallow one.
+    private static IEnumerable<SyntaxNode> Walk(SyntaxNode node, Func<SyntaxNode, IEnumerable<SyntaxNode>> childrenOf)
     {
         var pending = new Stack<IEnumerator<SyntaxNode>>();
-        pending.Push(node.ChildNodes().GetEnumerator());
+        pending.Push(childrenOf(node).GetEnumerator());
         try
         {
             while (pending.TryPeek(out var siblings))
@@ -99,7 +159,7 @@ public static class SyntaxNodeWalk
 
                 var child = siblings.Current;
                 yield return child;
-                pending.Push(child.ChildNodes().GetEnumerator());
+                pending.Push(childrenOf(child).GetEnumerator());
             }
         }
         finally

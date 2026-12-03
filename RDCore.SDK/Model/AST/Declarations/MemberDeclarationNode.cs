@@ -38,7 +38,12 @@ public record class MemberDeclarationNode(SyntaxNodeId Identity, SourceLocation 
     /// </para>
     /// <para>
     /// An alternative has no body: the statements written in its branch after its header are in <see cref="SyntaxNode.Children"/>, in source order, with the
-    /// rest of the body, and are compiled when its branch is (<see cref="WithEachHeader"/>).
+    /// rest of the body, and are compiled when its branch is (<see cref="WithEachHeader"/>). Nor has it an <c>End</c> of its own: its <see cref="EndRange"/>
+    /// is <see langword="null"/>, the statement that closes the procedure being this node's.
+    /// </para>
+    /// <para>
+    /// <see cref="SyntaxNodeWalk.ChildNodes"/> does not walk the alternatives, which declare the same procedure; <see cref="SyntaxNodeWalk.WrittenChildNodes"/>
+    /// walks each where it is written, for what reads the names written in the source.
     /// </para>
     /// </remarks>
     public ImmutableArray<MemberDeclarationNode> HeaderAlternatives { get; init; } = [];
