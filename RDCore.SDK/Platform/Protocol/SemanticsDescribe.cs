@@ -189,7 +189,8 @@ public abstract record class DescribedSymbol
     public string? Library { get; init; }
 
     /// <summary>
-    /// The name of its declared type; <see langword="null"/> when it has none, or one that did not resolve.
+    /// The name of its declared type, or of its elements' type for an array (<see cref="DeclaredTypeKinds.NameOf"/>);
+    /// <see langword="null"/> when it has none, or one that did not resolve.
     /// </summary>
     public string? DeclaredType { get; init; }
 
@@ -296,7 +297,8 @@ public abstract record class DescribedExpression
     public ExpressionClassification Classification { get; init; }
 
     /// <summary>
-    /// The name of its declared type; <see langword="null"/> when it is an error.
+    /// The name of its declared type, or of its elements' type for an array (<see cref="DeclaredTypeKinds.NameOf"/>);
+    /// <see langword="null"/> when it is an error.
     /// </summary>
     public string? DeclaredType { get; init; }
 
@@ -435,7 +437,8 @@ public abstract record class OutlinedDeclaration
     public AccessModifier Access { get; init; }
 
     /// <summary>
-    /// The name of its declared type; <see langword="null"/> when it has none, or one that did not resolve.
+    /// The name of its declared type, or of its elements' type for an array (<see cref="DeclaredTypeKinds.NameOf"/>);
+    /// <see langword="null"/> when it has none, or one that did not resolve.
     /// </summary>
     public string? DeclaredType { get; init; }
 
