@@ -86,22 +86,26 @@ public record class SdkAppCommandLineArgs
     /// </summary>
     /// <remarks>
     /// 👉 For a run nobody watches - a CI job, a script piped into <c>rdc.exe</c> - which has to fail loudly rather than wait for an answer. A server app ignores it.
+    /// It is a switch, given without a value: <c>--unattended --workspace C:\Work</c> is two options, and the second is not the first's value.
     /// </remarks>
     [Option("unattended")]
-    public bool? Unattended { get; set; }
+    public bool Unattended { get; set; }
     /// <summary>
-    /// A <em>command-line switch</em> that overrides the <see cref="SdkServerOptions.TraceLevel"/> setting.
+    /// A <em>command-line switch</em> that overrides the <see cref="SdkServerOptions.UnsafeDevMode"/> setting.
     /// </summary>
     /// <remarks>
-    /// 👉 This switch has <strong>no alias</strong> and does not appear in <em>help documentation</em>.
+    /// 👉 This switch has <strong>no alias</strong> and does not appear in <em>help documentation</em>. Given without a value, like every switch.
     /// </remarks>
     [Option("unsafe-dev-mode", Hidden = true)]
-    public bool? UnsafeDevMode { get; set; }
+    public bool UnsafeDevMode { get; set; }
     /// <summary>
-    /// A <em>command-line argument</em> that overrides the <see cref="SdkServerOptions.Verbose"/> setting.
+    /// A <em>command-line switch</em> that overrides the <see cref="SdkServerOptions.Verbose"/> setting, given without a value.
     /// </summary>
+    /// <remarks>
+    /// 👉 A switch that is not given leaves the setting as the configuration has it; it cannot turn a setting off.
+    /// </remarks>
     [Option('v', "verbose")]
-    public bool? Verbose { get; set; }
+    public bool Verbose { get; set; }
     /// <summary>
     /// A <em>command-line argument</em> that overrides the <see cref="SdkWorkspaceOptions.WorkspaceUri"/> setting.
     /// </summary>
@@ -164,11 +168,11 @@ public record class SdkAppCommandLineArgs
     {
         if (ClientProcessId is int clientProcessId) yield return new("Configuration:Server:ClientProcessId", clientProcessId.ToString());
         if (TraceLevel is LogLevel traceLevel) yield return new("Configuration:Server:TraceLevel", traceLevel.ToString());
-        if (Verbose is bool verbose) yield return new("Configuration:Server:Verbose", verbose.ToString());
+        if (Verbose) yield return new("Configuration:Server:Verbose", bool.TrueString);
         if (ConnectTimeoutSeconds is int connectTimeout) yield return new("Configuration:Server:ConnectTimeoutSeconds", connectTimeout.ToString());
         if (HealthCheckIntervalSeconds is int healthCheckInterval) yield return new("Configuration:Server:HealthCheckIntervalSeconds", healthCheckInterval.ToString());
         if (ShutdownTimeoutSeconds is int shutdownTimeout) yield return new("Configuration:Server:ShutdownTimeoutSeconds", shutdownTimeout.ToString());
-        if (UnsafeDevMode is bool unsafeDevMode) yield return new("Configuration:Server:UnsafeDevMode", unsafeDevMode.ToString());
+        if (UnsafeDevMode) yield return new("Configuration:Server:UnsafeDevMode", bool.TrueString);
         if (WorkspaceUri is string workspaceUri) yield return new("Configuration:Workspace:WorkspaceUri", workspaceUri);
         if (DefaultLocation is string defaultLocation) yield return new("Configuration:Workspace:DefaultLocation", defaultLocation);
         if (Language is string language) yield return new("Configuration:Workspace:Language", language);
