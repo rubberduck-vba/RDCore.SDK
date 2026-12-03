@@ -8,6 +8,7 @@ namespace RDCore.SDK.Model.Types.Meta;
 /// <summary>
 /// A meta-type representing a <see cref="VBType"/> within the type system.
 /// </summary>
+/// <param name="Name">The name of the meta-type.</param>
 public sealed record class VBTypeDesc(string Name) : VBType(Name, isHidden: true)
 {
     private static readonly Lazy<VBTypeDesc> _instance = new(() => new(nameof(VBType)), LazyThreadSafetyMode.PublicationOnly);
