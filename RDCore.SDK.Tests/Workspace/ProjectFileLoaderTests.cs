@@ -258,6 +258,38 @@ public sealed class ProjectFileLoaderTests
         Assert.AreSame(SupportedLanguages.VB6, SupportedLanguages.OfProject(project.ProjectInfo));
     }
 
+    // as vb6.exe opens it: the .vbp is the member list, wherever its files are, and what it says of the project is the project's.
+    [TestMethod]
+    public async Task LoadOrSynthesizeAsync_AFolderOfOneVbp_IsWhatTheVbpLists()
+    {
+        var fs = FolderWith(
+            ("Probe.vbp", "Type=Exe\r\nName=\"Probe\"\r\nModule=Main; Main.bas\r\nModule=Util; ..\\shared\\Util.bas\r\nStartup=\"Sub Main\"\r\nCondComp=\"DEBUG = 1 : MODE = 2\"\r\n"),
+            ("Main.bas", Named("Main")),
+            ("Unlisted.bas", Named("Unlisted")));
+
+        var project = await new ProjectFileLoader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        Assert.AreEqual("Probe", project.ProjectInfo.Name);
+        CollectionAssert.AreEqual(new[] { "Main.bas", "../shared/Util.bas" }, project.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray());
+        Assert.AreEqual("1", project.ProjectInfo.PrecompilerConstants["DEBUG"]);
+        Assert.AreEqual("2", project.ProjectInfo.PrecompilerConstants["MODE"]);
+        Assert.AreEqual("Probe.vbp", project.ProjectInfo.SourceProject);
+        Assert.IsTrue(project.IsSynthesized);
+        Assert.IsFalse(fs.FileExists(ProjectFilePath));
+    }
+
+    [TestMethod]
+    public async Task LoadOrSynthesizeAsync_AVbpWithoutAByteOrderMark_IsReadInTheCodePageItIsGiven()
+    {
+        // 0xE9 is a Cyrillic letter in 1251 and an accented one in 1252.
+        var fs = new MockFileSystem();
+        fs.AddFile(Path.Combine(Root, "Probe.vbp"), new MockFileData([.. "Name=\""u8, 0xE9, (byte)'"']));
+
+        var project = await new ProjectFileLoader(fs, ansiCodePage: 1251).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        Assert.AreEqual("й", project.ProjectInfo.Name);
+    }
+
     [TestMethod]
     [DataRow(new[] { "One.vbp", "Two.vbp" }, DisplayName = "two projects")]
     [DataRow(new[] { "One.vbp", "Group.vbg" }, DisplayName = "a project and a project group")]
