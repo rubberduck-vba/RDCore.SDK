@@ -1,5 +1,6 @@
 ﻿using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Runtime.Abstract.Execution;
 
 namespace RDCore.SDK.Model.Symbols.Completion;
 
@@ -48,6 +49,7 @@ public static class CompletionRules
     /// What can be written as the name at <paramref name="site"/> (<see cref="CompletionSiteKind.Name"/>).
     /// </summary>
     /// <param name="tree">The scope tree of the composed workspace.</param>
+    /// <param name="resolver">What a name binds to from <paramref name="origin"/>: which names of the projects it references it sees.</param>
     /// <param name="origin">Where the lookup originates (<see cref="CompletionCandidates.OriginAt(ScopeTree, Uri, Source.SourcePosition, Uri)"/>).</param>
     /// <param name="site">What is being written.</param>
     /// <param name="placement">Where the line is in its module.</param>
@@ -56,16 +58,18 @@ public static class CompletionRules
     /// The snippets the keywords that start a block or a procedure are offered as, where a statement or a declaration starts; <see langword="null"/> for the
     /// keywords alone, for a client that takes no snippets (<see cref="CompletionSnippets.For"/>).
     /// </param>
-    public static IReadOnlyList<CompletionCandidate> At(ScopeTree tree, Uri origin, CompletionSite site, CompletionPlacement placement, CompletionLanguage language,
-        CompletionSnippets? snippets = null)
+    public static IReadOnlyList<CompletionCandidate> At(ScopeTree tree, ISymbolResolver resolver, Uri origin, CompletionSite site,
+        CompletionPlacement placement, CompletionLanguage language, CompletionSnippets? snippets = null)
     {
         var tokens = site.Tokens;
         if (tokens.Count == 0)
         {
-            return placement.IsInProcedure ? StatementStart(tree, origin, placement, language, snippets) : DeclarationStart(placement, language, snippets);
+            return placement.IsInProcedure
+                ? StatementStart(tree, resolver, origin, placement, language, snippets)
+                : DeclarationStart(placement, language, snippets);
         }
 
-        return Statement(tree, origin, site, tokens, placement, language, snippets) ?? Expression(tree, origin, site, tokens, language);
+        return Statement(tree, resolver, origin, site, tokens, placement, language, snippets) ?? Expression(tree, resolver, origin, site, tokens, language);
     }
 
     // a declaration of the module's declarations section: what can be declared there, and nothing else is written there.
@@ -83,8 +87,8 @@ public static class CompletionRules
     }
 
     // the start of a statement in a procedure: the names a call or an assignment starts with, the statements, and the ones the blocks the line is in have.
-    private static IReadOnlyList<CompletionCandidate> StatementStart(ScopeTree tree, Uri origin, CompletionPlacement placement, CompletionLanguage language,
-        CompletionSnippets? snippets)
+    private static IReadOnlyList<CompletionCandidate> StatementStart(ScopeTree tree, ISymbolResolver resolver, Uri origin, CompletionPlacement placement,
+        CompletionLanguage language, CompletionSnippets? snippets)
     {
         var block = new List<string>();
         foreach (var kind in placement.Blocks)
@@ -107,7 +111,7 @@ public static class CompletionRules
         return
         [
             .. block.Distinct(StringComparer.OrdinalIgnoreCase).Select(keyword => new CompletionCandidate(keyword, CompletionItemKind.Keyword, Rank: NearRank)),
-            .. CompletionCandidates.Names(tree, origin),
+            .. CompletionCandidates.Names(tree, resolver, origin),
             .. Snippets(Keywords(statements.Except(block, StringComparer.OrdinalIgnoreCase)), snippets),
         ];
     }
@@ -122,8 +126,8 @@ public static class CompletionRules
 
     // the statements whose words say what comes next; null for a statement that is an expression from here on.
     private static IReadOnlyList<CompletionCandidate>? Statement(
-        ScopeTree tree, Uri origin, CompletionSite site, IReadOnlyList<string> tokens, CompletionPlacement placement, CompletionLanguage language,
-        CompletionSnippets? snippets)
+        ScopeTree tree, ISymbolResolver resolver, Uri origin, CompletionSite site, IReadOnlyList<string> tokens, CompletionPlacement placement,
+        CompletionLanguage language, CompletionSnippets? snippets)
     {
         var first = tokens[0];
         var last = tokens[^1];
@@ -199,7 +203,7 @@ public static class CompletionRules
 
         if (first.Is("Implements"))
         {
-            return count == 1 ? CompletionCandidates.Classes(tree, origin) : [];
+            return count == 1 ? CompletionCandidates.Classes(tree, resolver, origin) : [];
         }
 
         if (first.Is("Do") || first.Is("Loop"))
@@ -214,17 +218,17 @@ public static class CompletionRules
 
         if (first.Is("Case") && count == 1)
         {
-            return [.. Keywords(["Else", "Is"]), .. Operand(tree, origin, language, tokens)];
+            return [.. Keywords(["Else", "Is"]), .. Operand(tree, resolver, origin, language, tokens)];
         }
 
         if (first.Is("ReDim") && count == 1)
         {
-            return [.. Keywords(["Preserve"]), .. CompletionCandidates.Names(tree, origin)];
+            return [.. Keywords(["Preserve"]), .. CompletionCandidates.Names(tree, resolver, origin)];
         }
 
         if (first.Is("For"))
         {
-            return ForStatement(tree, origin, tokens, language, snippets);
+            return ForStatement(tree, resolver, origin, tokens, language, snippets);
         }
 
         if (first.Is("Open") && last.Is("For"))
@@ -235,25 +239,25 @@ public static class CompletionRules
         // `TypeOf x Is |` names a type.
         if (last.Is("Is") && tokens.Any(token => token.Is("TypeOf")))
         {
-            return CompletionCandidates.Classes(tree, origin);
+            return CompletionCandidates.Classes(tree, resolver, origin);
         }
 
         return null;
     }
 
     // `For |` is the loop's variable or Each; `For Each x |` goes on with In; `For i = 1 |` with To, and `For i = 1 To 9 |` with Step.
-    private static IReadOnlyList<CompletionCandidate>? ForStatement(ScopeTree tree, Uri origin, IReadOnlyList<string> tokens, CompletionLanguage language,
-        CompletionSnippets? snippets)
+    private static IReadOnlyList<CompletionCandidate>? ForStatement(ScopeTree tree, ISymbolResolver resolver, Uri origin, IReadOnlyList<string> tokens,
+        CompletionLanguage language, CompletionSnippets? snippets)
     {
         if (tokens.Count == 1)
         {
-            return [.. Snippets(Keywords(["Each"]), snippets), .. CompletionCandidates.Names(tree, origin)];
+            return [.. Snippets(Keywords(["Each"]), snippets), .. CompletionCandidates.Names(tree, resolver, origin)];
         }
 
         var isEach = tokens[1].Is("Each");
         if (isEach && tokens.Count == 2)
         {
-            return CompletionCandidates.Names(tree, origin);
+            return CompletionCandidates.Names(tree, resolver, origin);
         }
 
         if (isEach && tokens.Count == 3)
@@ -437,11 +441,11 @@ public static class CompletionRules
 
     // an expression: the names and the keywords that start an operand where one comes, and the operators where one is complete.
     private static IReadOnlyList<CompletionCandidate> Expression(
-        ScopeTree tree, Uri origin, CompletionSite site, IReadOnlyList<string> tokens, CompletionLanguage language)
+        ScopeTree tree, ISymbolResolver resolver, Uri origin, CompletionSite site, IReadOnlyList<string> tokens, CompletionLanguage language)
     {
         if (site.Expectation != CompletionExpectation.Operator)
         {
-            return Operand(tree, origin, language, tokens);
+            return Operand(tree, resolver, origin, language, tokens);
         }
 
         var first = tokens[0];
@@ -449,13 +453,14 @@ public static class CompletionRules
         return [.. Keywords(next), .. Operators()];
     }
 
-    private static IReadOnlyList<CompletionCandidate> Operand(ScopeTree tree, Uri origin, CompletionLanguage language, IReadOnlyList<string> tokens)
+    private static IReadOnlyList<CompletionCandidate> Operand(ScopeTree tree, ISymbolResolver resolver, Uri origin,
+        CompletionLanguage language, IReadOnlyList<string> tokens)
     {
         // AddressOf is an argument's (MS-VBAL §5.6.16.8): of a call statement, or in an argument list.
         var argument = tokens.Count > 0
             && (tokens[^1] is "(" or "," || tokens.Count == 1 && !StatementKeywords.Contains(tokens[0], StringComparer.OrdinalIgnoreCase) && !OperandAfterStatement(tokens[0]));
         IEnumerable<string> keywords = [.. OperandKeywords, .. When(language.IsClassModule, "Me"), .. When(argument, "AddressOf")];
-        return [.. CompletionCandidates.Names(tree, origin), .. Keywords(keywords)];
+        return [.. CompletionCandidates.Names(tree, resolver, origin), .. Keywords(keywords)];
     }
 
     // the words of statements that an expression follows, which a call statement does not start with.

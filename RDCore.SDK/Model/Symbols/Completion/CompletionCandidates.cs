@@ -6,6 +6,7 @@ using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Runtime.Abstract.Execution;
+using RDCore.SDK.Runtime.Shared;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 using WorkspaceSymbol = RDCore.SDK.Model.Symbols.Abstract.WorkspaceSymbol;
 
@@ -626,14 +627,15 @@ public static class CompletionCandidates
         => range.Start.CompareTo(position) <= 0 && position.CompareTo(range.End) <= 0;
 
     /// <summary>
-    /// The names that can be written as a simple name expression where <paramref name="origin"/> is: what the procedure, the module, the project, the libraries
-    /// and the language declare, nearest first. A class module's names are followed by the members of the library's class it names as its own: a document
-    /// module's host class (<see cref="VBClassModuleSymbol.HostClass"/>), and the base class a designed root's class is built on
+    /// The names that can be written as a simple name expression where <paramref name="origin"/> is: what the procedure, the module, the project, the projects
+    /// it references, the libraries and the language declare, nearest first. A class module's names are followed by the members of the library's class it
+    /// names as its own: a document module's host class (<see cref="VBClassModuleSymbol.HostClass"/>), and the base class a designed root's class is built on
     /// (<see cref="VBClassModuleSymbol.BaseClass"/>). The keywords are not names; which of them can be written where is <see cref="CompletionRules"/>' to say.
     /// </summary>
     /// <param name="tree">The scope tree of the composed workspace.</param>
+    /// <param name="resolver">What a name binds to from <paramref name="origin"/>: which names of the projects it references it sees.</param>
     /// <param name="origin">Where the lookup originates (<see cref="OriginAt(ScopeTree, Uri, SourcePosition, Uri)"/>).</param>
-    public static IReadOnlyList<CompletionCandidate> Names(ScopeTree tree, Uri origin)
+    public static IReadOnlyList<CompletionCandidate> Names(ScopeTree tree, ISymbolResolver resolver, Uri origin)
     {
         var candidates = new Candidates();
         var scopes = tree.ScopeFor(origin).SelfAndAncestors().ToList();
@@ -654,8 +656,24 @@ public static class CompletionCandidates
             }
         }
 
+        foreach (var symbol in ReferencedProjectsNames(tree, scopes, symbol => IsValueName(symbol, LexicalScopeKind.Project),
+            name => resolver.ResolveValue(name, ScopeKind.Global, origin)))
+        {
+            candidates.Add(Describe(symbol), GlobalRank);
+        }
+
         return candidates.ToList();
     }
+
+    // MS-VBAL §4.1, §5.6.10: a project that the origin's project references gives it its public names, which the tree keeps in that project's own scope,
+    // beside the origin's and not above it. Which of them the origin sees (a project it references, a member that is not Friend, a module that is not
+    // private) is the resolver's to say: a name is offered where it binds to that very declaration from the origin.
+    private static IEnumerable<Symbol> ReferencedProjectsNames(ScopeTree tree, IReadOnlyCollection<LexicalScope> scopes, Func<Symbol, bool> offered,
+        Func<string, SymbolResolutionResult> resolve)
+        => tree.Projects.Where(project => !scopes.Contains(project))
+            .SelectMany(project => project.Declarations)
+            .Where(symbol => offered(symbol)
+                && resolve(symbol.Name) is { IsResolved: true, Symbol: { } bound } && bound.Uri.AbsoluteUri == symbol.Uri.AbsoluteUri);
 
     // the members of the library classes a class module names as its own (its host class, its base class), found among the classes the scopes declare by
     // their library's name and their own; events are left out, as an event names no value.
@@ -689,18 +707,26 @@ public static class CompletionCandidates
     /// projects and the libraries. Nothing that is no type is offered - not a procedural module, not a local, not a keyword but <c>New</c>.
     /// </summary>
     /// <param name="tree">The scope tree of the composed workspace.</param>
+    /// <param name="resolver">What a name binds to from <paramref name="origin"/>: which names of the projects it references it sees.</param>
     /// <param name="origin">Where the lookup originates (<see cref="OriginAt(ScopeTree, Uri, SourcePosition, Uri)"/>).</param>
     /// <param name="creatable">Whether only the classes that <c>New</c> can create are offered.</param>
-    public static IReadOnlyList<CompletionCandidate> Types(ScopeTree tree, Uri origin, bool creatable)
+    public static IReadOnlyList<CompletionCandidate> Types(ScopeTree tree, ISymbolResolver resolver, Uri origin, bool creatable)
     {
         var candidates = new Candidates();
-        foreach (var scope in tree.ScopeFor(origin).SelfAndAncestors())
+        var scopes = tree.ScopeFor(origin).SelfAndAncestors().ToList();
+        foreach (var scope in scopes)
         {
             var rank = RankOf(scope.Kind);
             foreach (var symbol in scope.Declarations.Where(symbol => IsTypeName(symbol, creatable) || IsQualifier(symbol)))
             {
                 candidates.Add(Describe(symbol), rank);
             }
+        }
+
+        foreach (var symbol in ReferencedProjectsNames(tree, scopes, symbol => IsTypeName(symbol, creatable),
+            name => resolver.ResolveType(name, ScopeKind.Global, origin)))
+        {
+            candidates.Add(Describe(symbol), GlobalRank);
         }
 
         if (!creatable)
@@ -723,9 +749,11 @@ public static class CompletionCandidates
     /// of a <c>TypeOf ... Is</c> (<strong>§5.6.9.8.1</strong>): the class modules of the project, and the classes of the libraries.
     /// </summary>
     /// <param name="tree">The scope tree of the composed workspace.</param>
+    /// <param name="resolver">What a name binds to from <paramref name="origin"/>: which names of the projects it references it sees.</param>
     /// <param name="origin">Where the lookup originates (<see cref="OriginAt(ScopeTree, Uri, SourcePosition, Uri)"/>).</param>
-    public static IReadOnlyList<CompletionCandidate> Classes(ScopeTree tree, Uri origin)
-        => [.. Types(tree, origin, creatable: false).Where(candidate => candidate.Kind is CompletionItemKind.Class or CompletionItemKind.Interface or CompletionItemKind.Folder)];
+    public static IReadOnlyList<CompletionCandidate> Classes(ScopeTree tree, ISymbolResolver resolver, Uri origin)
+        => [.. Types(tree, resolver, origin, creatable: false)
+            .Where(candidate => candidate.Kind is CompletionItemKind.Class or CompletionItemKind.Interface or CompletionItemKind.Folder)];
 
     /// <summary>
     /// The events the class module that <paramref name="origin"/> is in declares: what a <c>RaiseEvent</c> raises (<strong>MS-VBAL §5.4.2.20</strong>).
