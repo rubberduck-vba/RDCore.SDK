@@ -537,9 +537,10 @@ public sealed record class ParameterDescription
     public bool IsParamArray { get; init; }
 
     /// <summary>
-    /// Whether the parameter is given, as a string, the name of a procedure that its member calls by that name: Excel's <c>Application.Run</c> is given it
-    /// in <c>Macro</c>, Word's in <c>MacroName</c>, and an <c>OnAction</c> property's <c>Property Let</c> in <c>Value</c>. A rename of the procedure
-    /// renames it in a string given to the parameter.
+    /// Whether the parameter is given, as a string, the name of a procedure: one the member calls by that name (Excel's <c>Application.Run</c> in
+    /// <c>Macro</c>, Word's in <c>MacroName</c>, an <c>OnAction</c> property's <c>Property Let</c> in <c>Value</c>), or one it reads or sets the options
+    /// of (<c>CodeModule.ProcBodyLine</c> in <c>ProcName</c>, <c>Application.MacroOptions</c> in <c>Macro</c>). A rename of the procedure renames it in a
+    /// string given to the parameter.
     /// </summary>
     /// <remarks>
     /// A type library cannot state it, so the file states it (<c>"isProcedureName": true</c>, written only where it is <see langword="true"/>), and a
