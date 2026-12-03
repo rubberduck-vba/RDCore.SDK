@@ -49,6 +49,35 @@ public sealed class ProjectFileLoaderTests
         Assert.AreEqual("1", loaded.ProjectInfo.PrecompilerConstants["RDDEBUG"]);
     }
 
+    // a project file that names no project is the project of its folder's name, as a project the folder makes up is, and of VBAProject when that is no
+    // identifier; the file is not changed for it.
+    [TestMethod]
+    [DataRow("Fleet", "Fleet", DisplayName = "a folder whose name is an identifier")]
+    [DataRow("rdcore-loader-ws", RDCoreProject.DefaultName, DisplayName = "a folder whose name is no identifier")]
+    public async Task LoadAsync_AProjectFileThatNamesNoProject_IsNamedAsTheFolderWouldNameIt(string folder, string expected)
+    {
+        var root = Path.Combine(Path.GetTempPath(), folder);
+        var sut = new ProjectFileLoader(new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [Path.Combine(root, ProjectFile.FileName)] = new MockFileData(JsonSerializer.Serialize(new ProjectFile(root, new RDCoreProject()))),
+        }));
+
+        var loaded = await sut.LoadAsync(root);
+
+        Assert.AreEqual(expected, loaded.ProjectInfo.Name);
+        Assert.IsFalse(loaded.IsDirty, "the file is not changed for it");
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_AProjectFileThatNamesItsProject_KeepsTheName()
+    {
+        var sut = new ProjectFileLoader(FileSystemWith(new RDCoreProject { Name = "Fleet" }));
+
+        var loaded = await sut.LoadAsync(Root);
+
+        Assert.AreEqual("Fleet", loaded.ProjectInfo.Name);
+    }
+
     // a project file as the platform wrote them before the standard library was implicit: VBA first, with the path of Office's VBE7.DLL.
     private const string WrittenBefore = """
         {
