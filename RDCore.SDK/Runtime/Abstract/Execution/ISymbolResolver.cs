@@ -35,6 +35,20 @@ public interface ISymbolResolver
     SymbolResolutionResult ResolveValue(string name, ScopeKind scope, Uri handle);
 
     /// <summary>
+    /// Resolves the name of <paramref name="declared"/> in the default binding context from <paramref name="handle"/>, as <see cref="ResolveValue"/>
+    /// does, as if <paramref name="declared"/> were not declared: the lookup goes on past it, to the tiers below its tier
+    /// (<strong>MS-VBAL §5.6.10</strong>). The accessors of a property are one declaration.
+    /// </summary>
+    /// <remarks>
+    /// What <strong>MS-VBAL §5.6.10</strong> does with a match of the name <c>Left</c> that an index expression of 2 arguments discards
+    /// (<see cref="SymbolResolverNameExtensions.ResolveValue"/>). The default discards nothing: it is <see cref="ResolveValue"/> of the name.
+    /// </remarks>
+    /// <param name="declared">The declaration the name is resolved without.</param>
+    /// <param name="handle">The <see cref="Uri"/> of the symbol the lookup originates from.</param>
+    /// <returns>What <see cref="ResolveValue"/> returns, with <paramref name="declared"/> left out of every tier.</returns>
+    SymbolResolutionResult ResolveValueWithout(Symbol declared, Uri handle) => ResolveValue(declared.Name, ScopeKind.Local, handle);
+
+    /// <summary>
     /// Resolves the specified <em>identifier name</em> in the <em>type binding context</em>
     /// (<strong>MS-VBAL §5.6.4</strong>), as seen from the scope the symbol at <paramref name="handle"/>
     /// belongs to. This is the context of an expression that expects a type or class name: an

@@ -31,4 +31,15 @@ public sealed record class SimpleNameExpressionNode(SyntaxNodeId Identity, Sourc
     /// (<see cref="IsBracketed"/>) are not part of it.
     /// </summary>
     public string WrittenName => IdentifierName + TypeHint;
+
+    /// <summary>
+    /// The number of arguments of the index expression whose l-expression this name is (<strong>MS-VBAL §5.6.13</strong>): <c>2</c> for <c>Left</c> in
+    /// <c>Left(s, 2)</c>. <see langword="null"/> for a name that is the l-expression of no index expression.
+    /// </summary>
+    /// <remarks>
+    /// Set where the index expression is made, by the parser. <strong>MS-VBAL §5.6.10</strong> binds the name <c>Left</c> by it:
+    /// <c>Left(s, 2)</c> passes over a <c>Left</c> that takes no argument
+    /// (<see cref="Runtime.Abstract.Execution.SymbolResolverNameExtensions.ResolveValue"/>).
+    /// </remarks>
+    public int? IndexArgumentCount { get; init; }
 }

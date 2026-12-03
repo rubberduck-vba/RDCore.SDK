@@ -1,8 +1,13 @@
+using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Model.Types;
+using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Runtime.Shared;
 using RDCore.SDK.Runtime.StdLib;
+using System.Collections.Immutable;
 
 namespace RDCore.SDK.Runtime.Abstract.Execution;
 
@@ -39,6 +44,13 @@ public static class SymbolResolverNameExtensions
     /// <see cref="SymbolProperties.ExternalTarget"/> as well, but it is that library's (<see cref="SymbolProperties.Library"/>), not the standard library's,
     /// and its twins are not the standard library's to stand in for it: it is the answer as it stands.
     /// </para>
+    /// <para>
+    /// <strong>MS-VBAL §5.6.10</strong> makes one exception, for the name <c>Left</c> written with an argument list of 2 arguments
+    /// (<see cref="SimpleNameExpressionNode.IndexArgumentCount"/>): a match that is a function or a subroutine with no parameter, or a property whose
+    /// <c>Property Get</c> has none, of a declared type other than a specific class, <c>Object</c> or <c>Variant</c>, is discarded, and the name is bound by
+    /// the tiers below it (<see cref="ISymbolResolver.ResolveValueWithout"/>). <c>Left$(s, 2)</c> in a form is the library's <c>Left$</c>, and not the form's
+    /// <c>Left</c> position, a <c>Single</c>.
+    /// </para>
     /// </remarks>
     /// <param name="resolver">The resolver.</param>
     /// <param name="name">The name, with the type-declaration character it was written with.</param>
@@ -47,6 +59,11 @@ public static class SymbolResolverNameExtensions
     public static SymbolResolutionResult ResolveValue(this ISymbolResolver resolver, SimpleNameExpressionNode name, ScopeKind scope, Uri handle)
     {
         var bare = resolver.ResolveValue(name.IdentifierName, scope, handle);
+        if (IsDiscardedLeft(name, bare.Symbol))
+        {
+            bare = resolver.ResolveValueWithout(bare.Symbol!, handle);
+        }
+
         // a member of the standard library is the only one that declares twins; a referenced library's, and the workspace's declarations, are an answer as they stand.
         if (name.TypeHint is not { Length: > 0 } || bare.IsError || bare.IsResolved && !StandardLibrary.IsLibraryMember(bare.Symbol!))
         {
@@ -56,6 +73,24 @@ public static class SymbolResolverNameExtensions
         var written = resolver.ResolveValue(name.WrittenName, scope, handle);
         return written.IsUnbound ? bare : written;
     }
+
+    // MS-VBAL §5.6.10: the match of the name Left that an index expression of 2 arguments discards - a function or a subroutine with no parameter, or a
+    // property whose Property Get has none, of a declared type other than a specific class, Object or Variant. A subroutine has no declared type. The
+    // instance a member of a class is called on (its implicit Me parameter) is no parameter of the declaration.
+    private static bool IsDiscardedLeft(SimpleNameExpressionNode name, Symbol? match)
+        => name.IndexArgumentCount == 2
+            && string.Equals(name.IdentifierName, Tokens.Left, StringComparison.OrdinalIgnoreCase)
+            && match switch
+            {
+                VBProcedureMemberSymbol procedure => TakesNoArgument(procedure.Parameters),
+                VBReturningMemberSymbol member
+                    => TakesNoArgument(member.Parameters) && member.ResolvedType is not (VBClassType or VBObjectType or VBVariantType),
+                _ => false,
+            };
+
+    private static bool TakesNoArgument(ImmutableArray<VBParameterSymbol> parameters)
+        => parameters.IsDefaultOrEmpty
+            || parameters.All(parameter => parameter.Name == Tokens.Me && parameter.ParameterKind == ParameterKind.ImplicitByRef);
 
     /// <summary>
     /// Resolves a member written as <paramref name="member"/> of <paramref name="owner"/>, as <see cref="ISymbolResolver.ResolveMember"/> would.
