@@ -20,7 +20,7 @@ public enum VBBuildConfiguration
 
     /// <summary>
     /// <c>DEBUG</c> is <c>False</c>; a <c>Stop</c> statement ends the program as <c>End</c> does. The <c>Debug.*</c> calls run, unless the environment
-    /// drops them (<see cref="IRuntimeEnvironmentProfile.ReleaseDropsDebugStatements"/>).
+    /// drops them (<see cref="RuntimeEnvironmentProfile.ReleaseDropsDebugStatements"/>).
     /// </summary>
     Release = 1,
 }

@@ -151,18 +151,6 @@ public sealed class ExecutionPolicyTests
         Assert.AreEqual(ExecutionPolicyMode.Allow, profile.ExecutionPolicy.Automation.Mode);
     }
 
-    [TestMethod]
-    public void AProfileMadeOfAnotherProfile_HasItsPolicy()
-    {
-        var profile = RuntimeEnvironmentProfile.From(new SdkEnvironmentOptions
-        {
-            AllowAutomation = false,
-            ExecutionPolicy = new() { Registry = new() { Mode = ExecutionPolicyMode.Block, Audit = ExecutionAuditLevel.All } },
-        });
-
-        Assert.AreEqual(profile.ExecutionPolicy, RuntimeEnvironmentProfile.Of(new PolicyForwardingProfile(profile)).ExecutionPolicy);
-    }
-
 #pragma warning disable CS0618 // the obsolete switches, which read the policy
     [TestMethod]
     public void AProfilesAllowSwitches_SayWhatItsPolicyMakes()
@@ -177,47 +165,4 @@ public sealed class ExecutionPolicyTests
         Assert.IsFalse((profile with { AllowDllImports = true }).AllowDllImports, "a switch makes the policy stricter, never weaker");
     }
 #pragma warning restore CS0618
-
-    [TestMethod]
-    public void AProfileWithNoPolicyOfItsOwn_HasTheDefault_UnderItsAllowSettings()
-    {
-        IRuntimeEnvironmentProfile profile = new ForwardingProfile(RuntimeEnvironmentProfile.From(new SdkEnvironmentOptions
-        {
-            AllowDllImports = false,
-            ExecutionPolicy = new() { Registry = new() { Mode = ExecutionPolicyMode.Halt } },
-        }));
-
-        Assert.AreEqual(ExecutionPolicy.Default.Allowing(allowDllImports: false, allowAutomation: true), profile.ExecutionPolicy);
-    }
-
-    // a profile that is not a RuntimeEnvironmentProfile, which Of copies member by member; it has the interface's execution policy.
-#pragma warning disable CS0618 // the obsolete switches a profile still implements
-    private class ForwardingProfile(RuntimeEnvironmentProfile inner) : IRuntimeEnvironmentProfile
-    {
-        protected RuntimeEnvironmentProfile Inner => inner;
-        public bool Is64Bit => inner.Is64Bit;
-        public VBOperatingSystem OperatingSystem => inner.OperatingSystem;
-        public int Lcid => inner.Lcid;
-        public System.Globalization.CultureInfo Culture => inner.Culture;
-        public int AnsiCodePage => inner.AnsiCodePage;
-        public System.Text.Encoding AnsiEncoding => inner.AnsiEncoding;
-        public bool SupportsOptionCompareDatabase => inner.SupportsOptionCompareDatabase;
-        public SDK.Model.Symbols.OptionCompare DatabaseCompare => inner.DatabaseCompare;
-        public VBErlLineNumbering ErlLineNumbering => inner.ErlLineNumbering;
-        public VBErlAfterErrClear ErlAfterErrClear => inner.ErlAfterErrClear;
-        public SDK.Workspace.SupportedLanguage Language => inner.Language;
-        public bool AllowDllImports => inner.AllowDllImports;
-        public bool AllowAutomation => inner.AllowAutomation;
-        public VBExecutionEngine ExecutionEngine => inner.ExecutionEngine;
-        public VBBuildConfiguration Configuration => inner.Configuration;
-        public bool ReleaseDropsDebugStatements => inner.ReleaseDropsDebugStatements;
-        public bool LegacyRegistrySettings => inner.LegacyRegistrySettings;
-    }
-#pragma warning restore CS0618
-
-    // the same, with the execution policy of the profile it forwards to.
-    private sealed class PolicyForwardingProfile(RuntimeEnvironmentProfile inner) : ForwardingProfile(inner), IRuntimeEnvironmentProfile
-    {
-        public ExecutionPolicy ExecutionPolicy => Inner.ExecutionPolicy;
-    }
 }

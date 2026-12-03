@@ -472,7 +472,7 @@ public abstract class AppHost<TApp>() : IDisposable
                 sp.GetRequiredService<WorkspaceSettingsStore>()));
 
         services
-            .AddSingleton<IRuntimeEnvironmentProfile>(sp =>
+            .AddSingleton<RuntimeEnvironmentProfile>(sp =>
             {
                 var appOptions = sp.GetRequiredService<IOptions<SdkAppOptions>>().Value;
                 return RuntimeEnvironmentProfile.From(appOptions.Environment, appOptions.Workspace.SupportedLanguage);

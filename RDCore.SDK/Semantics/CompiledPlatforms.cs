@@ -11,11 +11,11 @@ namespace RDCore.SDK.Semantics;
 /// <remarks>
 /// <para>
 /// A platform is an operating system and a bitness, the two things that decide the values of <c>Win32</c>, <c>Win64</c>, <c>Mac</c>, <c>Linux</c> and
-/// <c>Is64BitEnv</c> (<see cref="PredefinedConditionalConstants.Of(IRuntimeEnvironmentProfile)"/>). Code outside any <c>#If</c> block is compiled on
+/// <c>Is64BitEnv</c> (<see cref="PredefinedConditionalConstants.Of(RuntimeEnvironmentProfile)"/>). Code outside any <c>#If</c> block is compiled on
 /// <see cref="All"/> of them; code in a branch is compiled on those where the conditions before it are false and its own is true. A constant that no
 /// platform decides (a project <c>#Const</c>, a module's own, <c>DEBUG</c>, <c>VBA7</c>) has the value it has in the session, on every platform; one
 /// that overrides a predefined constant overrides it on every platform too. The session's
-/// <see cref="IRuntimeEnvironmentProfile.Win64OnlySetOnWindows"/> holds on every platform: <c>Win64</c> is <c>1</c> on macOS unless it is set.
+/// <see cref="RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/> holds on every platform: <c>Win64</c> is <c>1</c> on macOS unless it is set.
 /// </para>
 /// <para>
 /// <c>Linux</c> is an RD-VBA addition, and so are the platforms it decides: MS-VBA runs on Windows and macOS only.
@@ -40,7 +40,7 @@ public enum CompiledPlatforms
     Windows64 = 1 << 1,
 
     /// <summary>
-    /// 64-bit macOS: <c>Mac</c> and <c>Is64BitEnv</c> are <c>1</c>, and <c>Win64</c> unless <see cref="IRuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>
+    /// 64-bit macOS: <c>Mac</c> and <c>Is64BitEnv</c> are <c>1</c>, and <c>Win64</c> unless <see cref="RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>
     /// is set.
     /// </summary>
     MacOS = 1 << 2,
@@ -68,7 +68,7 @@ public static class CompiledPlatformProfiles
 {
     /// <summary>
     /// Each platform, with the operating system and the bitness whose predefined constants it evaluates a <c>#If</c> condition with
-    /// (<see cref="PredefinedConditionalConstants.Of(IRuntimeEnvironmentProfile)"/>), in the order of the flags.
+    /// (<see cref="PredefinedConditionalConstants.Of(RuntimeEnvironmentProfile)"/>), in the order of the flags.
     /// </summary>
     /// <remarks>
     /// A host that states <see cref="DeclarationFact.CompiledOn"/> or <see cref="ExpressionFact.NativeCall"/> evaluates the module's <c>#If</c> conditions once

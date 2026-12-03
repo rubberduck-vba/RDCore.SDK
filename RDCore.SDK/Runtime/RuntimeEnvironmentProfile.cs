@@ -5,26 +5,57 @@ using System.Text;
 namespace RDCore.SDK.Runtime;
 
 /// <summary>
-/// The default <see cref="IRuntimeEnvironmentProfile"/> implementation.
+/// An immutable description of the host environment an execution session runs in: the facts VBA semantics depend on that are neither in the source nor
+/// derivable from it.
 /// </summary>
-/// <param name="Is64Bit">Whether the environment is 64-bit.</param>
-/// <param name="Lcid">The environment LCID; <c>0</c> for the invariant locale.</param>
-/// <param name="AnsiCodePage">The ANSI code page of the text of a file and of <c>Chr</c> / <c>Asc</c>.</param>
-/// <param name="SupportsOptionCompareDatabase">Whether <c>Option Compare Database</c> is supported.</param>
-/// <param name="DatabaseCompare">The comparison mode <c>Option Compare Database</c> stands for; <c>Text</c> unless said otherwise.</param>
-/// <param name="ErlLineNumbering">What <c>Erl</c> counts as a line; the document line unless said otherwise.</param>
+/// <remarks>
+/// Supplied by the environment host (from <c>appsettings.json</c>, overridable by the host). Design time and tests use <see cref="Default"/>.
+/// </remarks>
+/// <param name="Is64Bit">
+/// Whether the environment is 64-bit: the bitness of the environment host's process. It decides the width of <c>LongPtr</c>, the
+/// <c>Is64BitEnv</c> conditional-compilation constant, and <c>Win64</c> on the operating systems where it can be <c>1</c>.
+/// </param>
+/// <param name="Lcid">The environment LCID, which gives <see cref="Culture"/>; <c>0</c> for the invariant locale.</param>
+/// <param name="AnsiCodePage">
+/// The ANSI code page: what a character is as one or two bytes outside a <c>String</c>'s own data, in the text of a file and in the non-Unicode
+/// behaviour of <c>Chr</c> and <c>Asc</c>. A <c>Byte()</c> let-coerced to or from a <c>String</c> takes its UTF-16 data as it is, with no code page
+/// (<strong>MS-VBAL §5.5.1.2.6</strong>).
+/// </param>
+/// <param name="SupportsOptionCompareDatabase">Whether the host supports the <c>Option Compare Database</c> directive (Microsoft Access).</param>
+/// <param name="DatabaseCompare">
+/// The comparison mode <c>Option Compare Database</c> stands for, which MS-VBAL leaves unspecified (§5.2.1.1); <c>Text</c> unless said otherwise.
+/// </param>
+/// <param name="ErlLineNumbering">What <c>Erl</c> counts as the line a run-time error was raised at; the document line unless said otherwise.</param>
 /// <param name="AllowDllImports">Whether a <c>Declare</c>'d library import may be called; <c>true</c> unless said otherwise.</param>
 /// <param name="AllowAutomation">Whether a program may create and call the objects of a referenced library, a host application among them; <c>true</c> unless said otherwise.</param>
-/// <param name="SourceLanguage">The language the code is written in; RD-VBA unless said otherwise.</param>
-/// <param name="LegacyRegistrySettings">Whether the legacy settings members use the Windows Registry rather than the workspace application settings; <c>false</c> unless said otherwise.</param>
+/// <param name="SourceLanguage">
+/// The language the code is written in: what the environment is a dialect of, and so which symbols and statements exist; RD-VBA unless said otherwise
+/// (<see cref="Language"/>).
+/// </param>
+/// <param name="LegacyRegistrySettings">
+/// Whether the legacy settings members (<c>SaveSetting</c>, <c>GetSetting</c>, <c>GetAllSettings</c>, <c>DeleteSetting</c>) use the Windows Registry, as
+/// MS-VBA does, rather than the workspace application settings; <c>false</c> unless said otherwise. Only Windows has a registry: elsewhere the workspace
+/// application settings are used whatever this says (<strong>RD-VBAL §2.1.1</strong>).
+/// </param>
 /// <param name="RegionalSettings">The regional settings a number or a date is written by as a string, and a string read by as one; en-US (<see cref="Runtime.RegionalSettings.Default"/>) unless said otherwise.</param>
 /// <param name="ExecutionEngine">What runs the code of a program; <see cref="Server.Configuration.SdkEnvironmentOptions.DefaultExecutionEngine"/> unless said otherwise.</param>
-/// <param name="Configuration">Whether a program is built to be debugged or to be run; a debug build unless said otherwise.</param>
-/// <param name="ReleaseDropsDebugStatements">Whether a release build leaves out the <c>Debug</c> statements; <c>false</c> unless said otherwise.</param>
+/// <param name="Configuration">
+/// Whether a program is built to be debugged or to be run; a debug build unless said otherwise. It is the default of the built-in <c>DEBUG</c>
+/// conditional-compilation constant, which a project <c>#Const</c> or a command-line define overrides.
+/// </param>
+/// <param name="ReleaseDropsDebugStatements">
+/// Whether a release build leaves out every <c>Debug.Print</c> and <c>Debug.Assert</c>, their arguments unevaluated; <c>false</c> unless said otherwise.
+/// A debug build keeps them whatever this says.
+/// </param>
 /// <param name="ErlAfterErrClear">What <c>Err.Clear</c> does to the line <c>Erl</c> reports; it resets it unless said otherwise.</param>
-/// <param name="OperatingSystem">The operating system the environment runs on; Windows unless said otherwise (<see cref="Running"/> is the one this process runs on).</param>
+/// <param name="OperatingSystem">
+/// The operating system the environment runs on; Windows unless said otherwise (<see cref="Running"/> is the one this process runs on). It decides the
+/// built-in <c>Win32</c>, <c>Mac</c> and <c>Linux</c> conditional-compilation constants, and with <paramref name="Is64Bit"/>, <c>Win64</c>
+/// (<see cref="PredefinedConditionalConstants.Of(RuntimeEnvironmentProfile)"/>).
+/// </param>
 /// <param name="Win64OnlySetOnWindows">
-/// Whether <c>Win64</c> is <c>1</c> on 64-bit Windows only; <c>false</c> unless said otherwise, and then it is <c>1</c> on a 64-bit Mac too.
+/// Whether <c>Win64</c> is <c>1</c> on 64-bit Windows only; <c>false</c> unless said otherwise, and then it is <c>1</c> on a 64-bit Mac too, as in Excel
+/// for Mac. A condition on the bitness of the environment tests <c>Is64BitEnv</c>, which this does not change.
 /// </param>
 /// <param name="Policy">
 /// The execution policy; <see cref="Runtime.ExecutionPolicy.Default"/> unless said otherwise. <paramref name="AllowDllImports"/> and
@@ -48,7 +79,7 @@ public sealed record class RuntimeEnvironmentProfile(
     VBErlAfterErrClear ErlAfterErrClear = VBErlAfterErrClear.Reset,
     VBOperatingSystem OperatingSystem = VBOperatingSystem.Windows,
     bool Win64OnlySetOnWindows = false,
-    ExecutionPolicy? Policy = null) : IRuntimeEnvironmentProfile
+    ExecutionPolicy? Policy = null)
 {
     // the two switches as they were given, which the policy applies; the properties of the same names read the policy.
     private readonly bool _allowDllImports = AllowDllImports;
@@ -69,7 +100,15 @@ public sealed record class RuntimeEnvironmentProfile(
         }
     } = AnsiCodePage;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// The execution policy of the session: for each category of call that reaches outside the program, whether it is made, and whether the audit log
+    /// records it. It never changes while the session runs.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Policy"/>, or <see cref="Runtime.ExecutionPolicy.Default"/>, with the two switches applied (<see cref="Runtime.ExecutionPolicy.Allowing"/>):
+    /// where <see cref="AllowDllImports"/> or <see cref="AllowAutomation"/> was given as <see langword="false"/>, the rule of its category is at least
+    /// <see cref="ExecutionPolicyMode.Block"/>.
+    /// </remarks>
     public ExecutionPolicy ExecutionPolicy => (Policy ?? ExecutionPolicy.Default).Allowing(_allowDllImports, _allowAutomation);
 
     /// <summary>
@@ -105,17 +144,27 @@ public sealed record class RuntimeEnvironmentProfile(
         : global::System.OperatingSystem.IsLinux() ? VBOperatingSystem.Linux
         : VBOperatingSystem.Other;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// The regional settings of Let-coercion to and from <c>String</c> (<strong>MS-VBAL §5.5.1.2.4</strong>): a number or a date is written by them, and a
+    /// <c>String</c> read by them as a number or a date. The decimal, digit grouping and currency symbols, the Short Date and Long Time formats, and the
+    /// window of two-digit years are in; en-US unless the platform's configuration says otherwise.
+    /// </summary>
+    /// <remarks>
+    /// One source for both directions, as MS-VBA's is the machine's regional settings: a value written as text reads back as the same value.
+    /// </remarks>
     public RegionalSettings Regional => RegionalSettings ?? Runtime.RegionalSettings.Default;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// The language the code is written in: what the environment is a dialect of, and so which symbols and statements exist; RD-VBA unless
+    /// <see cref="SourceLanguage"/> says otherwise. It is not derivable from the source, which is why it is a fact of the environment.
+    /// </summary>
     public Workspace.SupportedLanguage Language => SourceLanguage ?? Workspace.SupportedLanguages.RDVBA;
 
     /// <summary>
     /// A 64-bit Windows, invariant-culture, Windows-1252, no-<c>Option Compare Database</c> profile for
     /// design-time and tests, whatever the operating system they run on.
     /// </summary>
-    public static IRuntimeEnvironmentProfile Default { get; } = new RuntimeEnvironmentProfile(
+    public static RuntimeEnvironmentProfile Default { get; } = new RuntimeEnvironmentProfile(
         Is64Bit: true,
         Lcid: 0,
         AnsiCodePage: 1252,
@@ -134,23 +183,13 @@ public sealed record class RuntimeEnvironmentProfile(
             options.ReleaseDropsDebugStatements, options.ErlAfterErrClear, Running, options.Win64OnlySetOnWindows, options.ExecutionPolicy.ToPolicy());
 
     /// <summary>
-    /// The profile <paramref name="environment"/> is, as a <see cref="RuntimeEnvironmentProfile"/>: itself when it is one, and otherwise one with each of its
-    /// properties, which a <c>with</c> expression can then change one of.
+    /// The <see cref="CultureInfo"/> of <see cref="Lcid"/>: what <c>Option Compare Text</c>, <c>Like</c>, case conversion and <c>Format$</c> given a format
+    /// go by.
     /// </summary>
-    /// <param name="environment">Any profile.</param>
-    public static RuntimeEnvironmentProfile Of(IRuntimeEnvironmentProfile environment)
-        // its policy has its two switches applied already, so they are given as true.
-        => environment as RuntimeEnvironmentProfile ?? new(
-            environment.Is64Bit, environment.Lcid, environment.AnsiCodePage, environment.SupportsOptionCompareDatabase, environment.DatabaseCompare,
-            environment.ErlLineNumbering, AllowDllImports: true, environment.Language, AllowAutomation: true, environment.LegacyRegistrySettings,
-            environment.Regional, environment.ExecutionEngine, environment.Configuration, environment.ReleaseDropsDebugStatements,
-            environment.ErlAfterErrClear, environment.OperatingSystem, environment.Win64OnlySetOnWindows, environment.ExecutionPolicy);
-
-    /// <inheritdoc/>
     /// <remarks>
     /// <para>
-    /// Not how a value is Let-coerced to or from a <c>String</c>: a number or a date is written and read by <see cref="Regional"/>
-    /// (<see cref="IRuntimeEnvironmentProfile.Culture"/>).
+    /// Not how a value is Let-coerced to or from a <c>String</c>: a number or a date is written and read by <see cref="Regional"/>, which is the
+    /// platform's and not the culture's, so that what <c>CStr</c> writes, <c>CDbl</c> and <c>CDate</c> read back.
     /// </para>
     /// <para>
     /// The culture is found on the first read and held: the profile's <see cref="Lcid"/> never changes, so every read gives the culture of that
@@ -188,7 +227,10 @@ public sealed record class RuntimeEnvironmentProfile(
         private sealed record Held(int Lcid, CultureInfo Culture);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// The <see cref="Encoding"/> of <see cref="AnsiCodePage"/>: the one encoding the session's files and the standard library's character codes share, so
+    /// that the two cannot disagree about what a byte is.
+    /// </summary>
     /// <remarks>The encoding <see cref="CodePageEncoding.Of"/> has for <see cref="AnsiCodePage"/>.</remarks>
     public Encoding AnsiEncoding { get; private set; } = CodePageEncoding.Of(AnsiCodePage);
 }

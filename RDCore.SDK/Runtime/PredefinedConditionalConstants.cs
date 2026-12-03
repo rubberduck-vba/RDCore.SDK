@@ -35,13 +35,13 @@ public static class PredefinedConditionalConstants
 
     /// <summary>
     /// The name of MS-VBA's <c>Win64</c>: <c>1</c> on 64-bit Windows and, as in Excel for Mac, on a 64-bit Mac, unless the environment sets it on Windows
-    /// only (<see cref="IRuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>). A condition on the bitness of the environment tests <see cref="Is64BitEnv"/>.
+    /// only (<see cref="RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>). A condition on the bitness of the environment tests <see cref="Is64BitEnv"/>.
     /// </summary>
     public const string Win64 = "Win64";
 
     /// <summary>
     /// The name of RD-VBA's bitness test: <c>1</c> in a 64-bit environment, whatever its operating system, as
-    /// <see cref="IRuntimeEnvironmentProfile.Is64Bit"/> says.
+    /// <see cref="RuntimeEnvironmentProfile.Is64Bit"/> says.
     /// </summary>
     public const string Is64BitEnv = "Is64BitEnv";
 
@@ -80,17 +80,17 @@ public static class PredefinedConditionalConstants
     /// The name and the value of each constant the environment defines, in the order they are defined.
     /// </summary>
     /// <param name="environment">
-    /// The environment: its operating system, its bitness, its build configuration and <see cref="IRuntimeEnvironmentProfile.Win64OnlySetOnWindows"/> decide
+    /// The environment: its operating system, its bitness, its build configuration and <see cref="RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/> decide
     /// the values.
     /// </param>
     /// <returns>
     /// <list type="table">
     /// <listheader><term>Constant</term><description>Is <c>1</c></description></listheader>
-    /// <item><term><c>DEBUG</c></term><description>In a debug build (<see cref="IRuntimeEnvironmentProfile.Configuration"/>). RD-VBA's own.</description></item>
+    /// <item><term><c>DEBUG</c></term><description>In a debug build (<see cref="RuntimeEnvironmentProfile.Configuration"/>). RD-VBA's own.</description></item>
     /// <item><term><c>Win16</c></term><description>Never.</description></item>
     /// <item><term><c>Win32</c></term><description>On Windows, 32-bit or 64-bit: the Win32 API is there.</description></item>
     /// <item><term><c>Win64</c></term><description>
-    /// On 64-bit Windows, and on a 64-bit Mac as in Excel for Mac; on 64-bit Windows only when <see cref="IRuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>
+    /// On 64-bit Windows, and on a 64-bit Mac as in Excel for Mac; on 64-bit Windows only when <see cref="RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>
     /// is <see langword="true"/>.
     /// </description></item>
     /// <item><term><c>Mac</c></term><description>On macOS.</description></item>
@@ -100,7 +100,7 @@ public static class PredefinedConditionalConstants
     /// <item><term><c>VBA7</c></term><description>Always.</description></item>
     /// </list>
     /// </returns>
-    public static IReadOnlyList<(string Name, short Value)> Of(IRuntimeEnvironmentProfile environment)
+    public static IReadOnlyList<(string Name, short Value)> Of(RuntimeEnvironmentProfile environment)
     {
         var os = environment.OperatingSystem;
         var is64Bit = environment.Is64Bit;

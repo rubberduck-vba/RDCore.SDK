@@ -198,7 +198,7 @@ public sealed record class ModuleSemanticModel(
 
     /// <summary>
     /// Whether <c>Win64</c> is <c>1</c> on 64-bit Windows only in the host's sessions
-    /// (<see cref="SDK.Runtime.Abstract.Execution.IRuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>): the one value of the installation, as the host
+    /// (<see cref="SDK.Runtime.RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>): the one value of the installation, as the host
     /// states it. <see langword="false"/> when the host does not say.
     /// </summary>
     public bool Win64OnlySetOnWindows { get; init; }
