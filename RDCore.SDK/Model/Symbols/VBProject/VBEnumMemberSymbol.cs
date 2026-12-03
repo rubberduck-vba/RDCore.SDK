@@ -26,16 +26,3 @@ public sealed record class VBEnumMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, 
     /// </remarks>
     protected override string? UriSuffix => SymbolUri.EnumSuffix;
 }
-
-/// <summary>
-/// Represents an <c>Enum</c> type declaration symbol.
-/// </summary>
-/// <param name="Scope">The allocation scope of the symbol.</param>
-/// <param name="WorkspaceRoot">The workspace root for this symbol. For an external project or library, this should be different than the user's project workspace.</param>
-/// <param name="Name">The identifier name of the symbol.</param>
-/// <param name="Kind">Describes the kind (category) of symbol for the LSP client.</param>
-/// <param name="ResolvedType">The resolved <c>VBType</c> of the symbol, if available. <c>VBUnknownType</c> unless specified otherwise.</param>
-/// <param name="ParentUri">The <c>Uri</c> of the parent symbol.</param>
-public sealed record class UnboundVBEnumMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, ScopeKind Scope, SymbolKindExt Kind, VBType ResolvedType)
-    : UnboundVBTypeMemberSymbol(WorkspaceRoot, ParentUri, Name, Scope, Kind, ResolvedType)
-{ }

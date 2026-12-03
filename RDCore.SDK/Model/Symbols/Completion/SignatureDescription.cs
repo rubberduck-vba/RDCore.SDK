@@ -214,17 +214,10 @@ public sealed partial record class SignatureDescription(string Label, IReadOnlyL
                 : (parameter.Name, $"{Modifiers(parameter.IsOptional, parameter.ParameterKind)}{parameter.Name} As {parameter.ResolvedType.Name}", false,
                     parameter.GetProperty(SymbolProperties.DocString), parameter.ResolvedType, parameter.IsOptional));
 
-        IEnumerable<(string, string, bool, string?, VBType?, bool)> Unbound(IEnumerable<UnboundVBParameterSymbol> parameters)
-            => parameters.Where(parameter => !IsMe(parameter.Name, parameter.ParameterKind)).Select(parameter =>
-                (parameter.Name, $"{Modifiers(parameter.IsOptional, parameter.ParameterKind)}{parameter.Name} As {parameter.ResolvedType.Name}", false,
-                    parameter.GetProperty(SymbolProperties.DocString), (VBType?)parameter.ResolvedType, parameter.IsOptional));
-
         return symbol switch
         {
             VBReturningMemberSymbol member => Bound(member.Parameters),
             VBProcedureMemberSymbol member => Bound(member.Parameters),
-            UnboundVBReturningMemberSymbol member => Unbound(member.Parameters),
-            UnboundVBProcedureMemberSymbol member => Unbound(member.Parameters),
             _ => [],
         };
     }

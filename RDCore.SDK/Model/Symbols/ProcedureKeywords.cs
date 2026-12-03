@@ -46,11 +46,11 @@ public static class ProcedureKeywords
     public static string? Of(Symbol symbol) => symbol switch
     {
         VBExternalSubMemberSymbol or VBExternalFunctionMemberSymbol => null,
-        VBPropertyGetMemberSymbol or UnboundVBPropertyGetMemberSymbol => PropertyGet,
-        VBPropertyLetMemberSymbol or UnboundVBPropertyLetMemberSymbol => PropertyLet,
-        VBPropertySetMemberSymbol or UnboundVBPropertySetMemberSymbol => PropertySet,
-        VBFunctionMemberSymbol or UnboundVBFunctionMemberSymbol => Tokens.Function,
-        VBProcedureMemberSymbol or UnboundVBProcedureMemberSymbol => Tokens.Sub,
+        VBPropertyGetMemberSymbol => PropertyGet,
+        VBPropertyLetMemberSymbol => PropertyLet,
+        VBPropertySetMemberSymbol => PropertySet,
+        VBFunctionMemberSymbol => Tokens.Function,
+        VBProcedureMemberSymbol => Tokens.Sub,
         _ => null,
     };
 }

@@ -959,7 +959,7 @@ public static class CompletionCandidates
     private static bool IsValueName(Symbol symbol, LexicalScopeKind scope)
         => IsWritable(symbol)
             && !IsHidden(symbol)
-            && symbol is not (VBClassModuleSymbol or VBUserDefinedTypeMemberSymbol or UnboundVBUserDefinedTypeMemberSymbol or PrecompilerConstantSymbol)
+            && symbol is not (VBClassModuleSymbol or VBUserDefinedTypeMemberSymbol or PrecompilerConstantSymbol)
             && symbol.Kind is not (SymbolKindExt.Class or SymbolKindExt.Interface or SymbolKindExt.UserDefinedType or SymbolKindExt.Event or SymbolKindExt.LineLabel
                 or SymbolKindExt.Attribute or SymbolKindExt.Directive or SymbolKindExt.Operator or SymbolKindExt.Ignored)
             // a module's Private members are its own, and the tree places them in its scope alone; what the global scope has of a library is its public face.
@@ -979,7 +979,7 @@ public static class CompletionCandidates
             return isClass && (!symbol.TryGetProperty(SymbolProperties.Creatable, out var canCreate) || canCreate);
         }
 
-        return isClass || symbol is VBUserDefinedTypeMemberSymbol or UnboundVBUserDefinedTypeMemberSymbol or VBEnumMemberSymbol or UnboundVBEnumMemberSymbol
+        return isClass || symbol is VBUserDefinedTypeMemberSymbol or VBEnumMemberSymbol
             || symbol.Kind is SymbolKindExt.UserDefinedType or SymbolKindExt.Enum;
     }
 
@@ -1033,7 +1033,7 @@ public static class CompletionCandidates
         VBClassModuleSymbol => CompletionItemKind.Class,
         VBModuleSymbol => CompletionItemKind.Module,
         VBPredeclaredInstanceSymbol => CompletionItemKind.Variable,
-        VBParameterSymbol or UnboundVBParameterSymbol => CompletionItemKind.Variable,
+        VBParameterSymbol => CompletionItemKind.Variable,
         _ => symbol.Kind switch
         {
             SymbolKindExt.Module => CompletionItemKind.Module,

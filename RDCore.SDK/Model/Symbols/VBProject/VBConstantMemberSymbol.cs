@@ -27,14 +27,3 @@ namespace RDCore.SDK.Model.Symbols.VBProject;
 /// </param>
 public sealed record class VBConstantMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, ScopeKind Scope, VBType ResolvedType, SourceRange Range, SourceRange SelectionRange, AccessModifier AccessModifier, ExpressionNode? Value = null)
     : VBReturningMemberSymbol(WorkspaceRoot, ParentUri, Name, Scope, SymbolKindExt.Constant, ResolvedType, Range, SelectionRange, AccessModifier) { }
-
-/// <summary>
-/// A library-provided <c>Const</c> declaration that is not bound to a workspace document location.
-/// </summary>
-/// <param name="WorkspaceRoot">The workspace root for this symbol. For an external project or library, this should be different than the user's project workspace.</param>
-/// <param name="ParentUri">The <c>Uri</c> of the parent symbol.</param>
-/// <param name="Name">The identifier name of the symbol.</param>
-/// <param name="Scope">The allocation scope of the symbol.</param>
-/// <param name="ResolvedType">The resolved <see cref="VBType"/> of the constant. Use <see cref="VBUnknownType"/> if the type isn't resolved yet.</param>
-public sealed record class UnboundVBConstantMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, ScopeKind Scope, VBType ResolvedType)
-    : UnboundVBReturningMemberSymbol(WorkspaceRoot, ParentUri, Name, Scope, SymbolKindExt.Constant, ResolvedType) { }

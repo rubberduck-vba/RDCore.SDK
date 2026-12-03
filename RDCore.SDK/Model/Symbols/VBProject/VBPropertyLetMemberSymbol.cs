@@ -26,16 +26,3 @@ public sealed record class VBPropertyLetMemberSymbol(Uri WorkspaceRoot, Uri Pare
     /// </remarks>
     protected override string? UriSuffix => SymbolUri.LetSuffix;
 }
-
-/// <summary>
-/// Represents an unbound <c>Property Let</c> procedure member declaration symbol.
-/// </summary>
-/// <param name="WorkspaceRoot">The workspace root for this symbol. For an external project or library, this should be different than the user's project workspace.</param>
-/// <param name="ParentUri">The <c>Uri</c> of the parent symbol.</param>
-/// <param name="Name">The identifier name of the symbol.</param>
-/// <param name="Scope">The allocation scope of the symbol.</param>
-/// <param name="Kind">Describes the kind (category) of symbol for the LSP client.</param>
-/// <param name="ResolvedType">The resolved <c>VBType</c> of this member. <c>VBUnknownType</c> when the type is not resolved.</param>
-public sealed record class UnboundVBPropertyLetMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, ScopeKind Scope, SymbolKindExt Kind, VBType ResolvedType)
-    : UnboundVBProcedureMemberSymbol(WorkspaceRoot, ParentUri, Name, Scope, Kind, ResolvedType), IVBPropertyMemberSymbol
-{ }

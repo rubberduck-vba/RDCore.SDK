@@ -37,24 +37,3 @@ public abstract record class VBReturningMemberSymbol(Uri WorkspaceRoot, Uri Pare
     /// </summary>
     public ImmutableArray<BoundTypedSymbol> Locals { get; init; } = [];
 }
-
-/// <summary>
-/// An <c>UnboundVBTypeMemberSymbol</c> that resolves a <c>VBType</c> at compile-time and returns a <c>VBTypedValue</c> at run-time.
-/// </summary>
-/// <remarks>
-/// A <em>returning member</em> is any type member symbol that statically evaluates to a representable <c>VBType</c>.
-/// </remarks>
-/// <param name="Scope">The allocation scope of the symbol.</param>
-/// <param name="WorkspaceRoot">The workspace root for this symbol. For an external project or library, this should be different than the user's project workspace.</param>
-/// <param name="Name">The identifier name of the symbol.</param>
-/// <param name="Kind">Describes the kind (category) of symbol for the LSP client.</param>
-/// <param name="ParentUri">The <c>Uri</c> of the parent symbol.</param>
-/// <param name="ResolvedType">The resolved <c>VBType</c> of this member. Use <c>VBUnknownType</c> if the type isn't resolved yet.</param>
-public abstract record class UnboundVBReturningMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, ScopeKind Scope, SymbolKindExt Kind, VBType ResolvedType)
-    : UnboundVBTypeMemberSymbol(WorkspaceRoot, ParentUri, Name, Scope, Kind, ResolvedType) 
-{
-    /// <summary>
-    /// An <em>immutable array</em> containing the parameters of this unbound procedure member.
-    /// </summary>
-    public ImmutableArray<UnboundVBParameterSymbol> Parameters { get; init; } = [];
-}

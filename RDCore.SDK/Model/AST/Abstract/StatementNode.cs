@@ -12,4 +12,4 @@ namespace RDCore.SDK.Model.AST.Abstract;
 /// <param name="Inputs">The <em>inputs</em> of the executable statement; expressions evaluated immediately before the call.</param>
 [JsonConverter(typeof(SyntaxNodeSubtypeJsonConverter<StatementNode>))]
 public abstract record class StatementNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ImmutableArray<SyntaxNode> Inputs)
-    : SyntaxNode(Identity, SourceLocation, [.. Inputs]), IExecutableNode;
+    : SyntaxNode(Identity, SourceLocation, [.. Inputs]);

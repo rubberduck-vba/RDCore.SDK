@@ -12,4 +12,4 @@ namespace RDCore.SDK.Model.AST.Abstract;
 /// <param name="Inputs">The operands of the expression: its child syntax nodes.</param>
 [JsonConverter(typeof(SyntaxNodeSubtypeJsonConverter<ExpressionNode>))]
 public abstract record class ExpressionNode(SyntaxNodeId Identity, SourceLocation Location, ImmutableArray<SyntaxNode> Inputs)
-    : SyntaxNode(Identity, Location, [.. Inputs.Cast<SyntaxNode>()]), IExecutableNode;
+    : SyntaxNode(Identity, Location, [.. Inputs.Cast<SyntaxNode>()]);

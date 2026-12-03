@@ -19,13 +19,3 @@ namespace RDCore.SDK.Model.Symbols.VBProject;
 /// <param name="AccessModifier">The access modifier specified for this symbol. Use <c>AccessModifier.Implicit</c> if none is specified.</param>
 public sealed record class VBUserDefinedTypeFieldSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, VBType ResolvedType, SourceRange Range, SourceRange SelectionRange, AccessModifier AccessModifier)
     : VBReturningMemberSymbol(WorkspaceRoot, ParentUri, Name, ScopeKind.Instance, SymbolKindExt.Field, ResolvedType, Range, SelectionRange, AccessModifier) { }
-
-/// <summary>
-/// Represents an unbound field of a user-defined <c>Type</c> declaration.
-/// </summary>
-/// <param name="WorkspaceRoot">The workspace root for this symbol. For an external project or library, this should be different than the user's project workspace.</param>
-/// <param name="ParentUri">The <c>Uri</c> of the enclosing user-defined-type symbol.</param>
-/// <param name="Name">The identifier name of the field.</param>
-/// <param name="ResolvedType">The resolved <c>VBType</c> of this field. Use <c>VBUnknownType</c> if the type isn't resolved yet.</param>
-public sealed record class UnboundVBUserDefinedTypeFieldSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, VBType ResolvedType)
-    : UnboundVBReturningMemberSymbol(WorkspaceRoot, ParentUri, Name, ScopeKind.Instance, SymbolKindExt.Field, ResolvedType) { }

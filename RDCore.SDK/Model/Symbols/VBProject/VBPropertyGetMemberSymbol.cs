@@ -16,13 +16,3 @@ namespace RDCore.SDK.Model.Symbols.VBProject;
 /// <param name="AccessModifier">The access modifier specified for this symbol.</param>
 public sealed record class VBPropertyGetMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, ScopeKind Scope, string Name, SourceRange Range, SourceRange SelectionRange, AccessModifier AccessModifier) 
     : VBReturningMemberSymbol(WorkspaceRoot, ParentUri, Name, Scope, SymbolKindExt.Property, VBUnknownType.TypeInfo, Range, SelectionRange, AccessModifier), IVBPropertyMemberSymbol { }
-
-/// <summary>
-/// Represents a <c>Property Get</c> procedure declaration.
-/// </summary>
-/// <param name="Scope">The allocation scope of the symbol.</param>
-/// <param name="WorkspaceRoot">The workspace root for this symbol. For an external project or library, this should be different than the user's project workspace.</param>
-/// <param name="Name">The identifier name of the symbol.</param>
-/// <param name="ParentUri">The <c>Uri</c> of the parent symbol.</param>
-public sealed record class UnboundVBPropertyGetMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, ScopeKind Scope, string Name)
-    : UnboundVBReturningMemberSymbol(WorkspaceRoot, ParentUri, Name, Scope, SymbolKindExt.Property, VBUnknownType.TypeInfo), IVBPropertyMemberSymbol { }
