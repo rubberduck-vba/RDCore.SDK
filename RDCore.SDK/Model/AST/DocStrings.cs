@@ -1,3 +1,4 @@
+using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Directives;
@@ -61,7 +62,8 @@ public static class DocStrings
     /// <remarks>
     /// A module annotation binds in the module's declarations section (<strong>RD-VBAL §3.0.1.1</strong>): one written after the start of the module's
     /// first procedure does not describe the module. One written on the line right above that procedure still does, because <c>@ModuleDescription</c>
-    /// binds to a module only. In a tree that holds the nodes of several files, each annotation is in the declarations section of its own file.
+    /// annotates a module only, and an annotation has one target (<see cref="Annotations"/>). In a tree that holds the nodes of several files, each
+    /// annotation is in the declarations section of its own file.
     /// <para>
     /// The module of a block of a file also binds the annotations on the comment lines directly above its header
     /// (<see cref="Annotations.GetHeaderAnnotations"/>). A <c>'@Description</c> there describes the block's module, as one above a member describes the
@@ -80,8 +82,10 @@ public static class DocStrings
             return attribute;
         }
 
+        // read by name where each one binds to the module: a '@ModuleDescription anywhere in the declarations section, and a '@Description above the header,
+        // which is in no declaration's place.
         var header = parse.GetHeaderAnnotations();
-        return parse.GetModuleAnnotations().FirstOrDefault(annotation
+        return parse.InDeclarationsSection().FirstOrDefault(annotation
             => (annotation.IsNamed(ModuleDescriptionAnnotation) || (annotation.IsNamed(MemberDescriptionAnnotation) && header.Contains(annotation)))
                 && TextOf(annotation) is not null);
     }
@@ -136,15 +140,17 @@ public static class DocStrings
             {
                 foreach (var child in file.OrderBy(child => child.SourceLocation.Range.Start))
                 {
-                    (string? Name, string? Annotation) declared = child switch
+                    (string? Name, string? Annotation) declared = (child, Annotations.TargetOf(child)) switch
                     {
-                        MemberDeclarationNode member => (member.Name, MemberDescriptionAnnotation),
-                        VariableDeclarationNode variable => (variable.Name, VariableDescriptionAnnotation),
+                        (MemberDeclarationNode member, AnnotationTargets.Member) => (member.Name, MemberDescriptionAnnotation),
+                        (MemberDeclarationNode member, AnnotationTargets.Variable) => (member.Name, VariableDescriptionAnnotation),
+                        (VariableDeclarationNode variable, _) => (variable.Name, VariableDescriptionAnnotation),
                         _ => (null, null),
                     };
 
+                    // read by name where each one binds to the declaration: a '@Description annotates a member, and a '@VariableDescription a variable.
                     if (declared is ({ } name, { } annotationName) && !described.ContainsKey(name)
-                        && parse.GetAnnotations(child).Select(annotation => annotation.IsNamed(annotationName) ? TextOf(annotation) : null)
+                        && parse.AnnotationsAbove(child).Select(annotation => annotation.IsNamed(annotationName) ? TextOf(annotation) : null)
                             .FirstOrDefault(text => text is not null) is { } text)
                     {
                         described[name] = text;

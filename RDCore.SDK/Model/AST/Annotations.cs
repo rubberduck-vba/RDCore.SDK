@@ -1,3 +1,4 @@
+using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Expressions;
@@ -8,45 +9,68 @@ using System.Runtime.CompilerServices;
 namespace RDCore.SDK.Model.AST;
 
 /// <summary>
-/// The comment annotations of a parsed module (<strong>RD-VBAL §3.0.1.1</strong>), bound to the module and to its declarations by the binding rules of
-/// annotations that target a module or a member.
+/// The comment annotations of a parsed module (<strong>RD-VBAL §3.0.1.1</strong>), each bound to its one target: the module, or the declaration it is
+/// written above.
 /// </summary>
 /// <remarks>
 /// An annotation is trivia (<see cref="ModuleParseResult.Trivia"/>), which no node of the tree holds, so these readers take the whole parse. For a file that
 /// has blocks, they take the parse of one module (<see cref="Workspace.RDCoreDocument.ParseOf"/>), which holds that module's trivia alone.
 /// <para>
-/// Which annotations a consumer reads, and what they mean, is the consumer's: the core reads <c>'@Description</c> (<see cref="DocStrings"/>), and an
-/// extension or a framework reads annotations of its own. The consumer knows each annotation's target, so it reads a module annotation of the module and a
-/// member annotation of a declaration. One annotation can be a candidate for both: written on the last line of the declarations section, right above the
-/// first procedure, it is in the declarations section and immediately above that procedure.
+/// Where an annotation is written says what it can annotate: the module, in the module's declarations section or above a block's header; a member, directly
+/// above the declaration of a procedure, a <c>Declare</c> or an <c>Event</c>; a variable or a constant, directly above one of the module's. Written on the
+/// last lines of the declarations section, directly above the first procedure or above a variable, an annotation could annotate the module or that
+/// declaration. An annotation has one target, never two, so what the annotation is decides: the catalogue says what each one annotates
+/// (<see cref="AnnotationDeclaration.Targets"/>).
+/// </para>
+/// <list type="bullet">
+/// <item>
+/// An annotation the catalogue declares binds to the declaration it is written above when it annotates that kind of declaration, else to the module when it
+/// is written where it can annotate the module and it annotates modules, else to nothing: written where its target is not, it is misplaced.
+/// <c>'@Folder</c> right above the first procedure is the module's, and <c>'@Description</c> there is the procedure's.
+/// </item>
+/// <item>
+/// An annotation the catalogue does not declare binds to the declaration it is written above, else to the module. An annotation on the last line of the
+/// declarations section binds to the first procedure "instead of the module itself" (<strong>RD-VBAL §3.0.1.1</strong>): the declaration is the nearer
+/// target.
+/// </item>
+/// </list>
+/// <para>
+/// Directly above an <c>Enum</c>, a <c>Type</c> or a statement that declares nothing (<c>Option Explicit</c>), an annotation annotates no declaration:
+/// written in the declarations section, it is the module's.
 /// </para>
 /// </remarks>
 public static class Annotations
 {
     /// <summary>
-    /// The annotations written in the module's declarations section, in the order they are written: the annotations that can bind to the module.
+    /// The annotations of the module: those written in its declarations section that bind to it, in the order they are written.
     /// </summary>
     /// <param name="parse">The module's parse.</param>
+    /// <param name="catalogue">The annotations the platform knows, which say what each annotation annotates.</param>
     /// <returns>
-    /// Each annotation that no procedure of its file starts at or before; empty when the module has no tree. In a tree that holds the nodes of several
-    /// files, each annotation is in the declarations section of its own file, as each node's <see cref="Source.SourceLocation.Uri"/> says.
+    /// Each annotation that no procedure of its file starts at or before, and that binds to the module rather than to the declaration it is written above
+    /// (<see cref="Annotations"/>); empty when the module has no tree. In a tree that holds the nodes of several files, each annotation is in the
+    /// declarations section of its own file, as each node's <see cref="Source.SourceLocation.Uri"/> says.
     /// </returns>
     /// <remarks>
     /// The module of a block of a file (<see cref="BlockModule"/>) has module annotations outside it too: those on the comment lines directly above its
     /// header (<see cref="GetHeaderAnnotations"/>), which its parse holds (<see cref="Workspace.RDCoreDocument.ParseOf"/>). They come first, as they are
     /// written first, and they are never a member's.
     /// </remarks>
-    public static ImmutableArray<AnnotationTriviaNode> GetModuleAnnotations(this ModuleParseResult parse)
+    /// <exception cref="ArgumentNullException"><paramref name="catalogue"/> is <see langword="null"/>.</exception>
+    public static ImmutableArray<AnnotationTriviaNode> GetModuleAnnotations(this ModuleParseResult parse, AnnotationCatalogue catalogue)
     {
-        if (parse.SyntaxTree is not { } module)
-        {
-            return [];
-        }
-
-        var procedures = module.Children.OfType<MemberDeclarationNode>().Where(IsProcedure).Select(procedure => procedure.SourceLocation).ToArray();
-        return [.. parse.Trivia.OfType<AnnotationTriviaNode>().Where(annotation => !procedures.Any(procedure => procedure.Uri == annotation.SourceLocation.Uri
-            && procedure.Range.Start <= annotation.SourceLocation.Range.Start))];
+        ArgumentNullException.ThrowIfNull(catalogue);
+        var places = PlacesOf(parse);
+        return [.. places.InDeclarationsSection.Where(annotation
+            => TargetOf(annotation, places.Below.GetValueOrDefault(annotation), inDeclarationsSection: true, catalogue) is AnnotationTargets.Module)];
     }
+
+    /// <summary>
+    /// The annotations written in the module's declarations section, in the order they are written: the ones that can annotate the module, whether or not
+    /// they do (<see cref="GetModuleAnnotations"/>).
+    /// </summary>
+    /// <param name="parse">The module's parse.</param>
+    internal static ImmutableArray<AnnotationTriviaNode> InDeclarationsSection(this ModuleParseResult parse) => PlacesOf(parse).InDeclarationsSection;
 
     /// <summary>
     /// The annotations written on the comment lines directly above the header of a block's module (<c>Class Name</c>, <c>Module Name</c>), in the order
@@ -70,24 +94,74 @@ public static class Annotations
     }
 
     /// <summary>
-    /// The annotations written immediately above a declaration of the module, in the order they are written: the annotations that can bind to it as a member.
+    /// The annotations of a declaration of the module: those written immediately above it that bind to it, in the order they are written.
     /// </summary>
     /// <param name="parse">The module's parse.</param>
     /// <param name="declaration">
     /// A declaration of the module's tree: one of the children of its <see cref="ModuleNode"/>, such as a <see cref="MemberDeclarationNode"/> or a
     /// <see cref="VariableDeclarationNode"/>.
     /// </param>
+    /// <param name="catalogue">The annotations the platform knows, which say what each annotation annotates.</param>
     /// <returns>
     /// The annotations on the comment lines that end on the line before the declaration's first line, with no blank line, no code and no directive written
-    /// between them, and no code before the comment on its line. Empty for a node that is not a child of the module's tree, and for a variable declared after
-    /// another in one statement (<c>b</c> of <c>Dim a, b</c>), which has no lines above it of its own.
+    /// between them, and no code before the comment on its line, that bind to the declaration rather than to the module (<see cref="Annotations"/>). Empty
+    /// for a node that is not a child of the module's tree; for an <c>Enum</c>, a <c>Type</c> and a statement that declares nothing, which no annotation
+    /// annotates; and for a variable declared after another in one statement (<c>b</c> of <c>Dim a, b</c>), which has no lines above it of its own.
     /// </returns>
     /// <remarks>
     /// In a tree that holds the nodes of several files, an annotation and a declaration match only in one file, as each node's
     /// <see cref="Source.SourceLocation.Uri"/> says.
     /// </remarks>
-    public static ImmutableArray<AnnotationTriviaNode> GetAnnotations(this ModuleParseResult parse, SyntaxNode declaration)
-        => AnnotationsAbove(parse).TryGetValue(declaration, out var annotations) ? annotations : [];
+    /// <exception cref="ArgumentNullException"><paramref name="catalogue"/> is <see langword="null"/>.</exception>
+    public static ImmutableArray<AnnotationTriviaNode> GetAnnotations(this ModuleParseResult parse, SyntaxNode declaration, AnnotationCatalogue catalogue)
+    {
+        ArgumentNullException.ThrowIfNull(catalogue);
+        var places = PlacesOf(parse);
+        return TargetOf(declaration) is var below and not AnnotationTargets.None
+            ? [.. AnnotationsAbove(parse, declaration).Where(annotation
+                => TargetOf(annotation, below, places.InSection.Contains(annotation), catalogue) == below)]
+            : [];
+    }
+
+    /// <summary>
+    /// The annotations written immediately above a declaration of the module, in the order they are written: the ones that can annotate it, whether or not
+    /// they do (<see cref="GetAnnotations"/>).
+    /// </summary>
+    /// <param name="parse">The module's parse.</param>
+    /// <param name="declaration">A child of the module's tree.</param>
+    internal static ImmutableArray<AnnotationTriviaNode> AnnotationsAbove(this ModuleParseResult parse, SyntaxNode declaration)
+        => PlacesOf(parse).Above.TryGetValue(declaration, out var annotations) ? annotations : [];
+
+    /// <summary>
+    /// What an annotation written directly above a child of a module's tree can annotate there: <see cref="AnnotationTargets.Member"/> above a procedure, a
+    /// <c>Declare</c> or an <c>Event</c>; <see cref="AnnotationTargets.Variable"/> above a variable or a constant of the module; and
+    /// <see cref="AnnotationTargets.None"/> above an <c>Enum</c>, a <c>Type</c> or a statement that declares nothing.
+    /// </summary>
+    /// <param name="declaration">A child of the module's tree.</param>
+    internal static AnnotationTargets TargetOf(SyntaxNode declaration) => declaration switch
+    {
+        MemberDeclarationNode { MemberKind: MemberKind.ModuleField } or VariableDeclarationNode or ConstantDeclarationNode => AnnotationTargets.Variable,
+        MemberDeclarationNode { MemberKind: MemberKind.Enum or MemberKind.UserDefinedType or MemberKind.UserDefinedTypeField } => AnnotationTargets.None,
+        MemberDeclarationNode => AnnotationTargets.Member,
+        _ => AnnotationTargets.None,
+    };
+
+    // the one target of an annotation written above a declaration of a kind (none, when it is above none), in the declarations section or not: the
+    // declaration when the annotation annotates its kind, else the module when the annotation annotates modules and is written in the declarations section,
+    // else nothing. An annotation the catalogue does not declare annotates the nearer of the two (RD-VBAL 3.0.1.1).
+    private static AnnotationTargets TargetOf(
+        AnnotationTriviaNode annotation, AnnotationTargets below, bool inDeclarationsSection, AnnotationCatalogue catalogue)
+    {
+        var declared = catalogue.Find(annotation.Name)?.Targets;
+        if (below is not AnnotationTargets.None && (declared is null || declared.Value.HasFlag(below)))
+        {
+            return below;
+        }
+
+        return inDeclarationsSection && (declared is null || declared.Value.HasFlag(AnnotationTargets.Module))
+            ? AnnotationTargets.Module
+            : AnnotationTargets.None;
+    }
 
     /// <summary>
     /// The value of a string literal argument of the annotation: <c>"/orders"</c> of <c>'@HttpGet("/orders")</c>.
@@ -130,59 +204,92 @@ public static class Annotations
     /// <returns><see langword="true"/> when the annotation's <see cref="AnnotationTriviaNode.Name"/> is the name in any case.</returns>
     public static bool IsNamed(this AnnotationTriviaNode annotation, string name) => string.Equals(annotation.Name, name, StringComparison.OrdinalIgnoreCase);
 
-    // the annotations above each child of the module, gathered once for each parse: a consumer reads them for each declaration, and reading the trivia anew
-    // for each is quadratic in their number. A parse is immutable, so what is gathered of it stays true of it. The children are keyed by reference: a node is
-    // a record, and two declarations written alike are still two.
-    private static readonly ConditionalWeakTable<ModuleParseResult, Dictionary<SyntaxNode, ImmutableArray<AnnotationTriviaNode>>> _above = [];
+    // where each annotation of a module is written: in the declarations section or not, and above which child of the module, if any.
+    private sealed record class Places(
+        ImmutableArray<AnnotationTriviaNode> InDeclarationsSection, HashSet<AnnotationTriviaNode> InSection,
+        Dictionary<SyntaxNode, ImmutableArray<AnnotationTriviaNode>> Above, Dictionary<AnnotationTriviaNode, AnnotationTargets> Below);
 
-    private static Dictionary<SyntaxNode, ImmutableArray<AnnotationTriviaNode>> AnnotationsAbove(ModuleParseResult parse)
-        => _above.GetValue(parse, static parse =>
+    // the places of the annotations, gathered once for each parse: a consumer reads them for each declaration, and reading the trivia anew for each is
+    // quadratic in their number. A parse is immutable, so what is gathered of it stays true of it. The nodes are keyed by reference: a node is a record, and
+    // two declarations or two annotations written alike are still two.
+    private static readonly ConditionalWeakTable<ModuleParseResult, Places> _places = [];
+
+    private static Places PlacesOf(ModuleParseResult parse)
+        => _places.GetValue(parse, static parse =>
         {
-            var above = new Dictionary<SyntaxNode, ImmutableArray<AnnotationTriviaNode>>(ReferenceEqualityComparer.Instance);
-            if (parse.SyntaxTree is not { } module)
+            var section = SectionOf(parse);
+            var above = AboveEachChild(parse);
+            var below = new Dictionary<AnnotationTriviaNode, AnnotationTargets>(ReferenceEqualityComparer.Instance);
+            foreach (var (child, annotations) in above)
             {
-                return above;
-            }
-
-            var comments = new HashSet<(Uri File, int Line)>();
-            foreach (var comment in parse.Trivia.OfType<CommentTriviaNode>())
-            {
-                var range = comment.SourceLocation.Range;
-                for (var line = range.Start.Line; line <= range.End.Line; line++)
+                foreach (var annotation in annotations)
                 {
-                    comments.Add((comment.SourceLocation.Uri, line));
+                    below[annotation] = TargetOf(child);
                 }
             }
 
-            var annotations = parse.Trivia.OfType<AnnotationTriviaNode>()
-                .ToLookup(annotation => (annotation.SourceLocation.Uri, annotation.SourceLocation.Range.Start.Line));
-
-            // the children of each file in the order they are written, and the last line of the code before each one.
-            foreach (var file in module.Children.GroupBy(child => child.SourceLocation.Uri))
-            {
-                var codeEnds = -1;
-                foreach (var child in file.OrderBy(child => child.SourceLocation.Range.Start))
-                {
-                    var first = child.SourceLocation.Range.Start.Line;
-                    while (first - 1 > codeEnds && comments.Contains((file.Key, first - 1)))
-                    {
-                        first--;
-                    }
-
-                    var bound = Enumerable.Range(first, child.SourceLocation.Range.Start.Line - first)
-                        .SelectMany(line => annotations[(file.Key, line)].OrderBy(annotation => annotation.SourceLocation.Range.Start))
-                        .ToImmutableArray();
-                    if (!bound.IsEmpty)
-                    {
-                        above[child] = bound;
-                    }
-
-                    codeEnds = Math.Max(codeEnds, child.SourceLocation.Range.End.Line);
-                }
-            }
-
-            return above;
+            return new Places(section, new HashSet<AnnotationTriviaNode>(section, ReferenceEqualityComparer.Instance), above, below);
         });
+
+    private static ImmutableArray<AnnotationTriviaNode> SectionOf(ModuleParseResult parse)
+    {
+        if (parse.SyntaxTree is not { } module)
+        {
+            return [];
+        }
+
+        var procedures = module.Children.OfType<MemberDeclarationNode>().Where(IsProcedure).Select(procedure => procedure.SourceLocation).ToArray();
+        return [.. parse.Trivia.OfType<AnnotationTriviaNode>().Where(annotation => !procedures.Any(procedure => procedure.Uri == annotation.SourceLocation.Uri
+            && procedure.Range.Start <= annotation.SourceLocation.Range.Start))];
+    }
+
+    private static Dictionary<SyntaxNode, ImmutableArray<AnnotationTriviaNode>> AboveEachChild(ModuleParseResult parse)
+    {
+        var above = new Dictionary<SyntaxNode, ImmutableArray<AnnotationTriviaNode>>(ReferenceEqualityComparer.Instance);
+        if (parse.SyntaxTree is not { } module)
+        {
+            return above;
+        }
+
+        var comments = new HashSet<(Uri File, int Line)>();
+        foreach (var comment in parse.Trivia.OfType<CommentTriviaNode>())
+        {
+            var range = comment.SourceLocation.Range;
+            for (var line = range.Start.Line; line <= range.End.Line; line++)
+            {
+                comments.Add((comment.SourceLocation.Uri, line));
+            }
+        }
+
+        var annotations = parse.Trivia.OfType<AnnotationTriviaNode>()
+            .ToLookup(annotation => (annotation.SourceLocation.Uri, annotation.SourceLocation.Range.Start.Line));
+
+        // the children of each file in the order they are written, and the last line of the code before each one.
+        foreach (var file in module.Children.GroupBy(child => child.SourceLocation.Uri))
+        {
+            var codeEnds = -1;
+            foreach (var child in file.OrderBy(child => child.SourceLocation.Range.Start))
+            {
+                var first = child.SourceLocation.Range.Start.Line;
+                while (first - 1 > codeEnds && comments.Contains((file.Key, first - 1)))
+                {
+                    first--;
+                }
+
+                var bound = Enumerable.Range(first, child.SourceLocation.Range.Start.Line - first)
+                    .SelectMany(line => annotations[(file.Key, line)].OrderBy(annotation => annotation.SourceLocation.Range.Start))
+                    .ToImmutableArray();
+                if (!bound.IsEmpty)
+                {
+                    above[child] = bound;
+                }
+
+                codeEnds = Math.Max(codeEnds, child.SourceLocation.Range.End.Line);
+            }
+        }
+
+        return above;
+    }
 
     private static bool IsProcedure(MemberDeclarationNode member)
         => member.MemberKind is MemberKind.Procedure or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet;
