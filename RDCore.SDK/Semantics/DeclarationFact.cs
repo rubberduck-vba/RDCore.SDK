@@ -392,9 +392,10 @@ public sealed record class DeclarationFact(
 /// <param name="Symbol">The identity of the declaration hidden.</param>
 /// <param name="QualifiedName">Its name, after the module or the library that declares it: <c>Module1.Count</c>, <c>VBA.Strings.Left</c>.</param>
 /// <param name="Kind">
-/// What it is (<see cref="DescribedSymbols.KindOf"/>): a property, a variable, a procedure of a library. The declaration that hides it is often named
-/// exactly like it, and its kind is what tells the two apart: a property <c>PlayerFactory</c> hides the class <c>PlayerFactory</c>. The default instance of a
-/// class (<see cref="VBPredeclaredInstanceSymbol"/>, <strong>MS-VBAL §5.2.4.1.2</strong>) is a <see cref="DescribedSymbolKind.Class"/>: it is a variable
-/// that no code declares, and its name is its class's, which is what the code that names it names.
+/// What it is, as <see cref="DescribedSymbols.KindOf"/> says of the declaration hidden: a property, a variable, a procedure of a library. The declaration
+/// that hides it is often named exactly like it, and its kind is what tells the two apart: a property <c>PlayerFactory</c> hides the class
+/// <c>PlayerFactory</c>. The default instance of a class (<see cref="VBPredeclaredInstanceSymbol"/>, <strong>MS-VBAL §5.2.4.1.2</strong>) is a variable
+/// that no code declares, named by its class's name, and its kind is its class's: <see cref="DescribedSymbols.KindOf"/> of its
+/// <see cref="VBPredeclaredInstanceSymbol.ClassModule"/>, a <see cref="DescribedSymbolKind.Class"/>.
 /// </param>
 public sealed record class HiddenDeclaration(Uri Symbol, string QualifiedName, DescribedSymbolKind Kind);
