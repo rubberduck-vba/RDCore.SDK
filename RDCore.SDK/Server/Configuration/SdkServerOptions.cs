@@ -299,7 +299,8 @@ public record class SdkEnvironmentOptions
     public int Lcid { get; set; }
     /// <summary>
     /// The ANSI code page for <c>Byte()</c> ↔ <c>String</c> and non-Unicode <c>Chr</c> / <c>Asc</c>, and the one a module file without a byte order mark that
-    /// is not UTF-8 is read and written in (<see cref="RDCore.SDK.Workspace.ModuleFileText"/>).
+    /// is not UTF-8 is read and written in (<see cref="RDCore.SDK.Workspace.ModuleFileText"/>). It is a code page an encoding has
+    /// (<see cref="RDCore.SDK.Runtime.CodePageEncoding"/>): an environment configured with another is refused.
     /// </summary>
     public int AnsiCodePage { get; set; } = 1252;
     /// <summary>

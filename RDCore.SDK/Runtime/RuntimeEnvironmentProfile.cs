@@ -54,6 +54,13 @@ public sealed record class RuntimeEnvironmentProfile(
     private readonly bool _allowDllImports = AllowDllImports;
     private readonly bool _allowAutomation = AllowAutomation;
 
+    /// <summary>
+    /// The ANSI code page of the text of a file and of <c>Chr</c> / <c>Asc</c>: one an encoding has (<see cref="CodePageEncoding"/>), or the profile is
+    /// refused.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The code page is not one an encoding has; the message names it.</exception>
+    public int AnsiCodePage { get; init => field = Configured(value); } = Configured(AnsiCodePage);
+
     /// <inheritdoc/>
     public ExecutionPolicy ExecutionPolicy => (Policy ?? ExecutionPolicy.Default).Allowing(_allowDllImports, _allowAutomation);
 
@@ -174,9 +181,13 @@ public sealed record class RuntimeEnvironmentProfile(
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// 🚧 The provider supplies only the code pages .NET does not build in, so a code page it does build in (65001, 28591,
-    /// 20127, 1200) is Latin-1 here, the same as one that does not exist. TODO.
-    /// </remarks>
-    public Encoding AnsiEncoding => CodePagesEncodingProvider.Instance.GetEncoding(AnsiCodePage) ?? Encoding.Latin1;
+    /// <remarks>The encoding <see cref="CodePageEncoding.Of"/> has for <see cref="AnsiCodePage"/>.</remarks>
+    public Encoding AnsiEncoding => CodePageEncoding.Of(AnsiCodePage);
+
+    // a code page the profile is made with, or one a copy is made with: refused when no encoding has it.
+    private static int Configured(int codePage)
+    {
+        _ = CodePageEncoding.Of(codePage);
+        return codePage;
+    }
 }
