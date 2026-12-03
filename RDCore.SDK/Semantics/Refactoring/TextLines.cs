@@ -200,21 +200,32 @@ public sealed partial class TextLines
     public static EditedText Apply(string text, IReadOnlyList<RefactorTextEdit> edits)
     {
         ArgumentNullException.ThrowIfNull(edits);
-        var lines = Of(text);
         var offsets = new (int Start, int End)[edits.Count];
+        var result = Edited(text, edits, offsets);
+        var written = Of(result);
+        return new(result, [.. offsets.Select(offset => new SourceRange(written.PositionOf(offset.Start), written.PositionOf(offset.End)))]);
+    }
+
+    // the text with edits made; where each edit's text is written goes to the offsets, when given.
+    internal static string Edited(string text, IReadOnlyList<RefactorTextEdit> edits, (int Start, int End)[]? offsets = null)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        var lines = Of(text);
         var edited = new StringBuilder(text.Length);
         var at = 0;
         foreach (var (from, to, newText, index) in lines.Placed(edits))
         {
             edited.Append(text, at, from - at);
-            offsets[index] = (edited.Length, edited.Length + newText.Length);
+            if (offsets is not null)
+            {
+                offsets[index] = (edited.Length, edited.Length + newText.Length);
+            }
+
             edited.Append(newText);
             at = to;
         }
 
-        var result = edited.Append(text, at, text.Length - at).ToString();
-        var written = Of(result);
-        return new(result, [.. offsets.Select(offset => new SourceRange(written.PositionOf(offset.Start), written.PositionOf(offset.End)))]);
+        return edited.Append(text, at, text.Length - at).ToString();
     }
 
     /// <summary>

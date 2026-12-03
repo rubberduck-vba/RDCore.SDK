@@ -56,7 +56,7 @@ public static class SyntaxEdits
     /// <remarks>
     /// The range ends at the start of the line after <paramref name="last"/>, so it takes the line end of <paramref name="last"/> only where there is one. The
     /// last line of a text that does not end with a line end has none: where the lines may be the last of the text, the text is what places the range
-    /// (<c>DeclarationEdits.WholeLines</c>).
+    /// (<see cref="Semantics.Refactoring.TextLines.WholeLines(int, int)"/>).
     /// </remarks>
     /// <param name="first">The first line.</param>
     /// <param name="last">The last line, the same as <paramref name="first"/> or after it.</param>

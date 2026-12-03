@@ -4,6 +4,7 @@ using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Directives;
 using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Source;
+using RDCore.SDK.Semantics.Refactoring;
 using System.Text.RegularExpressions;
 
 namespace RDCore.SDK.Formatting;
@@ -463,24 +464,14 @@ public static partial class ModuleIndenter
             return text;
         }
 
-        // where each line starts in the text, and how long it is without what ends it.
-        var starts = new List<int> { 0 };
-        var lengths = new List<int>();
-        foreach (Match end in LineEnd().Matches(text))
-        {
-            lengths.Add(end.Index - starts[^1]);
-            starts.Add(end.Index + end.Length);
-        }
-
-        lengths.Add(text.Length - starts[^1]);
-
+        var lines = TextLines.Of(text);
         int OffsetOf(int line, int character)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(line);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(line, starts.Count);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(line, lines.Count);
             ArgumentOutOfRangeException.ThrowIfNegative(character);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(character, lengths[line]);
-            return starts[line] + character;
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(character, lines.EndOf(line).Character);
+            return lines.Offset(new SourcePosition(line, character));
         }
 
         // the edits from the first to the last: the text between them is copied as it is.

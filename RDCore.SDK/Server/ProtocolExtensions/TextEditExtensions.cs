@@ -1,5 +1,7 @@
 using System.Text;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using RDCore.SDK.Model.Source;
+using RDCore.SDK.Semantics.Refactoring;
 
 namespace RDCore.SDK.Server.ProtocolExtensions;
 
@@ -28,7 +30,7 @@ public static class TextEditExtensions
         ArgumentNullException.ThrowIfNull(edits);
         ArgumentNullException.ThrowIfNull(text);
 
-        var lines = LinesOf(text);
+        var lines = TextLines.Of(text);
         var placed = edits
             .Select((edit, index) => (Start: OffsetOf(text, lines, edit.Range.Start), End: OffsetOf(text, lines, edit.Range.End), edit.NewText, Index: index))
             .OrderBy(edit => edit.Start).ThenBy(edit => edit.Index)
@@ -59,31 +61,9 @@ public static class TextEditExtensions
         return edited.Append(text, at, text.Length - at).ToString();
     }
 
-    // where each line starts, and where its text ends, before its line end.
-    private static List<(int Start, int End)> LinesOf(string text)
-    {
-        var lines = new List<(int Start, int End)>();
-        var start = 0;
-        for (var index = 0; index < text.Length; index++)
-        {
-            if (text[index] is '\r' or '\n')
-            {
-                lines.Add((start, index));
-                if (text[index] == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
-                {
-                    index++;
-                }
-
-                start = index + 1;
-            }
-        }
-
-        lines.Add((start, text.Length));
-        return lines;
-    }
-
-    private static int OffsetOf(string text, List<(int Start, int End)> lines, Position position)
+    // a position past the end of its line is the end of the line; a line past the last one is the end of the text.
+    private static int OffsetOf(string text, TextLines lines, Position position)
         => position.Line >= lines.Count
             ? text.Length
-            : Math.Min(lines[position.Line].Start + Math.Max(position.Character, 0), lines[position.Line].End);
+            : lines.Offset(new SourcePosition(position.Line, Math.Clamp(position.Character, 0, lines.EndOf(position.Line).Character)));
 }
