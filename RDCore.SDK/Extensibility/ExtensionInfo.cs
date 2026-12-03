@@ -150,6 +150,14 @@ public record class ExtensionInfo
         => PlatformServices.Contains(PlatformService.NameOf<TService>(), StringComparer.Ordinal);
 
     /// <summary>
+    /// Whether the extension provides <typeparamref name="TCapability"/>: its assembly declares it
+    /// (<see cref="ProvidesCorePlatformClientCapabilityAttribute{TCapability}"/>), and <see cref="Capabilities"/> has it as supported.
+    /// </summary>
+    /// <typeparam name="TCapability">The capability.</typeparam>
+    public bool Provides<TCapability>() where TCapability : CorePlatformClientCapability
+        => Capabilities.Any(capability => capability.IsSupported && string.Equals(capability.Name, typeof(TCapability).Name, StringComparison.Ordinal));
+
+    /// <summary>
     /// The annotations the extension provides (<see cref="ExtensionAnnotationsAttribute"/>), without their descriptions, which are in
     /// <see cref="AnnotationDescriptions"/>; none for an extension that provides none.
     /// </summary>

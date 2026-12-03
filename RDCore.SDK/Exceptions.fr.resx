@@ -252,4 +252,7 @@
   <data name="NotAPlatformRootException_Verbose" xml:space="preserve">
     <value>Une plateforme garde rdc et ses fichiers, son manifeste (rdcore.json), ses paramètres (platform-settings.json) et son dossier Extensions dans un même dossier, la racine de la plateforme. Le serveur de langage, le serveur d&apos;analyse et chaque extension ont leur propre dossier sous celle-ci.</value>
   </data>
+  <data name="ClientCapability_NotAdvertised" xml:space="preserve">
+    <value>Le client n&apos;a pas annoncé la capacité de plateforme « {0} ».</value>
+  </data>
 </root>

@@ -252,4 +252,7 @@
   <data name="NotAPlatformRootException_Verbose" xml:space="preserve">
     <value>A platform keeps rdc and its files, its manifest (rdcore.json), its settings (platform-settings.json) and its Extensions folder in one folder, the platform root. The language server, the parse server and each extension have a folder of their own under it.</value>
   </data>
+  <data name="ClientCapability_NotAdvertised" xml:space="preserve">
+    <value>The client did not advertise the &apos;{0}&apos; platform capability.</value>
+  </data>
 </root>

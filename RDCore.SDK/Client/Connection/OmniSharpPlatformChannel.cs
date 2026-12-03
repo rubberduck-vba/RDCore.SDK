@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client;
+using OmniSharp.Extensions.JsonRpc.Server;
 using System.Text.Json;
 using static RDCore.SDK.Platform.OmniSharpJson;
 
@@ -44,10 +45,6 @@ public sealed class OmniSharpPlatformChannel(ILanguageClient client, ILogger? lo
     private readonly ILogger _logger = logger ?? NullLogger.Instance;
     private readonly HashSet<string> _registered = new(StringComparer.Ordinal);
 
-    // LSP 3.17 ErrorCodes: the request was valid and refused; the content it was about changed while it was answered.
-    private const int RequestFailedCode = -32803;
-    private const int ContentModifiedCode = -32801;
-
     /// <inheritdoc/>
     public async Task<JsonElement?> SendRequestAsync(string method, JsonElement? parameters, CancellationToken token)
     {
@@ -66,7 +63,7 @@ public sealed class OmniSharpPlatformChannel(ILanguageClient client, ILogger? lo
             _logger.LogDebug(exception, "← {method} cancelled", method);
             throw;
         }
-        catch (OmniSharp.Extensions.JsonRpc.Server.JsonRpcException exception) when (exception.ErrorCode is RequestFailedCode or ContentModifiedCode)
+        catch (JsonRpcException exception) when (exception.ErrorCode is ErrorCodes.RequestFailed or ErrorCodes.ContentModified)
         {
             // answered, not faulted: the server refused the request, or an edit overtook it.
             _logger.LogDebug("← {method} answered {code}: {message}", method, exception.ErrorCode, exception.Message);

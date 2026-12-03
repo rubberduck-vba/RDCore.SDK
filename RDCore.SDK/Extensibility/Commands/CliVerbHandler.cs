@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Protocol.Server;
+using OmniSharp.Extensions.JsonRpc.Server;
 using RDCore.SDK.Platform.Commands;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -19,13 +20,10 @@ internal sealed record class ExtensionCliVerbs(IReadOnlyList<IProvidedCliVerb> V
 internal sealed class CliExecuteHandler(IServiceProvider services, ILanguageServerFacade server, ExtensionCliVerbs verbs)
     : IJsonRpcRequestHandler<CliExecuteParams, CliExecuteResult>
 {
-    // LSP "RequestFailed": a refusal whose message reaches the requester as it is, where JSON-RPC's own codes are answered with their own.
-    private const int RequestFailedCode = -32803;
-
     public async Task<CliExecuteResult> Handle(CliExecuteParams request, CancellationToken cancellationToken)
     {
         var provided = verbs.Find(request.Verb)
-            ?? throw new RpcErrorException(RequestFailedCode, error: null!, $"The extension has no verb '{request.Verb}'.");
+            ?? throw new RpcErrorException(ErrorCodes.RequestFailed, error: null!, $"The extension has no verb '{request.Verb}'.");
         var verb = (ICliVerb)ActivatorUtilities.CreateInstance(services, provided.VerbType);
         var sent = new StrongBox<int>();
         using var output = new CliOutputWriter(server, request.RunId, isError: false, sent);

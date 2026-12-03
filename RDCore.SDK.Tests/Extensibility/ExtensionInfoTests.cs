@@ -1,4 +1,5 @@
 using System.Text.Json;
+using RDCore.SDK.Client;
 using RDCore.SDK.Extensibility;
 using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Extensibility.Commands;
@@ -109,5 +110,19 @@ public sealed class ExtensionInfoTests
         Assert.AreEqual(Manifest.Libraries[0], Assert.ContainsSingle(read.Libraries));
         Assert.IsTrue(read.Uses<RunProcedures>());
         Assert.IsFalse(read.Uses<StaticSemantics>());
+    }
+
+    [TestMethod]
+    public void AnExtension_ProvidesTheCapabilitiesItsManifestHasAsSupported_AndNoOther()
+    {
+        // as rdc describe-ext writes them: the capability types' names.
+        var manifest = Manifest with
+        {
+            Capabilities = [new(nameof(DiagnoseDocument)), new(nameof(CliCommand), IsSupported: false)],
+        };
+
+        Assert.IsTrue(manifest.Provides<DiagnoseDocument>());
+        Assert.IsFalse(manifest.Provides<CliCommand>(), "declared, and not supported");
+        Assert.IsFalse(manifest.Provides<DiagnoseProject>(), "not declared");
     }
 }

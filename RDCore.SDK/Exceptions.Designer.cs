@@ -259,6 +259,15 @@ namespace RDCore.SDK {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The client did not advertise the &apos;{0}&apos; platform capability..
+        /// </summary>
+        internal static string ClientCapability_NotAdvertised {
+            get {
+                return ResourceManager.GetString("ClientCapability_NotAdvertised", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The channel to the other process is closed..
         /// </summary>
         internal static string CallChannel_Closed {

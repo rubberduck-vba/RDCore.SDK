@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.LanguageServer.Client;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client;
 using OmniSharp.Extensions.LanguageServer.Protocol.General;
+using OmniSharp.Extensions.JsonRpc.Server;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Server;
 using System.IO.Pipelines;
@@ -327,7 +328,7 @@ public sealed class ChildConnection(
             logger.LogDebug(exception, "← {method} cancelled", method);
             throw;
         }
-        catch (OmniSharp.Extensions.JsonRpc.Server.JsonRpcException exception) when (exception.ErrorCode is RequestFailedCode or ContentModifiedCode)
+        catch (JsonRpcException exception) when (exception.ErrorCode is ErrorCodes.RequestFailed or ErrorCodes.ContentModified)
         {
             // a request the server refused (a rename to a keyword), or that an edit overtook, is answered: the caller is told why, and decides what to say.
             logger.LogDebug("← {method} answered {code}: {message}", method, exception.ErrorCode, exception.Message);
@@ -345,10 +346,6 @@ public sealed class ChildConnection(
             throw;
         }
     }
-
-    // LSP 3.17 ErrorCodes: the request was valid and refused; the content it was about changed while it was answered.
-    private const int RequestFailedCode = -32803;
-    private const int ContentModifiedCode = -32801;
 
     // the client and the exit of the process it is connected to, as one: a request is sent to the process whose exit it waits for.
     private (ILanguageClient Client, Task Lost) Incarnation()
