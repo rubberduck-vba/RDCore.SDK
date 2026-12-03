@@ -66,8 +66,7 @@ public interface IProjectFileLoader
     /// <param name="language">The language the workspace is written in, whose <see cref="SupportedLanguage.ModuleFileTypes"/> are its modules.</param>
     /// <param name="token">A token that cancels the read.</param>
     /// <exception cref="InvalidDataException">
-    /// The <c>.rdproj</c> is not JSON, or not a JSON object; the message says where, as <see cref="LoadAsync"/> says it. Or the folder's one <c>.vbp</c>
-    /// cannot be read; the message says why, on one line (<see cref="VbpImportText.NotRead"/>).
+    /// The <c>.rdproj</c> is not JSON, or not a JSON object; the message says where, as <see cref="LoadAsync"/> says it.
     /// </exception>
     Task<ProjectFile> LoadOrSynthesizeAsync(string workspaceRoot, SupportedLanguage language, CancellationToken token = default);
 
@@ -167,20 +166,8 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
         if (VbpOf(workspaceRoot) is { } vbp)
         {
             // what the folder's one .vbp lists, as VB6 and `rdc import` read it; the .vbp lists a file outside its folder as the project's, wherever it is.
-            var ansi = CodePagesEncodingProvider.Instance.GetEncoding(ansiCodePage) ?? Encoding.Latin1;
-            byte[] bytes;
-            try
-            {
-                bytes = await fileSystem.File.ReadAllBytesAsync(vbp, token);
-            }
-            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
-            {
-                // reported as a project file that cannot be read is: one line, with the reason.
-                throw new InvalidDataException(VbpImportText.NotRead(vbp, exception), exception);
-            }
-
-            var import = VbpProjectImporter.Import(VbpProjectImporter.Decode(bytes, ansi),
-                fileSystem.Path.GetFileName(vbp), libraries, workspaceRoot, _ => true);
+            var text = ModuleFileText.Decode(await fileSystem.File.ReadAllBytesAsync(vbp, token), ansiCodePage).Text;
+            var import = VbpProjectImporter.Import(text, fileSystem.Path.GetFileName(vbp), libraries, workspaceRoot, _ => true);
             return import.Into(null, workspaceRoot) with { IsSynthesized = true };
         }
 

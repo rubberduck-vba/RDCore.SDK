@@ -283,17 +283,29 @@ public sealed class ProjectFileLoaderTests
         Assert.IsFalse(fs.FileExists(ProjectFilePath));
     }
 
-    // a project file that cannot be read is an InvalidDataException that says why, as an .rdproj that is no project file is.
+    // what the file system throws of a .vbp that cannot be read reaches the caller as it does of an .rdproj: InvalidDataException says the .rdproj is no project file.
     [TestMethod]
-    public async Task LoadOrSynthesizeAsync_AVbpThatCannotBeRead_ThrowsInvalidDataException_NamingIt()
+    public async Task LoadOrSynthesizeAsync_AVbpThatCannotBeRead_ThrowsWhatTheFileSystemThrows()
     {
         var fs = FolderWith(("Module1.bas", Named("Module1")));
         fs.AddFile(Path.Combine(Root, "Probe.vbp"), new MockFileData("Type=Exe") { AllowedFileShare = FileShare.None });
 
-        var thrown = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA));
+        var thrown = await Assert.ThrowsAsync<Exception>(() => Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA));
 
-        StringAssert.Contains(thrown.Message, "Probe.vbp");
-        Assert.IsNotNull(thrown.InnerException);
+        Assert.IsTrue(thrown is IOException or UnauthorizedAccessException, thrown.ToString());
+        Assert.IsNotInstanceOfType<InvalidDataException>(thrown);
+    }
+
+    // the code page 65001 is one .NET has itself, and the .vbp is read in it as the project's modules are.
+    [TestMethod]
+    public async Task LoadOrSynthesizeAsync_AVbpInCodePage65001_IsReadAsItsModulesAre()
+    {
+        var fs = new MockFileSystem();
+        fs.AddFile(Path.Combine(Root, "Probe.vbp"), new MockFileData("Name=\"Café\""u8.ToArray()));
+
+        var project = await new ProjectFileLoader(fs, new CompositeLibrarySource(), 65001).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        Assert.AreEqual("Café", project.ProjectInfo.Name);
     }
 
     // a .vbp that is not lines of Key=Value lists no file; it is read as VB6 reads it, and throws nothing.

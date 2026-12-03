@@ -225,17 +225,6 @@ public static class VbpProjectImporter
     private static readonly Guid VBA = RDCoreReference.StandardLibraryGuid;
 
     /// <summary>
-    /// The text of a <c>.vbp</c>, as VB6 writes it: in the ANSI code page of the machine, unless it starts with a byte order mark.
-    /// </summary>
-    /// <param name="bytes">The content of the file.</param>
-    /// <param name="ansi">The ANSI code page of the machine.</param>
-    public static string Decode(byte[] bytes, Encoding ansi)
-    {
-        using var reader = new StreamReader(new MemoryStream(bytes), ansi, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
-    }
-
-    /// <summary>
     /// The project a <c>.vbp</c> makes.
     /// </summary>
     /// <param name="vbp">The text of the <c>.vbp</c>.</param>
