@@ -77,7 +77,7 @@ internal static class SyntaxNodeSlots
     }
 
     private static Func<object, IReadOnlyDictionary<SyntaxNode, SyntaxNode>, object> Replacing(MethodInfo replaced)
-        => (value, rebuilt) => replaced.Invoke(null, [value, rebuilt])!;
+        => (value, rebuilt) => replaced.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [value, rebuilt], null)!;
 
     private static StatementBlock ReplacedBlock(StatementBlock block, IReadOnlyDictionary<SyntaxNode, SyntaxNode> rebuilt)
         => block with { Children = ReplacedImmutableArray(block.Children, rebuilt) };
@@ -92,11 +92,17 @@ internal static class SyntaxNodeSlots
             : [.. bounds.Select(bound => bound with { LowerExpression = Replaced(bound.LowerExpression), UpperExpression = Replaced(bound.UpperExpression) })];
     }
 
-    // a node replaced with one of a type its holder cannot hold is a cast that fails, not a node that is silently left out.
+    // a node replaced with one of a type its holder cannot hold is a cast that fails, not a node that is silently left out. An omitted argument is a null
+    // element (GraphicsMethodStatementNode.Arguments), and stays one.
     private static ImmutableArray<T> ReplacedImmutableArray<T>(ImmutableArray<T> nodes, IReadOnlyDictionary<SyntaxNode, SyntaxNode> rebuilt)
         where T : SyntaxNode
-        => nodes.IsDefault || !nodes.Any(rebuilt.ContainsKey) ? nodes : [.. nodes.Select(node => (T)rebuilt.GetValueOrDefault(node, node))];
+        => nodes.IsDefault || !nodes.Any(node => node is not null && rebuilt.ContainsKey(node))
+            ? nodes
+            : [.. nodes.Select(node => ReplacedNode(node, rebuilt))];
 
     private static T[] ReplacedArray<T>(T[] nodes, IReadOnlyDictionary<SyntaxNode, SyntaxNode> rebuilt) where T : SyntaxNode
-        => !nodes.Any(rebuilt.ContainsKey) ? nodes : [.. nodes.Select(node => (T)rebuilt.GetValueOrDefault(node, node))];
+        => !nodes.Any(node => node is not null && rebuilt.ContainsKey(node)) ? nodes : [.. nodes.Select(node => ReplacedNode(node, rebuilt))];
+
+    private static T ReplacedNode<T>(T node, IReadOnlyDictionary<SyntaxNode, SyntaxNode> rebuilt) where T : SyntaxNode
+        => node is null ? node : (T)rebuilt.GetValueOrDefault(node, node);
 }

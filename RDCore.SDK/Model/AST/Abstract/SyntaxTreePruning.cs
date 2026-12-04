@@ -34,19 +34,22 @@ public static class SyntaxTreePruning
     /// </summary>
     /// <param name="root">The tree.</param>
     /// <param name="replacements">The nodes to replace, and what replaces each.</param>
-    /// <param name="holders">
-    /// The nodes that hold a node to replace, however deep, each with its depth in the tree: <paramref name="root"/> is one, if anything is replaced.
-    /// </param>
     /// <returns><paramref name="root"/> rebuilt, or <paramref name="root"/> itself when it holds nothing to replace.</returns>
+    /// <remarks>
+    /// Each replacement must be of a type that every property holding the node it replaces may hold: <see cref="HoldsAnyExpressionWhere"/> answers this for an
+    /// <see cref="UnbuiltExpressionTriviaNode"/>. A node held more than once is replaced where it is held each time. A null element of a node array is kept.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">A node holds a node to replace in a way it cannot be given another.</exception>
-    public static SyntaxNode Replaced(SyntaxNode root, IReadOnlyDictionary<SyntaxNode, SyntaxNode> replacements, IReadOnlyDictionary<SyntaxNode, int> holders)
+    /// <exception cref="ArgumentException">A replacement is of a type the property that holds the node it replaces cannot hold.</exception>
+    /// <exception cref="InvalidCastException">A replacement is of a type the array that holds the node it replaces cannot hold.</exception>
+    public static SyntaxNode Replaced(SyntaxNode root, IReadOnlyDictionary<SyntaxNode, SyntaxNode> replacements)
     {
         var rebuilt = new Dictionary<SyntaxNode, SyntaxNode>(replacements, ReferenceEqualityComparer.Instance);
 
-        // what a node holds is rebuilt before it is: the deepest first.
-        foreach (var holder in holders.OrderByDescending(holder => holder.Value).Select(holder => holder.Key))
+        // what a node holds is rebuilt before it is: a node comes after every node it holds in the reverse of the order the tree is walked in.
+        foreach (var holder in root.Descendants().Reverse().Append(root))
         {
-            if (!rebuilt.ContainsKey(holder))
+            if (!rebuilt.ContainsKey(holder) && holder.ChildNodes().Any(rebuilt.ContainsKey))
             {
                 rebuilt[holder] = Rebuilt(holder, rebuilt);
             }
@@ -57,12 +60,12 @@ public static class SyntaxTreePruning
 
     private static SyntaxNode Rebuilt(SyntaxNode node, IReadOnlyDictionary<SyntaxNode, SyntaxNode> rebuilt)
     {
-        var copy = (SyntaxNode)Clone.Invoke(node, null)!;
+        var copy = (SyntaxNode)Clone.Invoke(node, BindingFlags.DoNotWrapExceptions, null, null, null)!;
         foreach (var slot in SyntaxNodeSlots.Of(node.GetType()))
         {
             if (slot.Replace is not null && slot.Property.GetValue(node) is { } value)
             {
-                slot.Property.SetValue(copy, slot.Replace(value, rebuilt));
+                slot.Property.SetValue(copy, slot.Replace(value, rebuilt), BindingFlags.DoNotWrapExceptions, null, null, null);
             }
         }
 
