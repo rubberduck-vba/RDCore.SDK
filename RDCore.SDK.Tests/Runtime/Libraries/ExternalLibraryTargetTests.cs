@@ -35,7 +35,7 @@ public sealed class ExternalLibraryTargetTests
     [TestMethod]
     public void EveryMemberOfALibrary_IsReadBackFromTheKeyItsReaderWrote()
     {
-        var targets = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)])
+        var targets = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)])
             .SelectMany(symbol => symbol is VBClassModuleSymbol { Members: var members } ? [.. members] : new[] { symbol })
             .Select(symbol => symbol.GetProperty(SymbolProperties.ExternalTarget))
             .OfType<string>()
