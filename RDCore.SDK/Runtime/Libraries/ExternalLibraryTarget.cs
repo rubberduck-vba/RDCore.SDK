@@ -10,7 +10,9 @@ namespace RDCore.SDK.Runtime.Libraries;
 /// <param name="Library">The name of the library.</param>
 /// <param name="Owner">The name of the module or the class that declares the member.</param>
 /// <param name="Member">The name of the member.</param>
-/// <param name="Kind">Which member of that name: a method, or one accessor of a property (the key writes <c>method</c>, <c>get</c>, <c>let</c> or <c>set</c>).</param>
+/// <param name="Kind">
+/// Which member of that name: a method, or one accessor of a property (the key writes <c>method</c>, <c>get</c>, <c>let</c> or <c>set</c>).
+/// </param>
 public sealed record class ExternalLibraryTarget(string Library, string Owner, string Member, MemberKind Kind)
 {
     /// <summary>
