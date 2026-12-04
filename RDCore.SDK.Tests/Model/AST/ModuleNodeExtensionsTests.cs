@@ -54,5 +54,55 @@ public sealed class ModuleNodeExtensionsTests
         Assert.HasCount(2, module.GetImplementedInterfaceLocations());
     }
 
+    [TestMethod]
+    [DataRow("True", true)]
+    [DataRow("False", false)]
+    [DataRow(null, false)]
+    public void VBExposed_IsReadFromTheDirective_AndIsFalseWhenAbsent(string? value, bool expected)
+        => Assert.AreEqual(expected, ModuleWithAttribute(Tokens.VB_Exposed, value).IsExposed());
+
+    [TestMethod]
+    [DataRow("True", true)]
+    [DataRow("False", false)]
+    [DataRow(null, false)]
+    public void VBPredeclaredId_IsReadFromTheDirective_AndIsFalseWhenAbsent(string? value, bool expected)
+        => Assert.AreEqual(expected, ModuleWithAttribute(Tokens.VB_PredeclaredId, value).IsPredeclared());
+
+    [TestMethod]
+    [DataRow("True", true)]
+    [DataRow("False", false)]
+    [DataRow(null, false)]
+    public void VBExtensible_IsReadFromTheDirective_AndIsFalseWhenAbsent(string? value, bool expected)
+        => Assert.AreEqual(expected, ModuleWithAttribute(Tokens.VB_Extensible, value).IsExtensible());
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OptionExplicit_IsTrueOnlyWhenTheModuleDeclaresIt(bool declared)
+    {
+        var other = new ModuleOptionDirectiveNode(Id(), At(0), ModuleOptions.OptionPrivateModule);
+        var module = declared ? ModuleOf(other, new ModuleOptionDirectiveNode(Id(), At(1), ModuleOptions.OptionExplicit)) : ModuleOf(other);
+
+        Assert.AreEqual(declared, module.HasOptionExplicit());
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OptionPrivateModule_IsTrueOnlyWhenTheModuleDeclaresIt(bool declared)
+    {
+        var other = new ModuleOptionDirectiveNode(Id(), At(0), ModuleOptions.OptionExplicit);
+        var module = declared ? ModuleOf(other, new ModuleOptionDirectiveNode(Id(), At(1), ModuleOptions.OptionPrivateModule)) : ModuleOf(other);
+
+        Assert.AreEqual(declared, module.HasOptionPrivateModule());
+    }
+
+    // a module with one module-level attribute, or with none when the value is null; a member-qualified one of the same name is always there and never counts.
+    private static ModuleNode ModuleWithAttribute(string name, string? value)
+    {
+        var bound = new AttributeDirectiveNode(Id(), At(0), name, "True", "Main");
+        return value is null ? ModuleOf(bound) : ModuleOf(bound, new AttributeDirectiveNode(Id(), At(1), name, value));
+    }
+
     private static SimpleNameExpressionNode Simple(string name) => new(Id(), At(0), name);
 }
