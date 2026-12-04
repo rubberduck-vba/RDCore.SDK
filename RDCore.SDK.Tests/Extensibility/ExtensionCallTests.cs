@@ -60,7 +60,14 @@ public sealed class ExtensionCallTests
 
     [TestMethod]
     public void TheTarget_IsTheMemberTheLibrarysKeyNames()
-        => Assert.AreEqual(new ExternalLibraryTarget("Acme", "Widget", "Resize", ExternalTargetKind.Method), Call("Resize").Target);
+        => Assert.AreEqual(new ExternalLibraryTarget("Acme", "Widget", "Resize", MemberKind.Method), Call("Resize").Target);
+
+    [TestMethod]
+    public void TheParameters_AreTheMembersInTheArgumentsPositions_AClassMembersMeFirst()
+    {
+        CollectionAssert.AreEqual(new[] { "Me", "Width", "Label" }, Call("Resize").Parameters.Select(parameter => parameter.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "Name", "Size" }, Call("Make").Parameters.Select(parameter => parameter.Name).ToArray());
+    }
 
     [TestMethod]
     public void AClassMembersReceiver_IsItsFirstArgument_AndAModulesProcedureHasNone()

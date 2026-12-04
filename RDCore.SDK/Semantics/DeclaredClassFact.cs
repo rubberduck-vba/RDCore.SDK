@@ -86,12 +86,7 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
 
     // the parameters a call gives: all of them but the Me every member of a class has.
     internal static VBParameterSymbol[] Given(VBTypeMemberSymbol member)
-        => [.. (member switch
-        {
-            VBReturningMemberSymbol returning => returning.Parameters,
-            VBProcedureMemberSymbol procedure => procedure.Parameters,
-            _ => [],
-        }).Where(parameter => !(parameter.Name == Tokens.Me && parameter.ParameterKind == ParameterKind.ImplicitByRef))];
+        => [.. MemberParameters.Of(member).Where(parameter => !MemberParameters.IsMe(parameter))];
 
     private static IEnumerable<IGrouping<string, VBTypeMemberSymbol>> PublicMembersOf(VBClassModuleSymbol classModule)
         => classModule.DefaultInterfaceMembers

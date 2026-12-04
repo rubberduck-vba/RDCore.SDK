@@ -44,11 +44,11 @@ public sealed class ExternalLibraryTargetTests
 
         CollectionAssert.AreEquivalent(new[]
         {
-            new ExternalLibraryTarget("Acme", "Widget", "Resize", ExternalTargetKind.Method),
-            new ExternalLibraryTarget("Acme", "Widget", "Caption", ExternalTargetKind.Get),
-            new ExternalLibraryTarget("Acme", "Widget", "Caption", ExternalTargetKind.Let),
-            new ExternalLibraryTarget("Acme", "Widget", "Parent", ExternalTargetKind.Set),
-            new ExternalLibraryTarget("Acme", "Factory", "Make", ExternalTargetKind.Method),
+            new ExternalLibraryTarget("Acme", "Widget", "Resize", MemberKind.Method),
+            new ExternalLibraryTarget("Acme", "Widget", "Caption", MemberKind.PropertyGet),
+            new ExternalLibraryTarget("Acme", "Widget", "Caption", MemberKind.PropertyLet),
+            new ExternalLibraryTarget("Acme", "Widget", "Parent", MemberKind.PropertySet),
+            new ExternalLibraryTarget("Acme", "Factory", "Make", MemberKind.Method),
         }, targets);
     }
 
@@ -58,7 +58,7 @@ public sealed class ExternalLibraryTargetTests
     {
         Assert.IsTrue(LibrarySymbolReader.TryParseExternalTarget("Acme.Web.Results.Ok/method", out var target));
 
-        Assert.AreEqual(new ExternalLibraryTarget("Acme.Web", "Results", "Ok", ExternalTargetKind.Method), target);
+        Assert.AreEqual(new ExternalLibraryTarget("Acme.Web", "Results", "Ok", MemberKind.Method), target);
     }
 
     [TestMethod]
@@ -82,7 +82,7 @@ public sealed class ExternalLibraryTargetTests
     [TestMethod]
     public void ATarget_IsALibrarysMember_ByTheLibrarysNameInAnyCase()
     {
-        var target = new ExternalLibraryTarget("Acme", "Factory", "Make", ExternalTargetKind.Method);
+        var target = new ExternalLibraryTarget("Acme", "Factory", "Make", MemberKind.Method);
 
         Assert.IsTrue(target.Is("ACME"));
         Assert.IsFalse(target.Is("Acm"));

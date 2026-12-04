@@ -606,29 +606,23 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit = true)
     }
 
     private static string ExternalTargetOf(string library, string owner, MemberDescription member)
-        => $"{library}.{owner}.{member.Name}/{TextOf(member.Kind switch
-        {
-            MemberKind.PropertyGet => ExternalTargetKind.Get,
-            MemberKind.PropertyLet => ExternalTargetKind.Let,
-            MemberKind.PropertySet => ExternalTargetKind.Set,
-            _ => ExternalTargetKind.Method,
-        })}";
+        => $"{library}.{owner}.{member.Name}/{TextOf(member.Kind)}";
 
     // the kind as the key writes it, and back: one switch each way, so that the writer and the reader cannot disagree.
-    private static string TextOf(ExternalTargetKind kind) => kind switch
+    private static string TextOf(MemberKind kind) => kind switch
     {
-        ExternalTargetKind.Get => "get",
-        ExternalTargetKind.Let => "let",
-        ExternalTargetKind.Set => "set",
+        MemberKind.PropertyGet => "get",
+        MemberKind.PropertyLet => "let",
+        MemberKind.PropertySet => "set",
         _ => "method",
     };
 
-    private static ExternalTargetKind? KindOf(string text) => text switch
+    private static MemberKind? KindOf(string text) => text switch
     {
-        "method" => ExternalTargetKind.Method,
-        "get" => ExternalTargetKind.Get,
-        "let" => ExternalTargetKind.Let,
-        "set" => ExternalTargetKind.Set,
+        "method" => MemberKind.Method,
+        "get" => MemberKind.PropertyGet,
+        "let" => MemberKind.PropertyLet,
+        "set" => MemberKind.PropertySet,
         _ => null,
     };
 
