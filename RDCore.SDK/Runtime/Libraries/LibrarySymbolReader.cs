@@ -68,7 +68,7 @@ namespace RDCore.SDK.Runtime.Libraries;
 /// </param>
 /// <param name="is64Bit">
 /// The pointer width of the environment, which selects the type of <c>LongPtr</c>: <c>LongLong</c> when <see langword="true"/>, <c>Long</c> when
-/// <see langword="false"/>. There is no default: a reader that is not told the width of the environment reads the wrong one for half of them.
+/// <see langword="false"/>. There is no default: the caller gives the width of the environment the symbols are read for.
 /// </param>
 public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
 {
