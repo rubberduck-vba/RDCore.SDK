@@ -87,7 +87,8 @@ public static class PredefinedConditionalConstants
     /// <returns>
     /// <list type="table">
     /// <listheader><term>Constant</term><description>Is <c>1</c></description></listheader>
-    /// <item><term><c>DEBUG</c></term><description>In a debug build (<see cref="RuntimeEnvironmentProfile.Configuration"/>). RD-VBA's own.</description></item>
+    /// <item><term><c>DEBUG</c></term>
+    /// <description>In a debug build (<see cref="RuntimeEnvironmentProfile.Configuration"/>). RD-VBA's own.</description></item>
     /// <item><term><c>Win16</c></term><description>Never.</description></item>
     /// <item><term><c>Win32</c></term><description>On Windows, 32-bit or 64-bit: the Win32 API is there.</description></item>
     /// <item><term><c>Win64</c></term><description>
