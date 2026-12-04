@@ -125,7 +125,7 @@ public class AppHostRegistrationTests
         new TestAppHost().Configure(services, configuration);
         using var provider = services.BuildServiceProvider();
 
-        var policy = provider.GetRequiredService<RDCore.SDK.Runtime.Abstract.Execution.IRuntimeEnvironmentProfile>().ExecutionPolicy;
+        var policy = provider.GetRequiredService<RDCore.SDK.Runtime.RuntimeEnvironmentProfile>().ExecutionPolicy;
 
         Assert.IsTrue(policy.IsPassThrough);
         Assert.AreEqual(RDCore.SDK.Runtime.ExecutionPolicy.Default, policy);

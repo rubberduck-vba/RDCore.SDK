@@ -22,7 +22,7 @@ public interface IRuntimeSession
     /// The host environment this session runs in: bitness (<c>Environment.Is64Bit</c> drives
     /// <c>LongPtr</c> width and <c>#If Win64</c> / <c>#If VBA7</c>), locale, code page, …
     /// </summary>
-    IRuntimeEnvironmentProfile Environment { get; }
+    RuntimeEnvironmentProfile Environment { get; }
 
     /// <summary>
     /// The descriptions of the libraries the environment has, whether the project references them or not; <see langword="null"/> when it was given none.

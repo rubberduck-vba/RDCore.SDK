@@ -16,7 +16,7 @@ namespace RDCore.SDK.Model.Types;
 /// </summary>
 /// <remarks>
 /// <c>LongPtr</c> is deliberately absent: its width depends on the host bitness
-/// (<c>IRuntimeEnvironmentProfile.Is64Bit</c>), so a resolver that knows the profile must bind it.
+/// (<c>RuntimeEnvironmentProfile.Is64Bit</c>), so a resolver that knows the profile must bind it.
 /// </remarks>
 public static class IntrinsicVBTypes
 {

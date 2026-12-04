@@ -21,7 +21,7 @@ public enum OptionCompare
     /// <c>Option Compare Database</c>: unspecified by MS-VBAL, known to be supported by Microsoft Access.
     /// </summary>
     /// <remarks>
-    /// 👉 What the strings are compared by is a setting of the platform (<c>IRuntimeEnvironmentProfile.DatabaseCompare</c>), which is
+    /// 👉 What the strings are compared by is a setting of the platform (<c>RuntimeEnvironmentProfile.DatabaseCompare</c>), which is
     /// either <see cref="Binary"/> or <see cref="Text"/>; an operation is never evaluated in <c>Database</c> mode.
     /// </remarks>
     Database = 2,

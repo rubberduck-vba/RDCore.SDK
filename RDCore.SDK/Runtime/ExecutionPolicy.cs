@@ -50,7 +50,7 @@ public enum ExecutionCategory
 
     /// <summary>
     /// The Windows Registry: the settings members (<c>SaveSetting</c>, <c>GetSetting</c>, <c>GetAllSettings</c>, <c>DeleteSetting</c>) where
-    /// <see cref="Abstract.Execution.IRuntimeEnvironmentProfile.LegacyRegistrySettings"/> puts them in it.
+    /// <see cref="RuntimeEnvironmentProfile.LegacyRegistrySettings"/> puts them in it.
     /// </summary>
     Registry,
 
@@ -146,7 +146,7 @@ public readonly record struct ExecutionRule(ExecutionPolicyMode Mode = Execution
 /// </summary>
 /// <remarks>
 /// <para>
-/// A session's policy never changes while it runs (<see cref="Abstract.Execution.IRuntimeEnvironmentProfile.ExecutionPolicy"/>), so what it decides of a member
+/// A session's policy never changes while it runs (<see cref="RuntimeEnvironmentProfile.ExecutionPolicy"/>), so what it decides of a member
 /// can be decided once. Every rule is <see cref="ExecutionRule.PassThrough"/> unless the settings say otherwise
 /// (<see cref="Server.Configuration.SdkEnvironmentOptions.ExecutionPolicy"/>).
 /// </para>
@@ -236,8 +236,8 @@ public sealed record class ExecutionPolicy
 
     /// <summary>
     /// This policy, where a switch that refuses library imports or automation makes the rule of its category at least <see cref="ExecutionPolicyMode.Block"/>:
-    /// what <see cref="Abstract.Execution.IRuntimeEnvironmentProfile.AllowDllImports"/> and
-    /// <see cref="Abstract.Execution.IRuntimeEnvironmentProfile.AllowAutomation"/> say.
+    /// what <see cref="RuntimeEnvironmentProfile.AllowDllImports"/> and
+    /// <see cref="RuntimeEnvironmentProfile.AllowAutomation"/> say.
     /// </summary>
     /// <param name="allowDllImports">Whether a library import may be called.</param>
     /// <param name="allowAutomation">Whether automation is allowed.</param>

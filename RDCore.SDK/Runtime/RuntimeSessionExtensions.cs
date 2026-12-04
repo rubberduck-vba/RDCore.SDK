@@ -22,7 +22,7 @@ public static class RuntimeSessionExtensions
 
     /// <summary>
     /// Whether this session is running a debug build: whether <c>Stop</c> breaks, and whether a release build's
-    /// choice to drop <c>Debug.Print</c> and <c>Debug.Assert</c> (<see cref="Abstract.Execution.IRuntimeEnvironmentProfile.ReleaseDropsDebugStatements"/>) applies.
+    /// choice to drop <c>Debug.Print</c> and <c>Debug.Assert</c> (<see cref="RuntimeEnvironmentProfile.ReleaseDropsDebugStatements"/>) applies.
     /// </summary>
     /// <remarks>
     /// False only when <see cref="DebugConstantName"/> is defined <em>and</em> zero. A session
@@ -54,7 +54,7 @@ public static class RuntimeSessionExtensions
     /// </summary>
     /// <remarks>
     /// 👉 Never <see cref="OptionCompare.Database"/>: a module that declares <c>Option Compare Database</c> compares as the platform
-    /// says (<see cref="IRuntimeEnvironmentProfile.DatabaseCompare"/>).
+    /// says (<see cref="RuntimeEnvironmentProfile.DatabaseCompare"/>).
     /// </remarks>
     /// <param name="session">The session the code is executing in.</param>
     public static OptionCompare CurrentCompareMode(this IRuntimeSession session)
@@ -73,7 +73,7 @@ public static class RuntimeSessionExtensions
     /// library member that is told which comparison to make compares with.
     /// </summary>
     /// <remarks>
-    /// 👉 <see cref="OptionCompare.Database"/> is resolved the way a module's own is (<see cref="IRuntimeEnvironmentProfile.DatabaseCompare"/>).
+    /// 👉 <see cref="OptionCompare.Database"/> is resolved the way a module's own is (<see cref="RuntimeEnvironmentProfile.DatabaseCompare"/>).
     /// </remarks>
     /// <param name="session">The session the code is executing in.</param>
     /// <param name="mode">The comparison mode.</param>

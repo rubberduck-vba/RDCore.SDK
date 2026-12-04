@@ -472,7 +472,7 @@ public abstract class AppHost<TApp>() : IDisposable
                 sp.GetRequiredService<WorkspaceSettingsStore>()));
 
         services
-            .AddSingleton<IRuntimeEnvironmentProfile>(sp =>
+            .AddSingleton<RuntimeEnvironmentProfile>(sp =>
             {
                 var appOptions = sp.GetRequiredService<IOptions<SdkAppOptions>>().Value;
                 return RuntimeEnvironmentProfile.From(appOptions.Environment, appOptions.Workspace.SupportedLanguage);
@@ -487,7 +487,8 @@ public abstract class AppHost<TApp>() : IDisposable
             .AddSingleton<IChildConnectionFactory, ChildConnectionFactory>()
             .AddSingleton<IFileSystem, FileSystem>()
             .AddSingleton<IProjectFileLoader>(provider => new ProjectFileLoader(provider.GetRequiredService<IFileSystem>(),
-                provider.GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>(), provider.GetRequiredService<IRuntimeEnvironmentProfile>().AnsiCodePage))
+                provider.GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>(),
+                provider.GetRequiredService<RuntimeEnvironmentProfile>().AnsiCodePage))
             .AddSingleton<IProjectFileWriter, ProjectFileWriter>()
             .AddSingleton<IPlatformEnvironment, PlatformEnvironment>()
             // the calls the execution policy decides are recorded where the platform's Audit settings say, from every component alike.

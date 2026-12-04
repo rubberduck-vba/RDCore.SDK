@@ -20,7 +20,7 @@ public enum VBOperatingSystem
 
     /// <summary>
     /// macOS: <c>Mac</c> is <c>1</c>, and <c>Win64</c> too in a 64-bit environment, as in Excel for Mac, unless
-    /// <see cref="IRuntimeEnvironmentProfile.Win64OnlySetOnWindows"/> says otherwise.
+    /// <see cref="RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/> says otherwise.
     /// </summary>
     MacOS = 1,
 

@@ -260,7 +260,7 @@ public record class SdkAppOptions
 
 /// <summary>
 /// Runtime environment settings, bound from <c>appsettings.json</c>. These become the session's
-/// <c>IRuntimeEnvironmentProfile</c>.
+/// <c>RuntimeEnvironmentProfile</c>.
 /// </summary>
 public record class SdkEnvironmentOptions
 {
@@ -287,7 +287,7 @@ public record class SdkEnvironmentOptions
     /// <remarks>
     /// <para>
     /// A condition on the bitness of the environment tests <c>Is64BitEnv</c>, which this does not change
-    /// (<see cref="Runtime.Abstract.Execution.IRuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>).
+    /// (<see cref="Runtime.RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>).
     /// </para>
     /// <para>
     /// One value for the whole installation: only the deployed configuration of the environment host sets it (<see cref="SettingReach.Deployment"/>), and
