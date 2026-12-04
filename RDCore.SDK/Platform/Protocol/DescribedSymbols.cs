@@ -97,7 +97,8 @@ public static class DescribedSymbols
     /// </summary>
     /// <remarks>
     /// The accessors of a property are one entry, whose range spans them all, whose selection range and declaration are its <c>Property Get</c>'s when it has
-    /// one, and whose <see cref="OutlinedDeclaration.Accessors"/> names each of them. The constants of an enumeration and the members of a user-defined type are
+    /// one, else its <c>Property Let</c>'s, else its <c>Property Set</c>'s, whatever order they are declared in, and whose
+    /// <see cref="OutlinedDeclaration.Accessors"/> names each of them. The constants of an enumeration and the members of a user-defined type are
     /// the children of its entry. A symbol declared in more than one conditional-compilation branch is at its primary declaration
     /// (<see cref="WorkspaceSymbol.PrimaryRange"/>). The locals and parameters of a procedure are not in the outline.
     /// </remarks>
