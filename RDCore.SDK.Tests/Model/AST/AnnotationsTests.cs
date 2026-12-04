@@ -326,6 +326,64 @@ public sealed class AnnotationsTests
         Assert.IsEmpty(parse.GetHeaderAnnotations());
     }
 
+    // a file of one module: '@IgnoreModule in the declarations (line 0) and above a procedure (line 5), '@Ignore likewise (lines 1 and 5), and '@Folder.
+    private static ModuleParseResult SuppressingModule()
+        => Parse([Procedure("Hello", 6, 8)],
+            Comment(0, Annotation(0, "IgnoreModule")),
+            Comment(1, Annotation(1, "Ignore", new VBStringValue("RDC00315"))),
+            Comment(2, Annotation(2, "Folder")),
+            Comment(5, Annotation(5, "IgnoreModule"), Annotation(5, "Ignore", startCharacter: 20)));
+
+    [TestMethod]
+    public void InAFileWithoutBlocks_EveryIgnoreAndIgnoreModule_Suppresses_WhereverItIsWritten()
+    {
+        var suppressing = SuppressingModule().GetSuppressionAnnotations(fileHasBlocks: false);
+
+        CollectionAssert.AreEqual(new[] { "IgnoreModule", "Ignore", "IgnoreModule", "Ignore" }, Names(suppressing));
+    }
+
+    // the module of a block: its header (line 3) is not in its parse, the two comment lines above it are.
+    [TestMethod]
+    public void InAFileWithBlocks_IgnoreModuleSuppressesWhereverItIsWritten_AndIgnoreOnlyAboveTheBlocksHeader()
+    {
+        var parse = new ModuleParseResult
+        {
+            SyntaxTree = new ModuleNode(Id(), Lines(4, 10), [Procedure("Hello", 7, 9)]),
+            Trivia =
+            [
+                .. Comment(0, Annotation(0, "Ignore", new VBStringValue("RDC00315"))),
+                .. Comment(1, Annotation(1, "IgnoreModule")),
+                .. Comment(4, Annotation(4, "IgnoreModule"), Annotation(4, "Ignore", startCharacter: 20)),
+                .. Comment(6, Annotation(6, "Ignore"), Annotation(6, "Folder", startCharacter: 20)),
+            ],
+        };
+        var suppressing = parse.GetSuppressionAnnotations(fileHasBlocks: true);
+
+        CollectionAssert.AreEqual(new[] { 0, 1, 4 }, suppressing.Select(annotation => annotation.SourceLocation.Range.Start.Line).ToArray());
+        CollectionAssert.AreEqual(new[] { "Ignore", "IgnoreModule", "IgnoreModule" }, Names(suppressing),
+            "the '@Ignore above the header, then the '@IgnoreModule above it and in the declarations: "
+            + "not the '@Ignore beside this one nor the one above the procedure");
+    }
+
+    [TestMethod]
+    public void AnAnnotationThatIsNotIgnoreOrIgnoreModule_NeverSuppresses()
+    {
+        var parse = Parse([Procedure("Hello", 3, 5)], Comment(0, Annotation(0, "Folder"), Annotation(0, "IgnoreModules", startCharacter: 20)),
+            Comment(2, Annotation(2, "Description")));
+
+        Assert.IsEmpty(parse.GetSuppressionAnnotations(fileHasBlocks: false));
+        Assert.IsEmpty(parse.GetSuppressionAnnotations(fileHasBlocks: true));
+    }
+
+    [TestMethod]
+    public void TheNamesOfTheSuppressionAnnotations_MatchInAnyCase()
+    {
+        var parse = Parse([Procedure("Hello", 3, 5)], Comment(0, Annotation(0, "ignoremodule"), Annotation(0, "IGNORE", startCharacter: 20)));
+
+        Assert.HasCount(2, parse.GetSuppressionAnnotations(fileHasBlocks: false));
+        CollectionAssert.AreEqual(new[] { "ignoremodule" }, Names(parse.GetSuppressionAnnotations(fileHasBlocks: true)));
+    }
+
     [TestMethod]
     public void AStringArgument_IsTheStringTheLiteralWrites()
     {
