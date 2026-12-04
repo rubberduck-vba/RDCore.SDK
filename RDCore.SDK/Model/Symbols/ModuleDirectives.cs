@@ -44,8 +44,9 @@
 /// declares no such attribute, and for one that is not a class module.
 /// </param>
 /// <param name="Creatable">
-/// Whether a class module can be instantiated with <c>New</c> outside its project, per its <c>Attribute VB_Creatable</c>: <c>True</c> unless the module
-/// declares otherwise, as in VBE.
+/// Whether a class module can be instantiated with <c>New</c> outside its project, per its <c>Attribute VB_Creatable</c> (<strong>MS-VBAL §4.2</strong>):
+/// <c>False</c> unless the module declares <c>True</c>. A class that declares no such attribute is not creatable: vb6.exe builds it as a coclass without
+/// <c>TYPEFLAG_FCANCREATE</c>, as it does <c>VB_Creatable = False</c>.
 /// </param>
 /// <param name="Extensible">
 /// Whether a module declares <c>Attribute VB_Extensible = True</c> (<strong>MS-VBAL §4.2.1</strong>): a host extends it with an extension module of the same
@@ -58,12 +59,11 @@
 /// </param>
 public readonly record struct ModuleDirectives(
     bool Explicit = false, bool Strict = false, OptionCompare Compare = OptionCompare.Binary, int Base = 0, bool PrivateModule = false,
-    bool PredeclaredId = false, bool Creatable = true, bool Extensible = false, bool Exposed = false)
+    bool PredeclaredId = false, bool Creatable = false, bool Extensible = false, bool Exposed = false)
 {
     /// <summary>
     /// The directives of a module that declares none of them explicitly: the default of each parameter, as
-    /// <see cref="AST.Declarations.ModuleNodeExtensions.GetModuleDirectives"/> reads them of such a module. A class module is creatable.
+    /// <see cref="AST.Declarations.ModuleNodeExtensions.GetModuleDirectives"/> reads them of such a module. A class module is not creatable.
     /// </summary>
-    // new() on a struct is its zero value, which leaves Creatable false: naming an argument runs the primary constructor, with its defaults.
     public static readonly ModuleDirectives None = new(Explicit: false);
 }
