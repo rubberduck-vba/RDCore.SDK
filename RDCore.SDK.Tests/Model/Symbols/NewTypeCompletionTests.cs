@@ -14,8 +14,8 @@ namespace RDCore.Tests.Model.Symbols;
 
 /// <summary>
 /// The classes <c>New</c> is offered (<strong>MS-VBAL §5.2.3.1.4</strong>): the instancing mode of a class matters "unless that type is defined in the same
-/// project", so a class of the project of the code is offered whatever its <c>VB_Creatable</c> says - VBA writes none, and creates its own classes - and a
-/// class of another project only when it is creatable.
+/// project", so a class of the project of the code is offered whatever its <c>VB_Creatable</c> says, or when it has none, and a class of another project
+/// only when it is creatable.
 /// </summary>
 [TestClass]
 public sealed class NewTypeCompletionTests

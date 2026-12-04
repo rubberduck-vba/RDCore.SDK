@@ -118,8 +118,8 @@ public static class SymbolProperties
     /// Whether a symbol is defined in the project whose root is <paramref name="projectRoot"/> (<strong>MS-VBAL §5.2.3.1.4</strong>): the instancing mode
     /// of the class a <c>New</c> creates matters "unless that type is defined in the same project": one that is not creatable is created there all the same.
     /// A project is identified by its root, the <see cref="Symbol.WorkspaceRoot"/> of its modules, which is also the
-    /// <see cref="RDCore.SDK.Model.Symbols.LexicalScope.Uri"/> of its project scope. A symbol of a library project (<see cref="IsOfALibraryProject"/>) is of
-    /// no project of source.
+    /// <see cref="RDCore.SDK.Model.Symbols.LexicalScope.Uri"/> of its project scope. A symbol of a library project (<see cref="IsOfALibraryProject"/>) is
+    /// defined in none.
     /// </summary>
     /// <param name="symbol">The symbol, such as the class a <c>New</c> creates.</param>
     /// <param name="projectRoot">The root of the project of the code that names the symbol.</param>
@@ -127,13 +127,10 @@ public static class SymbolProperties
     public static bool IsDefinedInProject(Symbol symbol, Uri projectRoot)
         => !IsOfALibraryProject(symbol) && string.Equals(symbol.WorkspaceRoot.AbsoluteUri, projectRoot.AbsoluteUri, StringComparison.Ordinal);
     /// <summary>
-    /// The value of the <c>VB_Creatable</c> attribute of a <see cref="VBClassModuleSymbol"/> — whether
-    /// <c>New</c> can instantiate it. <see cref="Symbol.GetProperty{T}"/> returns C#'s
-    /// <c>default(bool)</c> (<c>false</c>) when unset, the opposite of VBE's own default (creatable,
-    /// for a class that declares no such attribute) — a builder that constructs a
-    /// <see cref="VBClassModuleSymbol"/> MUST set this explicitly, never leave it to the read-site
-    /// default. <c>WorkspaceSymbolResolver.Compose</c> does; other builders that synthesize a bare
-    /// class module symbol without parsing its attributes (e.g. <c>ProjectSymbolProvider</c>) don't yet.
+    /// The value of the <c>VB_Creatable</c> attribute of a <see cref="VBClassModuleSymbol"/>: whether code of another project can create the class with
+    /// <c>New</c> (<strong>MS-VBAL §4.2</strong>, <strong>§5.2.3.1.4</strong>). Code of the class's own project can create it either way
+    /// (<see cref="IsDefinedInProject"/>). A class that writes no <c>VB_Creatable</c> line is not creatable, which is also what
+    /// <see cref="Symbol.GetProperty{T}"/> returns when the property is unset.
     /// </summary>
     public static readonly SymbolProperty<bool> Creatable = new(nameof(Creatable));
     /// <summary>
