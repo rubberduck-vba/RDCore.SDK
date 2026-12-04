@@ -2,6 +2,7 @@
 using OmniSharp.Extensions.JsonRpc;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Workspace;
 
 namespace RDCore.SDK.Platform.Components;
 
@@ -42,6 +43,18 @@ public record class HostProjectReloadParams : IRequest, IRequest<HostProjectRelo
     /// its reload on.
     /// </remarks>
     public string? Language { get; init; }
+
+    /// <summary>
+    /// The modules of the files the language server holds open, as it knows them from the text of its buffers (<see cref="ModuleKinds"/>), by the file's
+    /// <c>RelativeUri</c> in the project. <see langword="null"/> when it knows none.
+    /// </summary>
+    /// <remarks>
+    /// A file that is open and not saved has its text in the client's buffer, and what is on disk may be an older text, or none: a class created in an editor
+    /// is an empty file until it is saved. The component reads the kind of every module the project lists from its file, except for the files this lists,
+    /// whose modules are the ones given here. A file this does not list is read from disk. A sender that has no buffers, or an older one, leaves it out, and
+    /// every file is read from disk.
+    /// </remarks>
+    public IReadOnlyDictionary<string, IReadOnlyList<DeclaredModule>>? KnownModules { get; init; }
 }
 
 /// <summary>
