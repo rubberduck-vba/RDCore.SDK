@@ -395,8 +395,8 @@ public static partial class ModuleIndenter
     private static IEnumerable<Gap> GapsBetweenProcedures(ModuleNode tree, ModuleLines module, CodeFormattingOptions options, IReadOnlyDictionary<int, DirectiveBlock> splitHeaders,
         bool[] asWritten)
     {
-        var procedures = tree.Descendants().OfType<MemberDeclarationNode>().Where(member => member.MemberKind.IsProcedure() || member.MemberKind is MemberKind.Enum or MemberKind.UserDefinedType)
-            .ToList();
+        var procedures = tree.Descendants().OfType<MemberDeclarationNode>()
+            .Where(member => member.MemberKind.IsProcedure() || member.MemberKind is MemberKind.Enum or MemberKind.UserDefinedType).ToList();
         var endingOn = new Dictionary<int, MemberDeclarationNode>();
         foreach (var procedure in procedures)
         {

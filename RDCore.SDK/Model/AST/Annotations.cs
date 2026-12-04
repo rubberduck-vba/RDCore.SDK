@@ -276,7 +276,8 @@ public static class Annotations
             return [];
         }
 
-        var procedures = module.Children.OfType<MemberDeclarationNode>().Where(member => member.MemberKind.IsProcedure()).Select(procedure => procedure.SourceLocation).ToArray();
+        var procedures = module.Children.OfType<MemberDeclarationNode>().Where(member => member.MemberKind.IsProcedure())
+            .Select(procedure => procedure.SourceLocation).ToArray();
         return [.. parse.Trivia.OfType<AnnotationTriviaNode>().Where(annotation => !procedures.Any(procedure => procedure.Uri == annotation.SourceLocation.Uri
             && procedure.Range.Start <= annotation.SourceLocation.Range.Start))];
     }
