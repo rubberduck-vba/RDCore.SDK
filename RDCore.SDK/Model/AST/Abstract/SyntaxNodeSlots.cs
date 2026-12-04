@@ -25,8 +25,9 @@ internal sealed record SyntaxNodeSlot(PropertyInfo Property, Type HeldType, Func
 // the properties of each node type that hold nodes, read once per type: what a node holds through its properties, and how a copy of it is given others.
 internal static class SyntaxNodeSlots
 {
-    private static readonly MethodInfo ReplacedArrayOf = typeof(SyntaxNodeSlots).GetMethod(nameof(ReplacedArray), BindingFlags.Static | BindingFlags.NonPublic)!;
-    private static readonly MethodInfo ReplacedImmutableArrayOf = typeof(SyntaxNodeSlots).GetMethod(nameof(ReplacedImmutableArray), BindingFlags.Static | BindingFlags.NonPublic)!;
+    private const BindingFlags Private = BindingFlags.Static | BindingFlags.NonPublic;
+    private static readonly MethodInfo ReplacedArrayOf = typeof(SyntaxNodeSlots).GetMethod(nameof(ReplacedArray), Private)!;
+    private static readonly MethodInfo ReplacedImmutableArrayOf = typeof(SyntaxNodeSlots).GetMethod(nameof(ReplacedImmutableArray), Private)!;
     private static readonly ConcurrentDictionary<Type, SyntaxNodeSlot[]> Slots = new();
 
     public static SyntaxNodeSlot[] Of(Type type)
@@ -92,7 +93,8 @@ internal static class SyntaxNodeSlots
     }
 
     // a node replaced with one of a type its holder cannot hold is a cast that fails, not a node that is silently left out.
-    private static ImmutableArray<T> ReplacedImmutableArray<T>(ImmutableArray<T> nodes, IReadOnlyDictionary<SyntaxNode, SyntaxNode> rebuilt) where T : SyntaxNode
+    private static ImmutableArray<T> ReplacedImmutableArray<T>(ImmutableArray<T> nodes, IReadOnlyDictionary<SyntaxNode, SyntaxNode> rebuilt)
+        where T : SyntaxNode
         => nodes.IsDefault || !nodes.Any(rebuilt.ContainsKey) ? nodes : [.. nodes.Select(node => (T)rebuilt.GetValueOrDefault(node, node))];
 
     private static T[] ReplacedArray<T>(T[] nodes, IReadOnlyDictionary<SyntaxNode, SyntaxNode> rebuilt) where T : SyntaxNode

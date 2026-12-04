@@ -47,7 +47,9 @@ public sealed class SyntaxTreePruningTests
     {
         var argument = Name("x");
 
-        Assert.IsTrue(SyntaxTreePruning.HoldsAnyExpressionWhere(new CallStatementNode(Id(), Location, Name("Send"), [argument], IsExplicitCall: false), argument));
+        var call = new CallStatementNode(Id(), Location, Name("Send"), [argument], IsExplicitCall: false);
+
+        Assert.IsTrue(SyntaxTreePruning.HoldsAnyExpressionWhere(call, argument));
     }
 
     [TestMethod]
