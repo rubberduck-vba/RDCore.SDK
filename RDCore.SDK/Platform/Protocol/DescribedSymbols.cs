@@ -132,7 +132,10 @@ public static class DescribedSymbols
 
     private static OutlineEntry EntryOf(IReadOnlyList<WorkspaceSymbol> declarations, ILookup<string, Symbol> children, Func<Symbol, string> declarationOf)
     {
-        var main = declarations.FirstOrDefault(declaration => declaration is VBPropertyGetMemberSymbol) ?? declarations[0];
+        // the entry is the property's read, its Get; with none, the Let that assigns a value, then the Set: by kind, never by declaration order.
+        var main = declarations.FirstOrDefault(declaration => declaration is VBPropertyGetMemberSymbol)
+            ?? declarations.FirstOrDefault(declaration => declaration is VBPropertyLetMemberSymbol)
+            ?? declarations[0];
         var type = main is ITypedSymbol typed ? typed.ResolvedType : null;
         var (typeKind, isArray) = DeclaredTypeKinds.Of(type);
         var accessors = declarations.Aggregate(PropertyAccessors.None, (all, declaration) => all | declaration switch
