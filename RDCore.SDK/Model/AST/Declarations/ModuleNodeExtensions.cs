@@ -137,7 +137,7 @@ public static class ModuleNodeExtensions
     /// </summary>
     /// <param name="module">The module, of any kind: a module that is not a class declares no such attribute.</param>
     public static bool IsCreatable(this ModuleNode module)
-        => AttributeSaysTrue(module, Tokens.VB_Creatable, whenAbsent: false);
+        => AttributeSaysTrue(module, Tokens.VB_Creatable);
 
     /// <summary>
     /// Whether a class module is accessible within the projects that reference its project, per its <c>Attribute VB_Exposed</c> directive
@@ -146,7 +146,7 @@ public static class ModuleNodeExtensions
     /// </summary>
     /// <param name="module">The module.</param>
     public static bool IsExposed(this ModuleNode module)
-        => AttributeSaysTrue(module, Tokens.VB_Exposed, whenAbsent: false);
+        => AttributeSaysTrue(module, Tokens.VB_Exposed);
 
     /// <summary>
     /// Whether a class module has a predeclared default instance, per its
@@ -154,7 +154,7 @@ public static class ModuleNodeExtensions
     /// <c>false</c> — VBE's own default for a class module that declares no such attribute.
     /// </summary>
     public static bool IsPredeclared(this ModuleNode module)
-        => AttributeSaysTrue(module, Tokens.VB_PredeclaredId, whenAbsent: false);
+        => AttributeSaysTrue(module, Tokens.VB_PredeclaredId);
 
     /// <summary>
     /// Whether a module is an extensible module (<strong>MS-VBAL §4.2.1</strong>) - what a host's document modules are -
@@ -162,14 +162,13 @@ public static class ModuleNodeExtensions
     /// attribute is an ordinary one.
     /// </summary>
     public static bool IsExtensible(this ModuleNode module)
-        => AttributeSaysTrue(module, Tokens.VB_Extensible, whenAbsent: false);
+        => AttributeSaysTrue(module, Tokens.VB_Extensible);
 
-    // whether the module's own Attribute <name> directive says True; whenAbsent when the module declares none.
-    private static bool AttributeSaysTrue(ModuleNode module, string name, bool whenAbsent)
+    // whether the module's own Attribute <name> directive says True; false when the module declares none.
+    private static bool AttributeSaysTrue(ModuleNode module, string name)
         => module.Children.OfType<AttributeDirectiveNode>().FirstOrDefault(attribute => attribute.Binding is null
             && string.Equals(attribute.Name, name, StringComparison.OrdinalIgnoreCase)) is { } declared
-                ? string.Equals(declared.Value.Trim(), "True", StringComparison.OrdinalIgnoreCase)
-                : whenAbsent;
+                && string.Equals(declared.Value.Trim(), "True", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The value of a member's own <c>Attribute &lt;member&gt;.VB_UserMemId</c> directive, or
