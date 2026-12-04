@@ -9,6 +9,7 @@ using RDCore.SDK.Model.Values.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
+using RDCore.SDK.Semantics;
 using System.Diagnostics.CodeAnalysis;
 
 namespace RDCore.SDK.Extensibility.Libraries;
@@ -30,7 +31,6 @@ public sealed class ExtensionCall
 
     private readonly IRuntimeSymbolResolver _resolver;
     private readonly IExtensionRuntime _runtime;
-    private readonly IReadOnlyList<VBParameterSymbol> _parameters;
 
     /// <summary>
     /// Reads a call to the provider of a library.
@@ -43,12 +43,7 @@ public sealed class ExtensionCall
         Request = request;
         _resolver = resolver;
         _runtime = runtime;
-        _parameters = request.Member switch
-        {
-            VBReturningMemberSymbol returning => returning.Parameters,
-            VBProcedureMemberSymbol procedure => procedure.Parameters,
-            _ => [],
-        };
+        Parameters = MemberParameters.Of(request.Member);
         Target = LibrarySymbolReader.TryParseExternalTarget(request.Member.GetProperty(SymbolProperties.ExternalTarget), out var target) ? target : null;
     }
 
@@ -56,6 +51,12 @@ public sealed class ExtensionCall
     /// The call, as the provider is given it.
     /// </summary>
     public ExternalCallRequest Request { get; }
+
+    /// <summary>
+    /// The parameters of the member the call is made to, in the positions <see cref="Declared"/> and <see cref="Value"/> take: a class member's
+    /// <c>Me</c> is at 0. Empty for a member that is not a procedure.
+    /// </summary>
+    public IReadOnlyList<VBParameterSymbol> Parameters { get; }
 
     /// <summary>
     /// The member of the library the call is made to; <see langword="null"/> for a member that is not a library's (<see cref="ExternalLibraryTarget"/>).
@@ -67,7 +68,7 @@ public sealed class ExtensionCall
     /// a call of a module's procedure.
     /// </summary>
     public IRuntimeValue? Receiver
-        => _parameters is [{ Name: var name, ParameterKind: ParameterKind.ImplicitByRef }, ..] && name.Equals("Me", StringComparison.OrdinalIgnoreCase)
+        => Parameters is [var first, ..] && MemberParameters.IsMe(first)
             && Request.Arguments.Length > 0
                 ? Request.Arguments[0]
                 : null;
@@ -86,13 +87,13 @@ public sealed class ExtensionCall
     /// </returns>
     public VBTypedValue? Declared(int position)
     {
-        if (position < 0 || position >= Request.Arguments.Length || position >= _parameters.Count)
+        if (position < 0 || position >= Request.Arguments.Length || position >= Parameters.Count)
         {
             return null;
         }
 
         var argument = Request.Arguments[position];
-        var declared = _parameters[position].ResolvedType;
+        var declared = Parameters[position].ResolvedType;
         while (argument is VBRuntimeReference reference && _resolver.TryRead(reference, declared, out var cell))
         {
             argument = cell.Value;
