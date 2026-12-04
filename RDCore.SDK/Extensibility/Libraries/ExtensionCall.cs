@@ -112,13 +112,7 @@ public sealed class ExtensionCall
     /// </returns>
     public VBTypedValue? Value(int position)
     {
-        // a Variant holds a value of another type, which may itself be a Variant's: the provider is given the value at the end of them.
-        var value = Declared(position);
-        while (value is VBVariantValue variant)
-        {
-            value = variant.TypedValue;
-        }
-
+        var value = Declared(position)?.Unwrapped;
         return value is VBMissingValue ? null : value;
     }
 
