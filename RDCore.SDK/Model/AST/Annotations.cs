@@ -42,6 +42,17 @@ namespace RDCore.SDK.Model.AST;
 public static class Annotations
 {
     /// <summary>
+    /// The name of the annotation that suppresses diagnostics where it is written, without the <c>@</c>: <c>'@Ignore</c> (<see cref="GetSuppressionAnnotations"/>).
+    /// </summary>
+    public const string IgnoreAnnotation = "Ignore";
+
+    /// <summary>
+    /// The name of the annotation that suppresses diagnostics in the module it is written in, without the <c>@</c>: <c>'@IgnoreModule</c>
+    /// (<see cref="GetSuppressionAnnotations"/>).
+    /// </summary>
+    public const string IgnoreModuleAnnotation = "IgnoreModule";
+
+    /// <summary>
     /// The annotations of the module: those written in its declarations section that bind to it, in the order they are written.
     /// </summary>
     /// <param name="parse">The module's parse.</param>
@@ -91,6 +102,29 @@ public static class Annotations
         var start = module.SourceLocation;
         return [.. parse.Trivia.OfType<AnnotationTriviaNode>()
             .Where(annotation => annotation.SourceLocation.Uri == start.Uri && annotation.SourceLocation.Range.Start < start.Range.Start)];
+    }
+
+    /// <summary>
+    /// The annotations that suppress the diagnostics of the module (<strong>RD-VBAL §2.6.4</strong>), in the order they are written: <c>'@IgnoreModule</c>
+    /// wherever it is written in the module, and <c>'@Ignore</c> where the file's layout lets it suppress.
+    /// </summary>
+    /// <param name="parse">
+    /// The module's parse: the parse of the file when it has no blocks, else the parse of one block's module (<see cref="Workspace.RDCoreDocument.ParseOf"/>).
+    /// </param>
+    /// <param name="fileHasBlocks">Whether the module's file has blocks (<see cref="ModuleParseResult.BlockModules"/> is not empty).</param>
+    /// <returns>
+    /// Every <c>'@IgnoreModule</c> of the parse. Every <c>'@Ignore</c> of the parse when the file has no blocks, where the file is the one module; when it has
+    /// blocks, only those on the comment lines directly above the block's header (<see cref="GetHeaderAnnotations"/>), which are the block module's, and
+    /// none of the <c>'@Ignore</c> written elsewhere, which suppress nothing. Names match in any case (<see cref="IsNamed"/>).
+    /// </returns>
+    /// <remarks>
+    /// Which diagnostics each of these suppresses, by its arguments, is for the caller: this says only which annotations suppress in the module at all.
+    /// </remarks>
+    public static ImmutableArray<AnnotationTriviaNode> GetSuppressionAnnotations(this ModuleParseResult parse, bool fileHasBlocks)
+    {
+        var header = fileHasBlocks ? parse.GetHeaderAnnotations() : [];
+        return [.. parse.Trivia.OfType<AnnotationTriviaNode>().Where(annotation
+            => annotation.IsNamed(IgnoreModuleAnnotation) || (annotation.IsNamed(IgnoreAnnotation) && (!fileHasBlocks || header.Contains(annotation))))];
     }
 
     /// <summary>
