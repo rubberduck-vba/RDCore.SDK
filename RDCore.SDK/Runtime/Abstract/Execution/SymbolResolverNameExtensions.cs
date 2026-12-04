@@ -7,6 +7,7 @@ using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Runtime.Shared;
 using RDCore.SDK.Runtime.StdLib;
+using RDCore.SDK.Semantics;
 using System.Collections.Immutable;
 
 namespace RDCore.SDK.Runtime.Abstract.Execution;
@@ -90,7 +91,7 @@ public static class SymbolResolverNameExtensions
 
     private static bool TakesNoArgument(ImmutableArray<VBParameterSymbol> parameters)
         => parameters.IsDefaultOrEmpty
-            || parameters.All(parameter => parameter.Name == Tokens.Me && parameter.ParameterKind == ParameterKind.ImplicitByRef);
+            || parameters.All(MemberParameters.IsMe);
 
     /// <summary>
     /// Resolves a member written as <paramref name="member"/> of <paramref name="owner"/>, as <see cref="ISymbolResolver.ResolveMember"/> would.

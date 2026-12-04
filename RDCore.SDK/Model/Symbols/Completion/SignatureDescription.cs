@@ -8,6 +8,7 @@ using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.StdLib;
+using RDCore.SDK.Semantics;
 
 namespace RDCore.SDK.Model.Symbols.Completion;
 
@@ -148,7 +149,7 @@ public sealed partial record class SignatureDescription(string Label, IReadOnlyL
     // (MS-VBAL §5.6.11).
     private static VBClassType? ClassOf(Symbol symbol, ISymbolResolver? resolver) => symbol switch
     {
-        VBParameterSymbol { Name: Tokens.Me, ParameterKind: ParameterKind.ImplicitByRef } when resolver is not null
+        VBParameterSymbol parameter when MemberParameters.IsMe(parameter) && resolver is not null
             => resolver.ResolveType(SymbolUri.ModuleNameOf(symbol.ParentUri), ScopeKind.Global, StaticSymbol.GlobalUri).Symbol is VBClassModuleSymbol module
                 ? VBClassType.Of(module)
                 : null,
@@ -209,19 +210,12 @@ public sealed partial record class SignatureDescription(string Label, IReadOnlyL
         static string Declared(string name, bool isOptional, ParameterKind kind, VBType type)
             => $"{Modifiers(isOptional, kind)}{name}{AsClauses.OfDeclarator(type)}";
 
-        static bool IsMe(string name, ParameterKind kind) => name == Tokens.Me && kind == ParameterKind.ImplicitByRef;
-
         IEnumerable<(string, string, bool, string?, VBType?, bool)> Bound(IEnumerable<VBParameterSymbol> parameters)
-            => parameters.Where(parameter => !IsMe(parameter.Name, parameter.ParameterKind)).Select(parameter => parameter is ParamArrayParameterSymbol
+            => parameters.Where(parameter => !MemberParameters.IsMe(parameter)).Select(parameter => parameter is ParamArrayParameterSymbol
                 ? (parameter.Name, $"ParamArray {parameter.Name}() As Variant", true, parameter.GetProperty(SymbolProperties.DocString), (VBType?)null, false)
                 : (parameter.Name, Declared(parameter.Name, parameter.IsOptional, parameter.ParameterKind, parameter.ResolvedType), false,
                     parameter.GetProperty(SymbolProperties.DocString), parameter.ResolvedType, parameter.IsOptional));
 
-        return symbol switch
-        {
-            VBReturningMemberSymbol member => Bound(member.Parameters),
-            VBProcedureMemberSymbol member => Bound(member.Parameters),
-            _ => [],
-        };
+        return symbol is VBTypeMemberSymbol member ? Bound(MemberParameters.Of(member)) : [];
     }
 }
