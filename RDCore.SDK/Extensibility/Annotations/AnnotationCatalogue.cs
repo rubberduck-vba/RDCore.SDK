@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using RDCore.SDK.Server.Configuration;
 
 namespace RDCore.SDK.Extensibility.Annotations;
@@ -34,6 +35,28 @@ public sealed class AnnotationCatalogue
         }
 
         _annotations = [.. annotations];
+    }
+
+    /// <summary>
+    /// The catalogue of the annotations of every extension a provider discovers, the core extension's among them: its manifest carries them like any other's.
+    /// </summary>
+    /// <param name="extensions">The service that discovers the extensions of the platform.</param>
+    /// <param name="logger">Where a warning is logged when the extensions cannot be discovered.</param>
+    /// <returns>
+    /// The catalogue, in the order <see cref="IExtensionsProvider.Discover"/> lists the extensions; an empty one when it fails, which is logged as a warning
+    /// naming the reason: a platform whose extensions cannot be read has no annotations from them, and goes on.
+    /// </returns>
+    public static AnnotationCatalogue From(IExtensionsProvider extensions, ILogger logger)
+    {
+        try
+        {
+            return new AnnotationCatalogue([.. extensions.Discover().Select(extension => extension.AnnotationSet)]);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            logger.LogWarning("The annotations of the platform's extensions could not be read: {Message}", exception.Message);
+            return new AnnotationCatalogue([]);
+        }
     }
 
     /// <summary>
