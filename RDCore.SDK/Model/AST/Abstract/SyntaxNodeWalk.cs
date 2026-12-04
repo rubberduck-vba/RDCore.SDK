@@ -126,6 +126,37 @@ public static class SyntaxNodeWalk
     /// <param name="node">A node of the tree.</param>
     public static IEnumerable<SyntaxNode> WrittenDescendants(this SyntaxNode node) => Walk(node, WrittenChildNodes);
 
+    /// <summary>
+    /// Every node written in the source from <paramref name="root"/> down, each with the node it is written in: <paramref name="root"/> first, with no
+    /// parent, then its <see cref="WrittenDescendants"/> in the same order, depth first and as they are written.
+    /// </summary>
+    /// <param name="root">The node to start from.</param>
+    /// <remarks>
+    /// <para>
+    /// The parent of a node is the node whose <see cref="WrittenChildNodes"/> it is one of: the statement of a block is the child of the structured
+    /// statement that guards the block (<see cref="StatementBlock"/> is not a node), and a header alternative of a procedure written in each branch of a
+    /// <c>#If</c> block (MS-VBAL §3.4) is the child of that procedure, so the walk reaches the names written in a branch that is not compiled.
+    /// </para>
+    /// <para>
+    /// The walk keeps its own stack of the nodes it is in: however deep the tree is, it uses no more of the caller's thread's stack than for a shallow one.
+    /// </para>
+    /// </remarks>
+    /// <returns>Each node with its parent, which is <see langword="null"/> for <paramref name="root"/> alone.</returns>
+    public static IEnumerable<(SyntaxNode Node, SyntaxNode? Parent)> WrittenNodesWithParent(this SyntaxNode root)
+    {
+        var pending = new Stack<(SyntaxNode Node, SyntaxNode? Parent)>();
+        pending.Push((root, null));
+        while (pending.Count > 0)
+        {
+            var (node, parent) = pending.Pop();
+            yield return (node, parent);
+            foreach (var child in node.WrittenChildNodes().Reverse())
+            {
+                pending.Push((child, node));
+            }
+        }
+    }
+
     // depth first, with a stack of its own: however deep the tree is, the walk uses no more of the caller's thread's stack than for a shallow one.
     private static IEnumerable<SyntaxNode> Walk(SyntaxNode node, Func<SyntaxNode, IEnumerable<SyntaxNode>> childrenOf)
     {

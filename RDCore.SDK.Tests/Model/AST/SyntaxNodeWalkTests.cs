@@ -90,4 +90,26 @@ public sealed class SyntaxNodeWalkTests
 
         CollectionAssert.AreEqual(new SyntaxNode[] { other, branchStatement, ownParameter, bodyStatement }, procedure.WrittenChildNodes().ToList());
     }
+
+    // the root first with no parent, then each node as it is written, pre-order, with the node it is written in: the statement of a block under the
+    // statement that guards it, and the other header of a procedure under the procedure.
+    [TestMethod]
+    public void EachNodeIsWalkedWithItsParent_RootFirstWithNone_ThenInTheOrderItIsWritten()
+    {
+        var other = new MemberDeclarationNode(Id(), At(1), [], "F", MemberKind.Function);
+        var inBlock = new SimpleNameExpressionNode(Id(), At(3), "inBlock");
+        var condition = new SimpleNameExpressionNode(Id(), At(2), "condition");
+        var guard = new WhileWendStatementNode(Id(), At(2), condition, new StatementBlock([inBlock]));
+        var procedure = new MemberDeclarationNode(Id(), At(4), [guard], "F", MemberKind.Function) { HeaderAlternatives = [other] };
+        var module = new ModuleNode(Id(), At(0), [procedure]);
+
+        var walked = module.WrittenNodesWithParent().ToList();
+
+        CollectionAssert.AreEqual(
+            new (SyntaxNode, SyntaxNode?)[]
+            {
+                (module, null), (procedure, module), (other, procedure), (guard, procedure), (condition, guard), (inBlock, guard),
+            },
+            walked);
+    }
 }
