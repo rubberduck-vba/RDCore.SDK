@@ -92,7 +92,7 @@ public sealed class LibraryHelpStringTests
         var tree = ScopeTreeBuilder.Build(symbols, AccessModifierVisibility.Instance);
         var lab = symbols.OfType<VBProjectSymbol>().Single(project => project.Name == "Lab");
 
-        var types = CompletionCandidates.TypesOf(tree, lab, creatable: false);
+        var types = CompletionCandidates.TypesOf(tree, lab, lab.Uri, creatable: false);
 
         Assert.AreEqual("Holds a liquid.", types.Single(candidate => candidate.Label == "Beaker").Documentation);
     }

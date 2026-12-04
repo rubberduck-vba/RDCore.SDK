@@ -115,6 +115,18 @@ public static class SymbolProperties
     /// <returns><see langword="false"/> for a symbol of the enclosing project, and for one of a source project it references.</returns>
     public static bool IsOfALibraryProject(Symbol symbol) => symbol.GetProperty(Library) is not null && !symbol.GetProperty(OfSourceProject);
     /// <summary>
+    /// Whether a symbol is defined in the project whose root is <paramref name="projectRoot"/> (<strong>MS-VBAL §5.2.3.1.4</strong>): the instancing mode
+    /// of the class a <c>New</c> creates matters "unless that type is defined in the same project": one that is not creatable is created there all the same.
+    /// A project is identified by its root, the <see cref="Symbol.WorkspaceRoot"/> of its modules, which is also the
+    /// <see cref="RDCore.SDK.Model.Symbols.LexicalScope.Uri"/> of its project scope. A symbol of a library project (<see cref="IsOfALibraryProject"/>) is of
+    /// no project of source.
+    /// </summary>
+    /// <param name="symbol">The symbol, such as the class a <c>New</c> creates.</param>
+    /// <param name="projectRoot">The root of the project of the code that names the symbol.</param>
+    /// <returns><see langword="true"/> when <paramref name="symbol"/> is of that project's own modules.</returns>
+    public static bool IsDefinedInProject(Symbol symbol, Uri projectRoot)
+        => !IsOfALibraryProject(symbol) && string.Equals(symbol.WorkspaceRoot.AbsoluteUri, projectRoot.AbsoluteUri, StringComparison.Ordinal);
+    /// <summary>
     /// The value of the <c>VB_Creatable</c> attribute of a <see cref="VBClassModuleSymbol"/> — whether
     /// <c>New</c> can instantiate it. <see cref="Symbol.GetProperty{T}"/> returns C#'s
     /// <c>default(bool)</c> (<c>false</c>) when unset, the opposite of VBE's own default (creatable,
