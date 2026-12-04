@@ -76,14 +76,16 @@ public static class ModuleNodeExtensions
             Exposed: module.IsExposed());
 
     /// <summary>
-    /// Whether the module declares <c>Option Private Module</c> (<strong>MS-VBAL §5.2.1.4</strong>).
+    /// Whether the module declares <c>Option Private Module</c> (<strong>MS-VBAL §5.2.1.4</strong>); <see langword="false"/> when it does not.
     /// </summary>
+    /// <param name="module">The module.</param>
     public static bool HasOptionPrivateModule(this ModuleNode module)
         => module.Children.Any(child => child is ModuleOptionDirectiveNode { ModuleOption: ModuleOptions.OptionPrivateModule });
 
     /// <summary>
-    /// Whether the module declares <c>Option Explicit</c> (<strong>MS-VBAL §5.2.1.3</strong>).
+    /// Whether the module declares <c>Option Explicit</c> (<strong>MS-VBAL §5.2.1.3</strong>); <see langword="false"/> when it does not.
     /// </summary>
+    /// <param name="module">The module.</param>
     public static bool HasOptionExplicit(this ModuleNode module)
         => module.Children.Any(child => child is ModuleOptionDirectiveNode { ModuleOption: ModuleOptions.OptionExplicit });
 
@@ -151,8 +153,9 @@ public static class ModuleNodeExtensions
     /// <summary>
     /// Whether a class module has a predeclared default instance, per its
     /// <c>Attribute VB_PredeclaredId</c> directive (<strong>MS-VBAL §5.2.4.1.2</strong>). Defaults to
-    /// <c>false</c> — VBE's own default for a class module that declares no such attribute.
+    /// <see langword="false"/> for a module that declares no such attribute, as the VBE has it.
     /// </summary>
+    /// <param name="module">The module.</param>
     public static bool IsPredeclared(this ModuleNode module)
         => AttributeSaysTrue(module, Tokens.VB_PredeclaredId);
 
@@ -161,6 +164,7 @@ public static class ModuleNodeExtensions
     /// per its <c>Attribute VB_Extensible</c> directive. Defaults to <c>false</c>: a module that declares no such
     /// attribute is an ordinary one.
     /// </summary>
+    /// <param name="module">The module.</param>
     public static bool IsExtensible(this ModuleNode module)
         => AttributeSaysTrue(module, Tokens.VB_Extensible);
 
