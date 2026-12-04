@@ -1,18 +1,28 @@
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.VBProject;
+using System.Collections.Immutable;
 
 namespace RDCore.SDK.Semantics;
 
-// the parameters of a member and the Me of a class member, read in one place.
-internal static class MemberParameters
+/// <summary>
+/// The parameters of a member symbol, read in one place, and the Me of a class member.
+/// </summary>
+public static class MemberParameters
 {
-    // every parameter of a member that has them, a class member's Me included; none for a member that is not a procedure.
-    internal static IReadOnlyList<VBParameterSymbol> Of(VBTypeMemberSymbol member)
+    /// <summary>
+    /// The parameters a member symbol declares (MS-VBAL §5.3.1.5), in order, a class member's implicit Me, its parameter 0, included.
+    /// </summary>
+    /// <param name="member">
+    /// A <c>Sub</c>, <c>Function</c>, <c>Property Get</c>, <c>Property Let</c>, <c>Property Set</c>, <c>Declare</c> or <c>Event</c>, or any other member.
+    /// </param>
+    /// <returns>The parameters of <paramref name="member"/>; empty for a member that declares none, such as a field or a constant.</returns>
+    public static ImmutableArray<VBParameterSymbol> Of(VBTypeMemberSymbol member)
         => member switch
         {
             VBReturningMemberSymbol returning => returning.Parameters,
             VBProcedureMemberSymbol procedure => procedure.Parameters,
+            VBEventMemberSymbol declaredEvent => declaredEvent.Parameters,
             _ => [],
         };
 
