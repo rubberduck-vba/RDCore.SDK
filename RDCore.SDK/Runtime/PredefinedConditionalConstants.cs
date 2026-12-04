@@ -35,7 +35,8 @@ public static class PredefinedConditionalConstants
 
     /// <summary>
     /// The name of MS-VBA's <c>Win64</c>: <c>1</c> on 64-bit Windows and, as in Excel for Mac, on a 64-bit Mac, unless the environment sets it on Windows
-    /// only (<see cref="RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>). A condition on the bitness of the environment tests <see cref="Is64BitEnv"/>.
+    /// only (<see cref="RuntimeEnvironmentProfile.Win64OnlySetOnWindows"/>). A condition on the bitness of the environment tests
+    /// <see cref="Is64BitEnv"/>.
     /// </summary>
     public const string Win64 = "Win64";
 
