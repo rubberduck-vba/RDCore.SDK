@@ -715,16 +715,17 @@ public static class CompletionCandidates
     {
         var candidates = new Candidates();
         var scopes = tree.ScopeFor(origin).SelfAndAncestors().ToList();
+        var project = ProjectRootOf(scopes);
         foreach (var scope in scopes)
         {
             var rank = RankOf(scope.Kind);
-            foreach (var symbol in scope.Declarations.Where(symbol => IsTypeName(symbol, creatable) || IsQualifier(symbol)))
+            foreach (var symbol in scope.Declarations.Where(symbol => IsTypeName(symbol, creatable, project) || IsQualifier(symbol)))
             {
                 candidates.Add(Describe(symbol), rank);
             }
         }
 
-        foreach (var symbol in ReferencedProjectsNames(tree, scopes, symbol => IsTypeName(symbol, creatable),
+        foreach (var symbol in ReferencedProjectsNames(tree, scopes, symbol => IsTypeName(symbol, creatable, project),
             name => resolver.ResolveType(name, ScopeKind.Global, origin)))
         {
             candidates.Add(Describe(symbol), GlobalRank);
@@ -779,10 +780,12 @@ public static class CompletionCandidates
     /// </summary>
     /// <param name="tree">The scope tree of the composed workspace.</param>
     /// <param name="owner">The qualifier, as <see cref="ISymbolResolver.ResolveQualifier"/> bound it.</param>
+    /// <param name="origin">Where the lookup originates (<see cref="OriginAt(ScopeTree, Uri, SourcePosition, Uri)"/>), whose project is the code's.</param>
     /// <param name="creatable">Whether only the classes that <c>New</c> can create are offered.</param>
-    public static IReadOnlyList<CompletionCandidate> TypesOf(ScopeTree tree, Symbol owner, bool creatable)
+    public static IReadOnlyList<CompletionCandidate> TypesOf(ScopeTree tree, Symbol owner, Uri origin, bool creatable)
     {
         var candidates = new Candidates();
+        var originProject = ProjectRootOf(tree.ScopeFor(origin).SelfAndAncestors());
         IEnumerable<Symbol> declared = owner switch
         {
             // each project's declared types are in its own project's scope.
@@ -792,7 +795,7 @@ public static class CompletionCandidates
             _ => [],
         };
 
-        foreach (var symbol in declared.Where(symbol => IsTypeName(symbol, creatable) && !IsPrivate(symbol)))
+        foreach (var symbol in declared.Where(symbol => IsTypeName(symbol, creatable, originProject) && !IsPrivate(symbol)))
         {
             candidates.Add(Describe(symbol), ModuleRank);
         }
@@ -994,8 +997,12 @@ public static class CompletionCandidates
             // a module's Private members are its own, and the tree places them in its scope alone; what the global scope has of a library is its public face.
             && (scope is not LexicalScopeKind.Global || !IsPrivate(symbol));
 
-    // a name in the type binding context (MS-VBAL §5.6.4): a class, a user-defined type, an Enum - or, for New, a class that can be created.
-    private static bool IsTypeName(Symbol symbol, bool creatable)
+    // the root of the project the scopes are of: the project of the code that names a type.
+    private static Uri? ProjectRootOf(IEnumerable<LexicalScope> scopes) => scopes.FirstOrDefault(scope => scope.Kind == LexicalScopeKind.Project)?.Uri;
+
+    // a name in the type binding context (MS-VBAL §5.6.4): a class, a user-defined type, an Enum - or, for New, a class that can be created: one of the
+    // project of the code that names it is, whatever its instancing mode (§5.2.3.1.4).
+    private static bool IsTypeName(Symbol symbol, bool creatable, Uri? project)
     {
         if (!IsWritable(symbol) || IsHidden(symbol))
         {
@@ -1005,7 +1012,8 @@ public static class CompletionCandidates
         var isClass = symbol is VBClassModuleSymbol || symbol.Kind is SymbolKindExt.Class or SymbolKindExt.Interface;
         if (creatable)
         {
-            return isClass && (!symbol.TryGetProperty(SymbolProperties.Creatable, out var canCreate) || canCreate);
+            return isClass && (!symbol.TryGetProperty(SymbolProperties.Creatable, out var canCreate) || canCreate
+                || project is not null && SymbolProperties.IsDefinedInProject(symbol, project));
         }
 
         return isClass || symbol is VBUserDefinedTypeMemberSymbol or VBEnumMemberSymbol
