@@ -1000,8 +1000,8 @@ public static class CompletionCandidates
     // the root of the project the scopes are of: the project of the code that names a type.
     private static Uri? ProjectRootOf(IEnumerable<LexicalScope> scopes) => scopes.FirstOrDefault(scope => scope.Kind == LexicalScopeKind.Project)?.Uri;
 
-    // a name in the type binding context (MS-VBAL §5.6.4): a class, a user-defined type, an Enum - or, for New, a class that can be created: one of the
-    // project of the code that names it is, whatever its instancing mode (§5.2.3.1.4).
+    // a name in the type binding context (MS-VBAL §5.6.4): a class, a user-defined type or an Enum; for New, a class that can be created, which a class of
+    // the project of the code that names it is, whatever its instancing mode (§5.2.3.1.4).
     private static bool IsTypeName(Symbol symbol, bool creatable, Uri? project)
     {
         if (!IsWritable(symbol) || IsHidden(symbol))
