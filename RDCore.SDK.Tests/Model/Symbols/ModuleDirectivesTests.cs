@@ -6,7 +6,7 @@ using RDCore.SDK.Model.Symbols;
 namespace RDCore.Tests.Model.Symbols;
 
 /// <summary>
-/// The directives of a module that declares none (<see cref="ModuleDirectives.None"/>): what is read of such a module, a class module creatable.
+/// The directives of a module that declares none (<see cref="ModuleDirectives.None"/>): what is read of such a module, a class module not creatable.
 /// </summary>
 [TestClass]
 public sealed class ModuleDirectivesTests
@@ -23,6 +23,6 @@ public sealed class ModuleDirectivesTests
     }
 
     [TestMethod]
-    public void None_IsCreatable()
-        => Assert.IsTrue(ModuleDirectives.None.Creatable);
+    public void None_IsNotCreatable()
+        => Assert.IsFalse(ModuleDirectives.None.Creatable);
 }

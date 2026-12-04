@@ -151,9 +151,9 @@ public static class ModuleNodeExtensions
     }
 
     /// <summary>
-    /// Whether a class module is instantiable via <c>New</c>, per its <c>Attribute VB_Creatable</c>
-    /// directive. Defaults to <c>true</c> — VBE's own default for a class module that declares no
-    /// such attribute — so this is meaningful to call on any module, not just class modules.
+    /// Whether a class module is instantiable via <c>New</c> from another project, per its <c>Attribute VB_Creatable</c>
+    /// directive (<strong>MS-VBAL §4.2</strong>). Defaults to <see langword="false"/> for a module that declares no such attribute: vb6.exe builds
+    /// that class as a coclass without <c>TYPEFLAG_FCANCREATE</c>, as it does <c>VB_Creatable = False</c>.
     /// </summary>
     public static bool IsCreatable(this ModuleNode module)
     {
@@ -165,7 +165,7 @@ public static class ModuleNodeExtensions
             }
         }
 
-        return true;
+        return false;
     }
 
     /// <summary>

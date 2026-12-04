@@ -55,4 +55,18 @@ public sealed class ModuleNodeExtensionsTests
     }
 
     private static SimpleNameExpressionNode Simple(string name) => new(Id(), At(0), name);
+
+    [TestMethod]
+    [DataRow("True", true)]
+    [DataRow("False", false)]
+    [DataRow(null, false)]
+    public void TheVBCreatableDirective_DecidesCreatable_AndNoDirectiveIsNotCreatable(string? written, bool expected)
+    {
+        var module = written is null
+            ? ModuleOf(new AttributeDirectiveNode(Id(), At(0), Tokens.VB_Exposed, "True"))
+            : ModuleOf(new AttributeDirectiveNode(Id(), At(0), Tokens.VB_Creatable, written));
+
+        Assert.AreEqual(expected, module.IsCreatable());
+        Assert.AreEqual(expected, module.GetModuleDirectives().Creatable);
+    }
 }
