@@ -358,8 +358,8 @@ public static partial class FormDesigner
     /// file. Empty when the module keeps no designer data in a companion file.
     /// </summary>
     /// <remarks>
-    /// The state is opaque here: <see cref="Read"/> reads what a UserForm declares from it, and the form host hands it, as it is, to the library that hosts the
-    /// form.
+    /// The state is opaque here: <see cref="Read(string?, ReadOnlyMemory{byte})"/> reads what a UserForm declares from it, and the form host hands it, as it
+    /// is, to the library that hosts the form.
     /// </remarks>
     /// <param name="source">The form module's source.</param>
     /// <param name="companion">The content of the module's companion file (<see cref="CompanionOf(string)"/>).</param>

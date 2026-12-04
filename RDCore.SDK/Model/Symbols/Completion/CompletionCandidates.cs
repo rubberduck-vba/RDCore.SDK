@@ -79,7 +79,7 @@ public sealed record class CompletionCandidate(string Label, CompletionItemKind 
     /// slot a client shows after the label, apart from the <c>detail</c> that holds the type or the signature. Any other item has no <c>labelDetails</c>.
     /// </para>
     /// </remarks>
-    /// <param name="match">How the label matches the word typed (<see cref="CompletionCandidates.MatchOf"/>).</param>
+    /// <param name="match">How the label matches the word typed (<see cref="CompletionCandidates.MatchOf(string, string)"/>).</param>
     public CompletionItem ToCompletionItem(CompletionMatch match = CompletionMatch.Prefix)
     {
         var item = new CompletionItem
@@ -129,7 +129,8 @@ public sealed record class CompletionCandidate(string Label, CompletionItemKind 
 public sealed record class CompletionGroup(IReadOnlyList<CompletionCandidate> Candidates, bool IsSelectedWhenNothingIsTyped = true, bool RanksAfterTheOthers = false);
 
 /// <summary>
-/// How a label matches the word being typed, which decides whether it is offered and where it ranks (<see cref="CompletionCandidates.MatchOf"/>).
+/// How a label matches the word being typed, which decides whether it is offered and where it ranks
+/// (<see cref="CompletionCandidates.MatchOf(string, string)"/>).
 /// </summary>
 public enum CompletionMatch
 {
@@ -428,7 +429,7 @@ public static class CompletionCandidates
 
     /// <summary>
     /// The completion list for the word being typed (<strong>LSP 3.17</strong> §Completion Request): the candidates <paramref name="word"/> matches
-    /// (<see cref="MatchOf"/>), each label once, the best of them preselected.
+    /// (<see cref="MatchOf(string, string)"/>), each label once, the best of them preselected.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -445,7 +446,7 @@ public static class CompletionCandidates
     /// </para>
     /// <para>
     /// The list is incomplete (<c>isIncomplete</c>): it is the list of this word, and a client asks again as the word grows. Every label a longer word
-    /// matches is in it, so a client that narrows it by <see cref="MatchOf"/> itself narrows it to the same list.
+    /// matches is in it, so a client that narrows it by <see cref="MatchOf(string, string)"/> itself narrows it to the same list.
     /// </para>
     /// </remarks>
     /// <param name="word">What is typed of the name; an empty word matches every candidate.</param>

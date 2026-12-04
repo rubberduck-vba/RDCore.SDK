@@ -23,7 +23,7 @@ namespace RDCore.SDK.Server;
 /// </remarks>
 /// <param name="Requested">The folder the request gives; <see langword="null"/> when it gives none, or a URI that is not a <c>file</c> URI.</param>
 /// <param name="Started">
-/// The folder the server was started with, written as the request writes a folder (<see cref="DocumentUri.GetFileSystemPath"/>: on Windows, the drive in
+/// The folder the server was started with, written as the request writes a folder (<see cref="DocumentUri.GetFileSystemPath()"/>: on Windows, the drive in
 /// lower case); <see langword="null"/> when it was started with none, or with a URI that is not a <c>file</c> URI.
 /// </param>
 public sealed record class WorkspaceRootChoice(string? Requested, string? Started)

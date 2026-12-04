@@ -75,7 +75,7 @@ public sealed record class FormControlDescriptor(
 /// <remarks>
 /// <see cref="FormDescriptor"/> is the designer model shared by every platform component that needs to know what a form
 /// declares, whichever designer wrote it: the language server, to compose the form's class and analyse its code-behind,
-/// and a form designer (an IDE), to agree with it. Read one with <see cref="FormDesigner.Read"/>.
+/// and a form designer (an IDE), to agree with it. Read one with <see cref="FormDesigner.Read(string?, string?, ReadOnlyMemory{byte})"/>.
 /// </remarks>
 /// <param name="Name">The name of the form, as its designer block names it (<c>Begin {…} ExampleView</c>).</param>
 /// <param name="Kind">The designer that wrote the form.</param>

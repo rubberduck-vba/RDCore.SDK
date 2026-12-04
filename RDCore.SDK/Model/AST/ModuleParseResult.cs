@@ -41,7 +41,8 @@ public record class ModuleParseResult
 
     /// <summary>
     /// What the module's designer declares, when the module is a form module: the form's class and its controls, read from the module's designer block and
-    /// its companion <c>.frx</c> file (<see cref="FormDesigner.Read"/>); <c>null</c> for any other module, and for a form whose designer data cannot be read.
+    /// its companion <c>.frx</c> file (<see cref="FormDesigner.Read(string?, ReadOnlyMemory{byte})"/>); <c>null</c> for any other module, and for a form whose
+    /// designer data cannot be read.
     /// </summary>
     /// <remarks>
     /// The parser, which reads text alone, never sets it: the language server, which has the companion file, does, on the parse it caches. It travels with the
