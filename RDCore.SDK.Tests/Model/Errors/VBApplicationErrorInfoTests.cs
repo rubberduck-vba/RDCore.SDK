@@ -4,7 +4,7 @@ using RDCore.SDK.Model.Errors;
 namespace RDCore.Tests.Model.Errors;
 
 /// <summary>
-/// The application error (<strong>MS-VBAL §6.1.3.2.1.2</strong>) and <c>vbObjectError</c>, the base of the numbers a project raises (<strong>MS-VBAL §6.1.2.4.1.7</strong>).
+/// The application error (<strong>MS-VBAL §6.1.3.2.1.2</strong>) and <c>vbObjectError</c>, the base of the numbers a project raises (<strong>MS-VBAL §6.1.2.2</strong>).
 /// </summary>
 [TestClass]
 public sealed class VBApplicationErrorInfoTests
