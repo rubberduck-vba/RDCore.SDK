@@ -42,14 +42,15 @@ namespace RDCore.SDK.Model.AST;
 public static class Annotations
 {
     /// <summary>
-    /// The name of the annotation that suppresses diagnostics where it is written, without the <c>@</c>: <c>'@Ignore</c>
-    /// (<see cref="GetSuppressionAnnotations"/>).
+    /// The name of the legacy Rubberduck annotation <c>'@Ignore</c>, without the <c>@</c>: deprecated, and kept as a suppression of the codes it lists
+    /// (<strong>RD-VBAL §2.6.4</strong>). It suppresses them in the whole file when the file is one module, in a block's module when it is written directly
+    /// above the block's header, and nowhere else (<see cref="GetSuppressionAnnotations"/>).
     /// </summary>
     public const string IgnoreAnnotation = "Ignore";
 
     /// <summary>
-    /// The name of the annotation that suppresses diagnostics in the module it is written in, without the <c>@</c>: <c>'@IgnoreModule</c>
-    /// (<see cref="GetSuppressionAnnotations"/>).
+    /// The name of the legacy Rubberduck annotation <c>'@IgnoreModule</c>, without the <c>@</c>: deprecated, and kept as a suppression of the codes it
+    /// lists in the module it is written in (<strong>RD-VBAL §2.6.4</strong>, <see cref="GetSuppressionAnnotations"/>).
     /// </summary>
     public const string IgnoreModuleAnnotation = "IgnoreModule";
 
@@ -110,13 +111,15 @@ public static class Annotations
     /// wherever it is written in the module, and <c>'@Ignore</c> where the file's layout lets it suppress.
     /// </summary>
     /// <param name="parse">
-    /// The module's parse: the parse of the file when it has no blocks, else the parse of one block's module (<see cref="Workspace.RDCoreDocument.ParseOf"/>).
+    /// The module's parse: the parse of the file when it has no blocks, else the parse of one of its modules, a block's or the file's own module outside
+    /// every block (<see cref="Workspace.RDCoreDocument.ParseOf"/>).
     /// </param>
     /// <param name="fileHasBlocks">Whether the module's file has blocks (<see cref="ModuleParseResult.BlockModules"/> is not empty).</param>
     /// <returns>
     /// Every <c>'@IgnoreModule</c> of the parse. Every <c>'@Ignore</c> of the parse when the file has no blocks, where the file is the one module; when it has
-    /// blocks, only those on the comment lines directly above the block's header (<see cref="GetHeaderAnnotations"/>), which are the block module's, and
-    /// none of the <c>'@Ignore</c> written elsewhere, which suppress nothing. Names match in any case (<see cref="IsNamed"/>).
+    /// blocks, only those on the comment lines directly above a block's header (<see cref="GetHeaderAnnotations"/>), which are the block module's, and
+    /// none of the <c>'@Ignore</c> written elsewhere, which suppress nothing: none for the file's own module. Names match in any case
+    /// (<see cref="IsNamed"/>).
     /// </returns>
     /// <remarks>
     /// Which diagnostics each of these suppresses, by its arguments, is for the caller: this says only which annotations suppress in the module at all.
