@@ -3,10 +3,9 @@ using RDCore.SDK.Semantics.Runtime.Operators;
 
 namespace RDCore.SDK.Semantics.Context;
 
-public sealed record class UnaryArithmeticOperatorSemanticContext : OperatorSemanticContext<ArithmeticOperatorSemanticFlags>
+/// <summary>
+/// The semantic context of a unary arithmetic operator expression.
+/// </summary>
+public sealed record class UnaryArithmeticOperatorSemanticContext : SemanticContext<ArithmeticOperatorSemanticFlags>
 {
-    /// <summary>
-    /// Gets the conversion semantic context of the operand.
-    /// </summary>
-    public ConversionOperationSemanticContext UnaryOperandConversionContext => ConversionContextOf(InputIndex.UnaryOperand);
 }
