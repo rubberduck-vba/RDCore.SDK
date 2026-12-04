@@ -10,10 +10,9 @@ namespace RDCore.SDK.Semantics.Analysis;
 /// The outcome of <em>determining the effective type</em> of the operation, the <strong>first step</strong> of the evaluation process.
 /// </param>
 /// <param name="EvaluationResult">
-/// The outcome of <em>evaluating the result</em> in the current execution context, which is the <strong>third and last step</strong>
-/// of the evaluation process.
+/// The outcome of <em>evaluating the result</em> in the current execution context, the <strong>last step</strong> of the evaluation process.
 /// </param>
-/// <param name="Comparison">How the operation compares <c>String</c> values where it is analyzed (<strong>MS-VBAL 5.6.9.5</strong>).</param>
+/// <param name="Comparison">How the operation compares <c>String</c> values where it is analyzed (<strong>MS-VBAL §5.6.9.5</strong>).</param>
 public readonly record struct OperatorAnalysisContext(
     DetermineOperatorEffectiveTypeResult EffectiveTypeResult,
     RuntimeSemanticsEvaluationResult EvaluationResult,
