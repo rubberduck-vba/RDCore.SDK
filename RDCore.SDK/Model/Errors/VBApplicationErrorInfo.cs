@@ -26,6 +26,12 @@ namespace RDCore.SDK.Model.Errors;
 public record class VBApplicationErrorInfo(int CustomErrorCode, SourceLocation Location, string Description, string Verbose)
     : VBErrorInfo(CustomErrorCode, Location, Description, Verbose), IVBRaisableError
 {
+    /// <summary>
+    /// The value of the <c>vbObjectError</c> constant of the <c>VBA</c> library (<strong>MS-VBAL §6.1.2.4.1.7</strong>): <c>&amp;H80040000</c>, the
+    /// <c>Long</c> <c>-2147221504</c>. The base of the errors a project raises for itself in MS-VBA, as <c>vbObjectError + 513</c>.
+    /// </summary>
+    public const int VbObjectError = unchecked((int)0x80040000);
+
     /// <inheritdoc/>
     /// <remarks>
     /// <c>VBA</c> (<strong>RD-VBAL §2.6.3</strong>): a pseudo-code: the numeric portion is whatever the
