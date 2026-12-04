@@ -25,8 +25,11 @@ public sealed class LibrarySymbolProvider : ISymbolProvider
     /// </summary>
     /// <param name="workspaceRoot">The workspace the symbols are addressed under.</param>
     /// <param name="libraries">The libraries (<see cref="Load(ILibrarySource, RDCoreProject, SupportedLanguage?)"/>).</param>
-    /// <param name="is64Bit">The pointer width of the environment.</param>
-    public LibrarySymbolProvider(Uri workspaceRoot, ReferencedLibraries libraries, bool is64Bit = true)
+    /// <param name="is64Bit">
+    /// The pointer width of the environment, which selects the type of <c>LongPtr</c>: <c>LongLong</c> when <see langword="true"/>, <c>Long</c> when
+    /// <see langword="false"/>.
+    /// </param>
+    public LibrarySymbolProvider(Uri workspaceRoot, ReferencedLibraries libraries, bool is64Bit)
     {
         _workspaceRoot = workspaceRoot;
         _is64Bit = is64Bit;
@@ -148,9 +151,12 @@ public sealed class LibrarySymbolProvider : ISymbolProvider
     /// <param name="source">Where the descriptions are.</param>
     /// <param name="workspaceRoot">The workspace the symbols are addressed under.</param>
     /// <param name="library">The name of the library.</param>
-    /// <param name="is64Bit">The pointer width of the environment.</param>
+    /// <param name="is64Bit">
+    /// The pointer width of the environment, which selects the type of <c>LongPtr</c>: <c>LongLong</c> when <see langword="true"/>, <c>Long</c> when
+    /// <see langword="false"/>.
+    /// </param>
     /// <returns>The symbols; none when the source has no library of the name, or it cannot be loaded.</returns>
-    public static ImmutableArray<Symbol> ReadDescribed(ILibrarySource source, Uri workspaceRoot, string library, bool is64Bit = true)
+    public static ImmutableArray<Symbol> ReadDescribed(ILibrarySource source, Uri workspaceRoot, string library, bool is64Bit)
     {
         var libraries = ReferencedLibraries.Load(source, [library], [StandardLibrary.LibraryName]);
         return libraries.Libraries.Any(loaded => string.Equals(loaded.Name, library, StringComparison.OrdinalIgnoreCase))

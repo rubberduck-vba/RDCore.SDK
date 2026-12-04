@@ -54,7 +54,7 @@ public sealed class LibraryClassTypeNameTests
     [DataRow("StdFont", null)]
     public void AClassesTypeName_IsWhatItsSymbolReports(string name, string? reported)
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)]);
 
         var symbol = symbols.OfType<VBClassModuleSymbol>().Single(declared => declared.Name == name);
         Assert.AreEqual(reported, symbol.GetProperty(SymbolProperties.ReportedTypeName));

@@ -47,7 +47,7 @@ public sealed class ExtensionCallTests
         }
         """;
 
-    private static readonly IReadOnlyDictionary<string, VBTypeMemberSymbol> Members = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)])
+    private static readonly IReadOnlyDictionary<string, VBTypeMemberSymbol> Members = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)])
         .SelectMany(symbol => symbol is VBClassModuleSymbol { Members: var members } ? [.. members] : new[] { symbol })
         .OfType<VBTypeMemberSymbol>()
         .ToDictionary(member => member.Name);

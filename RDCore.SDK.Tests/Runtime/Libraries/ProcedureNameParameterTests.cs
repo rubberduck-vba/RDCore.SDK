@@ -153,7 +153,7 @@ public sealed class ProcedureNameParameterTests
     [TestMethod]
     public void TheParametersSymbol_CarriesIt()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]);
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)]);
         var parameters = symbols.OfType<VBClassModuleSymbol>().Single(symbol => symbol.Name == "Application")
             .Members.OfType<VBReturningMemberSymbol>().Single(member => member.Name == "Run").Parameters;
 
