@@ -992,7 +992,8 @@ public sealed class FormattingTabSizeTests
         release.SetResult();
 
         // the older change, answered last, says what became of it: it is done once every follow that asked for the tab size said what became of it.
-        Assert.IsTrue(await wire.LoggedUntilAsync(_ => wire.LinesWith("were applied") + wire.LinesWith("dropped") + wire.LinesWith("could not be applied") == wire.TabSizeRequests),
+        Assert.IsTrue(await wire.LoggedUntilAsync(_ => wire.LinesWith("were applied") + wire.LinesWith("dropped") + wire.LinesWith("could not be applied")
+                + wire.LinesWith("the newer one replaces it") == wire.TabSizeRequests),
             string.Join(Environment.NewLine, wire.Log));
         Assert.AreEqual(0, wire.LinesWith("could not be applied"), string.Join(Environment.NewLine, wire.Log));
         Assert.IsGreaterThanOrEqualTo(1, wire.LinesWith("dropped"), "the older change was dropped, and said so");
