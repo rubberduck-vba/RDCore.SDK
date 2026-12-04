@@ -112,9 +112,18 @@ public sealed class JsonHandlersWireTests
         var (server, client) = await ConnectAsync(
             builder => builder.WithJsonRequest("ext/long", async (_, token) =>
             {
-                using var registration = token.Register(() => cancelled.TrySetResult());
                 started.TrySetResult();
-                await Task.Delay(Timeout.Infinite, token);
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    // heard from the handler's own wait: a registration it disposes as it wakes may never run its callback.
+                    cancelled.TrySetResult();
+                    throw;
+                }
+
                 return null;
             }),
             _ => { }, timeout.Token);
