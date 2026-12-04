@@ -78,8 +78,8 @@ public record class CompileErrorDto(RDCoreDiagnosticCode Code, SourceLocation Lo
 /// </param>
 /// <param name="Accessors">The accessors of the property it names (<see cref="ExpressionFact.Accessors"/>); <see cref="PropertyAccessors.None"/> otherwise.</param>
 /// <param name="LetValueType">
-/// The name of the declared type of the value parameter of the <c>Property Let</c> of the property it names (<see cref="ExpressionFact.LetValueType"/>);
-/// <see langword="null"/> when it names no property with one.
+/// The name of the declared type of the value parameter of the <c>Property Let</c> of the property it names, or of its elements' type for an array
+/// (<see cref="DeclaredTypeKinds.NameOf"/>; <see cref="ExpressionFact.LetValueType"/>); <see langword="null"/> when it names no property with one.
 /// </param>
 /// <param name="DefaultMember">
 /// The default member of the class its declared type is (<see cref="ExpressionFact.DefaultMember"/>); <see langword="null"/> otherwise.
@@ -102,6 +102,7 @@ public record class CompileErrorDto(RDCoreDiagnosticCode Code, SourceLocation Lo
 /// For an expression bound to a function of a library that returns a <c>Variant</c>, the name of the member that is functionally identical to it except
 /// that it returns a <c>String</c> (<see cref="ExpressionFact.StringForm"/>); <see langword="null"/> otherwise.
 /// </param>
+/// <param name="LetValueIsArray">Whether the declared type of the value parameter of the <c>Property Let</c> is an array.</param>
 public record class ExpressionFactDto(
     SyntaxNodeId Node,
     SourceLocation Location,
@@ -121,7 +122,8 @@ public record class ExpressionFactDto(
     DeclaredTypeKind? LetValueTypeKind = null,
     NativeCallPlatforms? NativeCall = null,
     SetCoercionFact? SetCoercion = null,
-    string? StringForm = null)
+    string? StringForm = null,
+    bool LetValueIsArray = false)
 {
     /// <summary>
     /// Describes a fact for the wire.
@@ -130,10 +132,11 @@ public record class ExpressionFactDto(
     public static ExpressionFactDto From(ExpressionFact fact)
     {
         var (kind, isArray) = DeclaredTypeKinds.Of(fact.DeclaredType);
+        var (letKind, letIsArray) = DeclaredTypeKinds.Of(fact.LetValueType);
         return new(fact.Node, fact.Location, DeclaredTypeKinds.NameOf(fact.DeclaredType), fact.Classification, fact.Binding?.Uri, fact.Flags,
             fact.Error is null ? null : CompileErrorDto.From(fact.Error), fact.Creates, kind, isArray, fact.ConstantValue,
-            fact.Accessors, fact.LetValueType?.Name, fact.DefaultMember, fact.IsLetCoerced, DeclaredTypeKinds.Of(fact.LetValueType).Kind, fact.NativeCall,
-            fact.SetCoercion, fact.StringForm);
+            fact.Accessors, DeclaredTypeKinds.NameOf(fact.LetValueType), fact.DefaultMember, fact.IsLetCoerced, letKind, fact.NativeCall,
+            fact.SetCoercion, fact.StringForm, letIsArray);
     }
 }
 

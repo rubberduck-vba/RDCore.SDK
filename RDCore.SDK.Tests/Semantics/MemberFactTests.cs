@@ -36,6 +36,20 @@ public sealed class MemberFactTests
     }
 
     [TestMethod]
+    public void APropertyLetOfAnArray_TravelsWithTheElementTypeAndAnArrayFlag()
+    {
+        var read = RoundTrip(Fact(ExpressionClassification.Property) with
+        {
+            Accessors = PropertyAccessors.Let,
+            LetValueType = new VBResizableArrayType(VBLongType.TypeInfo),
+        });
+
+        Assert.AreEqual("Long", read.LetValueType);
+        Assert.AreEqual(DeclaredTypeKind.Intrinsic, read.LetValueTypeKind);
+        Assert.IsTrue(read.LetValueIsArray);
+    }
+
+    [TestMethod]
     public void AnExpressionOfAClass_TravelsWithItsDefaultMember()
     {
         var member = new DefaultMemberFact("Value", ExpressionClassification.Property, PropertyAccessors.Get, 0);
