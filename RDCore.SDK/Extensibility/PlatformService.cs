@@ -1,3 +1,4 @@
+using RDCore.SDK.Platform.Components;
 using System.Reflection;
 
 namespace RDCore.SDK.Extensibility;
@@ -22,7 +23,24 @@ public abstract class PlatformService
 /// Running the procedures of a project in run sessions: <see cref="RDCorePlatformRequests.RunOpen"/>, <see cref="RDCorePlatformRequests.RunExecute"/> and
 /// <see cref="RDCorePlatformRequests.RunClose"/>. What a test runner uses.
 /// </summary>
-public sealed class RunProcedures : PlatformService;
+/// <remarks>
+/// The extension declares the service (<see cref="UsesPlatformServiceAttribute{TService}"/>), or the language server refuses each request.
+/// </remarks>
+public sealed class RunProcedures : PlatformService
+{
+    /// <summary>
+    /// Opens a run session of a project of the workspace (<see cref="RunOpenParams"/>), which the language server relays to the environment host.
+    /// </summary>
+    /// <param name="requests">The extension's requests to the language server.</param>
+    /// <param name="project">The project file (<c>.rdproj</c>) of the project to run.</param>
+    /// <param name="token">Cancels the request.</param>
+    /// <returns>The session, which closes when it is disposed.</returns>
+    public static async Task<RunProcedureSession> OpenAsync(IPlatformRequests requests, Uri project, CancellationToken token)
+    {
+        var opened = await requests.SendRequestAsync<RunOpenParams, HostRunSessionOpenResult>(new RunOpenParams { ProjectUri = project }, token);
+        return new RunProcedureSession(requests, opened.SessionId);
+    }
+}
 
 /// <summary>
 /// The static semantics of the code of the workspace: <see cref="RDCorePlatformRequests.StaticLetCoercion"/>.
