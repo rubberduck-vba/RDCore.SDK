@@ -155,6 +155,7 @@ public static class ModuleNodeExtensions
     /// directive (<strong>MS-VBAL §4.2</strong>). Defaults to <see langword="false"/> for a module that declares no such attribute: vb6.exe builds
     /// that class as a coclass without <c>TYPEFLAG_FCANCREATE</c>, as it does <c>VB_Creatable = False</c>.
     /// </summary>
+    /// <param name="module">The module, of any kind: a module that is not a class declares no such attribute.</param>
     public static bool IsCreatable(this ModuleNode module)
     {
         foreach (var attribute in module.Children.OfType<AttributeDirectiveNode>())
