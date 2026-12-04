@@ -42,7 +42,8 @@ namespace RDCore.SDK.Model.AST;
 public static class Annotations
 {
     /// <summary>
-    /// The name of the annotation that suppresses diagnostics where it is written, without the <c>@</c>: <c>'@Ignore</c> (<see cref="GetSuppressionAnnotations"/>).
+    /// The name of the annotation that suppresses diagnostics where it is written, without the <c>@</c>: <c>'@Ignore</c>
+    /// (<see cref="GetSuppressionAnnotations"/>).
     /// </summary>
     public const string IgnoreAnnotation = "Ignore";
 

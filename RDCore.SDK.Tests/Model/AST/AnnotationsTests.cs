@@ -361,7 +361,8 @@ public sealed class AnnotationsTests
 
         CollectionAssert.AreEqual(new[] { 0, 1, 4 }, suppressing.Select(annotation => annotation.SourceLocation.Range.Start.Line).ToArray());
         CollectionAssert.AreEqual(new[] { "Ignore", "IgnoreModule", "IgnoreModule" }, Names(suppressing),
-            "the '@Ignore above the header, then the '@IgnoreModule above it and in the declarations: not the '@Ignore beside this one nor the one above the procedure");
+            "the '@Ignore above the header, then the '@IgnoreModule above it and in the declarations: "
+            + "not the '@Ignore beside this one nor the one above the procedure");
     }
 
     [TestMethod]
