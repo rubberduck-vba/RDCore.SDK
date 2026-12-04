@@ -1,6 +1,7 @@
 ﻿using RDCore.SDK.Model;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Semantics;
 using System.Collections.Immutable;
 
 namespace RDCore.SDK.Model.Symbols;
@@ -225,11 +226,10 @@ public static class ScopeTreeBuilder
         _ => false,
     };
 
-    private static ImmutableArray<VBParameterSymbol> ParametersOf(Symbol symbol) => symbol switch
+    private static IReadOnlyList<VBParameterSymbol> ParametersOf(Symbol symbol) => symbol switch
     {
-        VBReturningMemberSymbol member => member.Parameters,
-        VBProcedureMemberSymbol member => member.Parameters,
         VBEventMemberSymbol member => member.Parameters,
+        VBTypeMemberSymbol member => MemberParameters.Of(member),
         _ => [],
     };
 
