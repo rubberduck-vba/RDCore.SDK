@@ -55,6 +55,8 @@ public sealed record class RegionalSettings(string DecimalSymbol, string DigitGr
     /// The formats a date is written in: <see cref="ShortDatePattern"/> and <see cref="LongTimePattern"/>, in the Gregorian calendar, with <c>/</c> and
     /// <c>:</c> the separators they are written with.
     /// </summary>
+    /// <remarks>Made from the settings, and not one of them: the settings written as JSON (a built program's) are written without it.</remarks>
+    [System.Text.Json.Serialization.JsonIgnore]
     public DateTimeFormatInfo DateFormat => DateFormats.GetValue(this, settings => settings.MakeDateFormat());
 
     // made once for each instance, outside the record's own fields - which its equality is made of.
