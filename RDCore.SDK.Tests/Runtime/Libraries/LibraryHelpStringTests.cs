@@ -48,7 +48,7 @@ public sealed class LibraryHelpStringTests
         }
         """;
 
-    private static Symbol[] Symbols() => [.. new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)])];
+    private static Symbol[] Symbols() => [.. new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)])];
 
     private static string? HelpStringOf(Symbol symbol) => symbol.GetProperty(SymbolProperties.DocString);
 

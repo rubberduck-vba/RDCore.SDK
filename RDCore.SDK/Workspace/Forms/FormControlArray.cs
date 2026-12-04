@@ -77,7 +77,7 @@ public static class FormControlArray
             ],
         };
 
-        var read = new LibrarySymbolReader(workspaceRoot).Read([description]).OfType<VBClassModuleSymbol>().Single();
+        var read = new LibrarySymbolReader(workspaceRoot, is64Bit: true).Read([description]).OfType<VBClassModuleSymbol>().Single();
 
         // the description has no name for the control's class, which is another library's: the default member returns it as it is.
         var symbol = read with
