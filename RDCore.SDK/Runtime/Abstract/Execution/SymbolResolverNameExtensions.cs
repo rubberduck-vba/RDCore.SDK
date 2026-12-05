@@ -91,7 +91,7 @@ public static class SymbolResolverNameExtensions
 
     private static bool TakesNoArgument(ImmutableArray<VBParameterSymbol> parameters)
         => parameters.IsDefaultOrEmpty
-            || parameters.All(MemberParameters.IsMe);
+            || parameters.All(parameter => parameter.IsImplicitMe);
 
     /// <summary>
     /// Resolves a member written as <paramref name="member"/> of <paramref name="owner"/>, as <see cref="ISymbolResolver.ResolveMember"/> would.

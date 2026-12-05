@@ -47,6 +47,23 @@ public sealed class SymbolDescriptorReaderTests
     }
 
     [TestMethod]
+    public void ImplicitMe_SurvivesTheDescriptorRoundTrip_AndADeclaredParameterIsNotMarked()
+    {
+        var symbols = Read(new SymbolDescriptor
+        {
+            Name = "Run",
+            Kind = SymbolDescriptorKind.Procedure,
+            AccessModifier = AccessModifier.Public,
+            Parameters = [new ParameterDescriptor { Name = "Me", IsImplicitMe = true }, new ParameterDescriptor { Name = "a", DeclaredTypeName = "Long" }],
+        });
+
+        var parameters = ((VBProcedureMemberSymbol)symbols.Single()).Parameters;
+        Assert.IsTrue(parameters[0].IsImplicitMe);
+        Assert.AreEqual(ParameterKind.ImplicitByRef, parameters[0].ParameterKind);
+        Assert.IsFalse(parameters[1].IsImplicitMe);
+    }
+
+    [TestMethod]
     public void UnresolvedDeclaredType_StaysUnknown()
     {
         var field = (VBModuleFieldVariableMemberSymbol)Read(new SymbolDescriptor

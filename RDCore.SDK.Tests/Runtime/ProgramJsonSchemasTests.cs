@@ -41,7 +41,7 @@ public sealed class ProgramJsonSchemasTests
         {
             Parameters =
             [
-                Parameter(Tokens.Me, VBClassType.FromClassModule(OrderModule), kind: ParameterKind.ImplicitByRef),
+                VBParameterSymbol.ImplicitMe(Root, Module, Line(0)),
                 Parameter("order", VBClassType.FromClassModule(OrderModule)),
                 Parameter("count", VBLongType.TypeInfo, optional: true),
                 new ParamArrayParameterSymbol(Root, Module, "rest", Line(0), Line(0), ParameterKind.ImplicitByRef),

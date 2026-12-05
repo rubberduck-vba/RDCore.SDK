@@ -50,7 +50,7 @@ public sealed class DeclaredClassFactTests
                     new VBInstanceFieldVariableMemberSymbol(Root, owner, "Age", Line(2), Line(2), VBLongType.TypeInfo, AccessModifier.Public),
                     new VBInstanceFieldVariableMemberSymbol(Root, owner, "Hidden", Line(3), Line(3), VBLongType.TypeInfo, AccessModifier.Private),
                     // the Me every member of a class has is no parameter a call gives.
-                    badge with { Parameters = [Parameter(badge.Uri, Tokens.Me, VBClassType.FromClassModule(PersonModule), ParameterKind.ImplicitByRef)] },
+                    badge with { Parameters = [VBParameterSymbol.ImplicitMe(Root, badge.Uri, Line(0))] },
                     new VBPropertyLetMemberSymbol(Root, owner, "Code", ScopeKind.Instance, SymbolKindExt.Property, VBVoidType.TypeInfo, Line(5), Line(5),
                         AccessModifier.Friend) { Parameters = [Parameter(owner, "value", VBLongType.TypeInfo)] },
                     slot with { Parameters = [Parameter(slot.Uri, "index", VBLongType.TypeInfo), Parameter(slot.Uri, "value", VBDoubleType.TypeInfo)] },

@@ -34,7 +34,12 @@ public static class MemberParameters
             _ => [],
         };
 
-    // the receiver every member of a class has as its Me, a parameter by reference that the call gives implicitly.
-    internal static bool IsMe(VBParameterSymbol parameter)
-        => parameter.Name == Tokens.Me && parameter.ParameterKind == ParameterKind.ImplicitByRef;
+    /// <summary>
+    /// The parameters a call's arguments are matched to: <paramref name="parameters"/> without the implicit <c>Me</c>, which the call gives
+    /// and no argument is for. Only parameter 0 is dropped, and only when it is the implicit <c>Me</c> (<see cref="VBParameterSymbol.IsImplicitMe"/>);
+    /// a declared parameter named <c>Me</c> is kept.
+    /// </summary>
+    /// <param name="parameters">The parameters of a member, <see cref="Of"/> or a list taken from it.</param>
+    public static ImmutableArray<VBParameterSymbol> WithoutMe(ImmutableArray<VBParameterSymbol> parameters)
+        => parameters is [{ IsImplicitMe: true }, ..] ? parameters.RemoveAt(0) : parameters;
 }

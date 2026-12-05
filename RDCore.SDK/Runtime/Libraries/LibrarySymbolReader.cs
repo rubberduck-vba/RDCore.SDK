@@ -637,8 +637,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
         // an instance member's implicit parameter 0, bound to the object the call is dispatched on.
         if (withMe)
         {
-            builder.Add(new VBParameterSymbol(
-                workspaceRoot, memberUri, "Me", SourceRange.Empty, SourceRange.Empty, ParameterKind.ImplicitByRef, VBObjectType.TypeInfo));
+            builder.Add(VBParameterSymbol.ImplicitMe(workspaceRoot, memberUri, SourceRange.Empty));
         }
 
         foreach (var description in descriptions)

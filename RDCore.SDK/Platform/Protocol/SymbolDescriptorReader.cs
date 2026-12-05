@@ -393,6 +393,12 @@ public static class SymbolDescriptorReader
         var builder = ImmutableArray.CreateBuilder<VBParameterSymbol>(member.Parameters.Length);
         foreach (var parameter in member.Parameters)
         {
+            if (parameter.IsImplicitMe)
+            {
+                builder.Add(VBParameterSymbol.ImplicitMe(workspaceRoot, memberUri, parameter.Range));
+                continue;
+            }
+
             builder.Add(parameter.IsParamArray
                 ? new ParamArrayParameterSymbol(
                     workspaceRoot, memberUri, parameter.Name, parameter.Range, parameter.Range, parameter.ParameterKind)

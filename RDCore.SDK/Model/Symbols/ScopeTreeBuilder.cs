@@ -228,12 +228,8 @@ public static class ScopeTreeBuilder
 
     // a local that is declared only where a #If branch is dead (SymbolProperties.UnlessLive) is the environment host's to declare, once it knows which branch
     // is: a scope built without knowing it reads the declaration of the branch as the name's.
-    private static IEnumerable<BoundTypedSymbol> LocalsOf(Symbol symbol) => (symbol switch
-    {
-        VBReturningMemberSymbol member => member.Locals,
-        VBProcedureMemberSymbol member => member.Locals,
-        _ => [],
-    }).Where(IsDeclaredInEveryBranch);
+    private static IEnumerable<BoundTypedSymbol> LocalsOf(Symbol symbol)
+        => (symbol is VBTypeMemberSymbol member ? MemberLocals.Of(member) : []).Where(IsDeclaredInEveryBranch);
 
     private static bool IsDeclaredInEveryBranch(Symbol symbol) => symbol.GetProperty(SymbolProperties.UnlessLive).IsDefaultOrEmpty;
 }

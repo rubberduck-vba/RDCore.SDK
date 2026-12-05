@@ -45,7 +45,7 @@ public sealed class ProgramJsonSchemas(
         }
 
         // a ParamArray is given no argument: an argument that names it is refused.
-        var parameters = DeclaredClassFact.Given(symbol).Where(parameter => parameter is not ParamArrayParameterSymbol)
+        var parameters = MemberParameters.WithoutMe(MemberParameters.Of(symbol)).Where(parameter => parameter is not ParamArrayParameterSymbol)
             .Select(parameter => new ParameterJsonSchema(parameter.Name, _schemas.SchemaOf(parameter.ResolvedType), parameter.IsOptional));
         return new ProcedureJsonSchema([.. parameters], symbol is VBProcedureMemberSymbol ? null : _schemas.SchemaOf(symbol.ResolvedType));
     }

@@ -30,7 +30,8 @@ public record class VBProcedureMemberSymbol(Uri WorkspaceRoot, Uri ParentUri, st
     /// An <em>immutable array</em> containing the <c>Dim</c>/<c>Static</c>/<c>Const</c> local
     /// declarations of this procedure member (<strong>MS-VBAL §5.4.3</strong>): a
     /// <see cref="VBLocalVariableSymbol"/> per <c>Dim</c>/<c>Static</c>, a
-    /// <see cref="VBLocalConstantSymbol"/> per <c>Const</c>.
+    /// <see cref="VBLocalConstantSymbol"/> per <c>Const</c>, with the variables a <c>ReDim</c> declares implicitly
+    /// (<strong>§5.4.3.3</strong>) and those an undeclared name declares without <c>Option Explicit</c> (<strong>§5.6.10</strong>).
     /// </summary>
     public ImmutableArray<BoundTypedSymbol> Locals { get; init; } = [];
 }

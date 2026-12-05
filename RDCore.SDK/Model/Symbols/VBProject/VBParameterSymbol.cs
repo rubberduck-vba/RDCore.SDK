@@ -26,7 +26,25 @@ namespace RDCore.SDK.Model.Symbols.VBProject;
 /// </param>
 public record VBParameterSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, SourceRange Range, SourceRange SelectionRange, ParameterKind ParameterKind, VBType ResolvedType, bool IsOptional = false, ExpressionNode? DefaultValue = null)
     : VBLocalVariableSymbol(WorkspaceRoot, ParentUri, Name, ScopeKind.Local, Range, SelectionRange, ResolvedType: ResolvedType)
-{ }
+{
+    /// <summary>
+    /// <c>true</c> for the implicit <c>Me</c> parameter that a class's <c>Sub</c>, <c>Function</c> and <c>Property</c> have as their parameter 0
+    /// (<strong>MS-VBAL §5.6.11</strong>, Instance Expressions), which the call gives and no declaration writes; an <c>Event</c> and a <c>Declare</c>
+    /// have none. Set only by <see cref="ImplicitMe"/>. The name is not how it is found: a foreign name, <c>[Me]</c>, declares a parameter named
+    /// <c>Me</c> that is not this one.
+    /// </summary>
+    public bool IsImplicitMe { get; private init; }
+
+    /// <summary>
+    /// Creates the implicit <c>Me</c> parameter of an instance member: a <see cref="ParameterKind.ImplicitByRef"/> parameter named <c>Me</c>, of the
+    /// object the call is dispatched on, with <see cref="IsImplicitMe"/> set. Every place that gives a member its <c>Me</c> creates it here.
+    /// </summary>
+    /// <param name="workspaceRoot">The workspace root for the symbol.</param>
+    /// <param name="parentUri">The <c>Uri</c> of the member the parameter belongs to.</param>
+    /// <param name="range">The document location of the symbol, as the member's own; <see cref="SourceRange.Empty"/> when there is no source.</param>
+    public static VBParameterSymbol ImplicitMe(Uri workspaceRoot, Uri parentUri, SourceRange range)
+        => new(workspaceRoot, parentUri, Tokens.Me, range, range, ParameterKind.ImplicitByRef, VBObjectType.TypeInfo) { IsImplicitMe = true };
+}
 
 /// <summary>
 /// A <c>ParamArray</c> parameter: <strong>MS-VBAL §5.3.1.5</strong> declares it a resizable array of <c>Variant</c>, which every argument from where it is on
