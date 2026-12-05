@@ -1,6 +1,7 @@
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.JsonRpc.Server;
 using RDCore.SDK.Assistant;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -8,13 +9,21 @@ using System.Text.RegularExpressions;
 namespace RDCore.SDK.Server.Assistant;
 
 /// <summary>
-/// The tools a server serves an assistant, by name: what <c>rdcore/tools/list</c> lists and <c>rdcore/tools/call</c> calls.
+/// The tools a server serves an assistant, by name: what <c>rdcore/tools/list</c> lists and <c>rdcore/tools/call</c> calls. They are the server's own tools,
+/// and the tools of its sources: the catalogs of the components that serve tools of their own, such as an extension.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A call is answered with what the tool answers, its text cut at <see cref="ToolResultLimits.TextLength"/> characters. A tool that refuses the call, by
 /// throwing an <see cref="AssistantToolRefusedException"/> or an <see cref="RpcErrorException"/>, is answered with a refusal
 /// (<see cref="ToolCallResult.Refusal"/>): the call did nothing, and the assistant reads why. A call of a tool the catalog does not have is a JSON-RPC
 /// error (<c>-32602</c>), as the <strong>Model Context Protocol</strong> answers it.
+/// </para>
+/// <para>
+/// The tools of a source are listed after the server's own, source by source, as the source lists them. A tool of a source named as a tool listed before it
+/// is left out, and so is every tool of a source that fails to list them: one component that is down takes no other tool with it. A call of a tool of a
+/// source is passed to the source that listed it, and its answer is cut as an own tool's is.
+/// </para>
 /// </remarks>
 public sealed partial class AssistantToolCatalog
 {
@@ -24,16 +33,22 @@ public sealed partial class AssistantToolCatalog
     public const int UnknownToolCode = -32602;
 
     private readonly Dictionary<string, IAssistantTool> _tools;
+    private readonly IReadOnlyList<IAssistantToolSource> _sources;
+
+    // the source of each tool of the sources, as they were last listed.
+    private readonly ConcurrentDictionary<string, IAssistantToolSource> _sourced = new(StringComparer.Ordinal);
 
     /// <summary>
     /// A catalog of tools.
     /// </summary>
-    /// <param name="tools">The tools, in the order the catalog lists them.</param>
+    /// <param name="tools">The server's own tools, in the order the catalog lists them.</param>
+    /// <param name="sources">The components whose tools the catalog lists after its own, in that order; none when <see langword="null"/>.</param>
     /// <exception cref="ArgumentException">Two tools have the same name, or a name is not one a tool can have (<see cref="IAssistantTool.Name"/>).</exception>
-    public AssistantToolCatalog(IEnumerable<IAssistantTool> tools)
+    public AssistantToolCatalog(IEnumerable<IAssistantTool> tools, IEnumerable<IAssistantToolSource>? sources = null)
     {
         ArgumentNullException.ThrowIfNull(tools);
         Tools = [.. tools];
+        _sources = [.. sources ?? []];
         _tools = new(StringComparer.Ordinal);
         foreach (var tool in Tools)
         {
@@ -53,23 +68,46 @@ public sealed partial class AssistantToolCatalog
     private static partial Regex ToolName();
 
     /// <summary>
-    /// The tools, in the order the catalog lists them.
+    /// The server's own tools, in the order the catalog lists them.
     /// </summary>
     public IReadOnlyList<IAssistantTool> Tools { get; }
 
     /// <summary>
-    /// Lists the tools (<c>rdcore/tools/list</c>).
+    /// Lists the tools (<c>rdcore/tools/list</c>): the server's own, then those of its sources.
     /// </summary>
-    /// <param name="culture">The language of the client's user interface.</param>
-    /// <returns>The descriptor of each tool, in that language.</returns>
-    public ToolsListResult List(CultureInfo culture)
+    /// <param name="culture">The language of the client's user interface, which the server's own tools are described in.</param>
+    /// <param name="token">Cancels the listing.</param>
+    /// <returns>The descriptor of each tool.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="token"/> was cancelled.</exception>
+    public async Task<ToolsListResult> ListAsync(CultureInfo culture, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(culture);
-        return new() { Tools = [.. Tools.Select(tool => tool.Describe(culture))] };
+        var listed = Tools.Select(tool => tool.Describe(culture)).ToList();
+        var names = new HashSet<string>(_tools.Keys, StringComparer.Ordinal);
+        foreach (var source in _sources)
+        {
+            ToolsListResult tools;
+            try
+            {
+                tools = await source.ListAsync(token);
+            }
+            catch (Exception) when (!token.IsCancellationRequested)
+            {
+                continue;
+            }
+
+            foreach (var tool in tools.Tools.Where(tool => names.Add(tool.Name)))
+            {
+                _sourced[tool.Name] = source;
+                listed.Add(tool);
+            }
+        }
+
+        return new() { Tools = listed };
     }
 
     /// <summary>
-    /// Calls a tool (<c>rdcore/tools/call</c>).
+    /// Calls a tool (<c>rdcore/tools/call</c>): one of the server's own, or one of a source, which the source calls.
     /// </summary>
     /// <param name="call">The tool, and its arguments.</param>
     /// <param name="token">Cancels the call.</param>
@@ -79,7 +117,9 @@ public sealed partial class AssistantToolCatalog
     public async Task<ToolCallResult> CallAsync(ToolCallParams call, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(call);
-        if (!_tools.TryGetValue(call.Name, out var tool))
+        var tool = _tools.GetValueOrDefault(call.Name);
+        var source = tool is null ? await SourceOfAsync(call.Name, token) : null;
+        if (tool is null && source is null)
         {
             throw new RpcErrorException(UnknownToolCode, null!, string.Format(CultureInfo.CurrentUICulture, AssistantMessages.UnknownTool, call.Name));
         }
@@ -87,7 +127,7 @@ public sealed partial class AssistantToolCatalog
         ToolCallResult result;
         try
         {
-            result = await tool.CallAsync(call.Arguments ?? [], token);
+            result = tool is not null ? await tool.CallAsync(call.Arguments ?? [], token) : await source!.CallAsync(call, token);
         }
         catch (AssistantToolRefusedException refused)
         {
@@ -99,5 +139,21 @@ public sealed partial class AssistantToolCatalog
         }
 
         return result with { Content = [.. result.Content.Select(content => content with { Text = ToolResultLimits.CapText(content.Text, CultureInfo.CurrentUICulture) })] };
+    }
+
+    // a tool of a source the catalog has not listed yet is looked for by listing the sources.
+    private async Task<IAssistantToolSource?> SourceOfAsync(string name, CancellationToken token)
+    {
+        if (_sources.Count == 0)
+        {
+            return null;
+        }
+
+        if (!_sourced.ContainsKey(name))
+        {
+            await ListAsync(CultureInfo.CurrentUICulture, token);
+        }
+
+        return _sourced.GetValueOrDefault(name);
     }
 }
