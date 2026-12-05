@@ -110,6 +110,15 @@ public sealed class MemberParametersTests
     }
 
     [TestMethod]
+    public void WithoutMeDropsOnlyALeadingMe_InASequenceAsInAnArray()
+    {
+        var notLeading = new[] { Parameter("K"), VBParameterSymbol.ImplicitMe(Root, Root, Line) };
+
+        Assert.AreEqual(2, MemberParameters.WithoutMe(notLeading.AsEnumerable()).Count());
+        Assert.AreEqual(2, MemberParameters.WithoutMe([.. notLeading]).Length);
+    }
+
+    [TestMethod]
     public void OfAFieldIsEmpty()
     {
         var field = new VBModuleFieldVariableMemberSymbol(Root, Root, "Count", ScopeKind.Module, VBLongType.TypeInfo, Line, Line, AccessModifier.Public);

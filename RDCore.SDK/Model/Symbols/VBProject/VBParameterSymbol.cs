@@ -28,11 +28,11 @@ public record VBParameterSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, S
     : VBLocalVariableSymbol(WorkspaceRoot, ParentUri, Name, ScopeKind.Local, Range, SelectionRange, ResolvedType: ResolvedType)
 {
     /// <summary>
-    /// <c>true</c> for the implicit <c>Me</c> parameter every instance member of a class has as its parameter 0 (<strong>MS-VBAL §5.3.1.5</strong>, the class
-    /// member's <c>Me</c>), which the call gives and no declaration writes. Set only by <see cref="ImplicitMe"/>, and read through
+    /// <c>true</c> for the implicit <c>Me</c> parameter every instance member of a class has as its parameter 0 (<strong>MS-VBAL §5.6.11</strong>, Instance
+    /// Expressions), which the call gives and no declaration writes. Set only by <see cref="ImplicitMe"/>, and read through
     /// <c>MemberParameters.IsMe</c>: <c>Me</c> is a reserved word, so no declared parameter has the name, and the name is not how it is found.
     /// </summary>
-    public bool IsImplicitMe { get; init; }
+    public bool IsImplicitMe { get; private init; }
 
     /// <summary>
     /// Creates the implicit <c>Me</c> parameter of an instance member: a <see cref="ParameterKind.ImplicitByRef"/> parameter named <c>Me</c>, of the

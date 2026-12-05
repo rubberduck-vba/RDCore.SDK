@@ -50,5 +50,6 @@ public static class MemberParameters
         => parameters is [var first, ..] && IsMe(first) ? parameters.RemoveAt(0) : parameters;
 
     /// <inheritdoc cref="WithoutMe(ImmutableArray{VBParameterSymbol})"/>
-    public static IEnumerable<VBParameterSymbol> WithoutMe(IEnumerable<VBParameterSymbol> parameters) => parameters.Where(parameter => !IsMe(parameter));
+    public static IEnumerable<VBParameterSymbol> WithoutMe(IEnumerable<VBParameterSymbol> parameters)
+        => parameters.Where((parameter, index) => index > 0 || !IsMe(parameter));
 }
