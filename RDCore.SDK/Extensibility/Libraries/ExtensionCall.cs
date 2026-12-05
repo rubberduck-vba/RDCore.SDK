@@ -54,7 +54,7 @@ public sealed class ExtensionCall
 
     /// <summary>
     /// The parameters of the member the call is made to, in the positions <see cref="Declared"/> and <see cref="Value"/> take: a class member's
-    /// <c>Me</c> is at 0. Empty for a member that is not a procedure.
+    /// <c>Me</c> is at 0. Empty for a member that has no parameter list (<see cref="MemberParameters.Of"/>).
     /// </summary>
     public IReadOnlyList<VBParameterSymbol> Parameters { get; }
 
