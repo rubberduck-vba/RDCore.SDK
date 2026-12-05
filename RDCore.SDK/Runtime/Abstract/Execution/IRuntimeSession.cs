@@ -125,6 +125,13 @@ public interface IRuntimeSession
     bool RunsUnattended { get; set; }
 
     /// <summary>
+    /// How long the program that runs has been running, the time it waited on the person left out: what a run's time limit is measured by. Whatever makes
+    /// the program wait on the person (a dialog, a modal form, a stop) opens a wait on it (<see cref="RunningClock.WaitingOnUser"/>). <see langword="null"/>
+    /// for a session composed without one.
+    /// </summary>
+    RunningClock? RunningClock => null;
+
+    /// <summary>
     /// The workspace's references in declaration order (<strong>RD-VBAL §2.3.1.2</strong>): index
     /// <c>0</c> appears first and is the lowest precedence (the <c>VBA</c> standard library), so a
     /// later entry shadows it on a global-scope name collision. This is the precedence order only:
