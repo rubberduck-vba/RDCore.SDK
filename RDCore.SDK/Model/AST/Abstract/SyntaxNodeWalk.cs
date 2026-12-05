@@ -83,7 +83,7 @@ public static class SyntaxNodeWalk
     /// <remarks>
     /// The walk keeps its own stack of the nodes it is in: however deep the tree is, it uses no more of the caller's thread's stack than for a shallow one.
     /// </remarks>
-    public static IEnumerable<SyntaxNode> Descendants(this SyntaxNode node) => Walk(node, ChildNodes);
+    public static IEnumerable<SyntaxNode> Descendants(this SyntaxNode node) => Walk(node, ChildNodes).Select(each => each.Node);
 
     /// <summary>
     /// The nodes written in the source that <paramref name="node"/> is directly made of: its <see cref="ChildNodes"/>, and, for a procedure whose header is
@@ -124,33 +124,71 @@ public static class SyntaxNodeWalk
     /// is written once in each branch of a <c>#If</c> block (<see cref="WrittenChildNodes"/>); not the node itself.
     /// </summary>
     /// <param name="node">A node of the tree.</param>
-    public static IEnumerable<SyntaxNode> WrittenDescendants(this SyntaxNode node) => Walk(node, WrittenChildNodes);
+    public static IEnumerable<SyntaxNode> WrittenDescendants(this SyntaxNode node) => Walk(node, WrittenChildNodes).Select(each => each.Node);
+
+    /// <summary>
+    /// Every node written in the source from <paramref name="root"/> down, each with the node it is written in: <paramref name="root"/> first, with no
+    /// parent, then its <see cref="WrittenDescendants"/> in the same order, depth first and as they are written.
+    /// </summary>
+    /// <param name="root">The node to start from.</param>
+    /// <remarks>
+    /// <para>
+    /// The parent of a node is the node whose <see cref="WrittenChildNodes"/> it is one of: the statement of a block is the child of the structured
+    /// statement that guards the block (<see cref="StatementBlock"/> is not a node), and a header alternative of a procedure written in each branch of a
+    /// <c>#If</c> block (MS-VBAL §3.4) is the child of that procedure, so the walk reaches the names written in a branch that is not compiled.
+    /// </para>
+    /// </remarks>
+    /// <returns>Each node with its parent, which is <see langword="null"/> for <paramref name="root"/> alone.</returns>
+    public static IEnumerable<(SyntaxNode Node, SyntaxNode? Parent)> WrittenNodesWithParent(this SyntaxNode root)
+        => Walk(root, WrittenChildNodes).Prepend((root, null));
+
+    /// <summary>
+    /// The node each node under <paramref name="root"/> is written in, as <see cref="WrittenNodesWithParent"/> pairs them: a lookup of the parent of a node of
+    /// the tree.
+    /// </summary>
+    /// <param name="root">The node to start from.</param>
+    /// <remarks>
+    /// The nodes are compared by reference: two nodes that are equal records are still two places in the tree. <paramref name="root"/> has no entry, nor has a
+    /// node that is not under it.
+    /// </remarks>
+    /// <returns>The parent of each node written under <paramref name="root"/>, by reference.</returns>
+    public static IReadOnlyDictionary<SyntaxNode, SyntaxNode> WrittenParents(this SyntaxNode root)
+    {
+        var parents = new Dictionary<SyntaxNode, SyntaxNode>(ReferenceEqualityComparer.Instance);
+        foreach (var (node, parent) in Walk(root, WrittenChildNodes))
+        {
+            parents[node] = parent!;
+        }
+
+        return parents;
+    }
 
     // depth first, with a stack of its own: however deep the tree is, the walk uses no more of the caller's thread's stack than for a shallow one.
-    private static IEnumerable<SyntaxNode> Walk(SyntaxNode node, Func<SyntaxNode, IEnumerable<SyntaxNode>> childrenOf)
+    // Each node under the first comes with the node it is a child of.
+    private static IEnumerable<(SyntaxNode Node, SyntaxNode? Parent)> Walk(SyntaxNode node, Func<SyntaxNode, IEnumerable<SyntaxNode>> childrenOf)
     {
-        var pending = new Stack<IEnumerator<SyntaxNode>>();
-        pending.Push(childrenOf(node).GetEnumerator());
+        var pending = new Stack<(SyntaxNode Parent, IEnumerator<SyntaxNode> Siblings)>();
+        pending.Push((node, childrenOf(node).GetEnumerator()));
         try
         {
-            while (pending.TryPeek(out var siblings))
+            while (pending.TryPeek(out var level))
             {
-                if (!siblings.MoveNext())
+                if (!level.Siblings.MoveNext())
                 {
-                    pending.Pop().Dispose();
+                    pending.Pop().Siblings.Dispose();
                     continue;
                 }
 
-                var child = siblings.Current;
-                yield return child;
-                pending.Push(childrenOf(child).GetEnumerator());
+                var child = level.Siblings.Current;
+                yield return (child, level.Parent);
+                pending.Push((child, childrenOf(child).GetEnumerator()));
             }
         }
         finally
         {
             while (pending.TryPop(out var unfinished))
             {
-                unfinished.Dispose();
+                unfinished.Siblings.Dispose();
             }
         }
     }

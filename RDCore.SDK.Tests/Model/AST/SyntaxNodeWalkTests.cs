@@ -90,4 +90,54 @@ public sealed class SyntaxNodeWalkTests
 
         CollectionAssert.AreEqual(new SyntaxNode[] { other, branchStatement, ownParameter, bodyStatement }, procedure.WrittenChildNodes().ToList());
     }
+
+    // the root first with no parent, then each node as it is written, pre-order, with the node it is written in: the statement of a block under the
+    // statement that guards it, and the other header of a procedure under the procedure.
+    [TestMethod]
+    public void EachNodeIsWalkedWithItsParent_RootFirstWithNone_ThenInTheOrderItIsWritten()
+    {
+        var other = new MemberDeclarationNode(Id(), At(1), [], "F", MemberKind.Function);
+        var inBlock = new SimpleNameExpressionNode(Id(), At(3), "inBlock");
+        var condition = new SimpleNameExpressionNode(Id(), At(2), "condition");
+        var guard = new WhileWendStatementNode(Id(), At(2), condition, new StatementBlock([inBlock]));
+        var procedure = new MemberDeclarationNode(Id(), At(4), [guard], "F", MemberKind.Function) { HeaderAlternatives = [other] };
+        var module = new ModuleNode(Id(), At(0), [procedure]);
+
+        var walked = module.WrittenNodesWithParent().ToList();
+
+        CollectionAssert.AreEqual(
+            new (SyntaxNode, SyntaxNode?)[]
+            {
+                (module, null), (procedure, module), (other, procedure), (guard, procedure), (condition, guard), (inBlock, guard),
+            },
+            walked);
+    }
+
+    // a lookup by reference, without the root; a statement of a block and the other header of a procedure have the node they are written in, and two
+    // nodes that are equal records are two entries.
+    [TestMethod]
+    public void TheParentsOfTheNodesWritten_AreFoundByReference_TheRootHasNone()
+    {
+        var other = new MemberDeclarationNode(Id(), At(1), [], "F", MemberKind.Function);
+        var inBlock = new SimpleNameExpressionNode(Id(), At(3), "inBlock");
+        var condition = new SimpleNameExpressionNode(Id(), At(2), "condition");
+        var guard = new WhileWendStatementNode(Id(), At(2), condition, new StatementBlock([inBlock]));
+        var procedure = new MemberDeclarationNode(Id(), At(4), [guard], "F", MemberKind.Function) { HeaderAlternatives = [other] };
+        var twin = new SimpleNameExpressionNode(Id(), At(5), "twin");
+        var equalTwin = twin with { };
+        var module = new ModuleNode(Id(), At(0), [procedure, twin, equalTwin]);
+
+        var parents = module.WrittenParents();
+
+        Assert.AreEqual(twin, equalTwin);
+        Assert.AreNotSame(twin, equalTwin);
+        Assert.HasCount(7, parents);
+        Assert.IsFalse(parents.ContainsKey(module));
+        Assert.AreSame(module, parents[procedure]);
+        Assert.AreSame(procedure, parents[other]);
+        Assert.AreSame(procedure, parents[guard]);
+        Assert.AreSame(guard, parents[inBlock]);
+        Assert.AreSame(module, parents[twin]);
+        Assert.AreSame(module, parents[equalTwin]);
+    }
 }
