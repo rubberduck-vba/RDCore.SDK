@@ -3,7 +3,6 @@ using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Collections.Immutable;
-using System.Globalization;
 
 namespace RDCore.SDK.Model.AST.Statements;
 
@@ -34,18 +33,6 @@ public static class LabelExpressions
         OnErrorGoToStatementNode onError => [onError.LabelExpression],
         ResumeStatementNode { LabelExpression: { } label } => [label],
         _ => [],
-    };
-
-    /// <summary>
-    /// The name a label operand gives to the label it names: a name's identifier, or a non-negative line number as its digits.
-    /// </summary>
-    /// <param name="label">The operand of a jump.</param>
-    /// <returns>The label's name; <see langword="null"/> for any other expression, and for a negative number.</returns>
-    public static string? LabelNameOf(ExpressionNode label) => label switch
-    {
-        SimpleNameExpressionNode name => name.IdentifierName,
-        LiteralExpressionNode literal when IntegralValueOf(literal) is >= 0 and var number => number.ToString(CultureInfo.InvariantCulture),
-        _ => null,
     };
 
     /// <summary>

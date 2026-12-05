@@ -8,7 +8,8 @@ using static RDCore.Tests.TestExpressions;
 
 namespace RDCore.Tests.Model.AST;
 
-// the number a label operand writes: an Integer, Long or LongLong literal (MS-VBAL §5.4.1.1's INTEGER), or the negation of one; nothing else is one.
+// the label operands of a statement: the number an operand writes (an Integer, Long or LongLong literal, MS-VBAL §5.4.1.1's INTEGER, or the negation
+// of one; nothing else is one), and the operands of each jump statement that JumpTargets yields as written.
 [TestClass]
 public sealed class LabelExpressionsTests
 {
@@ -93,14 +94,4 @@ public sealed class LabelExpressionsTests
     [TestMethod]
     public void AStatementThatIsNotAJump_JumpsToNoLabel()
         => Assert.IsEmpty(new CallStatementNode(Id(), Location, Name("Done"), [], IsExplicitCall: false).JumpTargets());
-
-    [TestMethod]
-    public void LabelNameOf_IsANamesIdentifier_OrANonNegativeLineNumbersDigits_AndNothingElse()
-    {
-        Assert.AreEqual("Done", LabelExpressions.LabelNameOf(Name("Done")));
-        Assert.AreEqual("10", LabelExpressions.LabelNameOf(Literal(new VBIntegerValue(10))));
-        Assert.AreEqual("0", LabelExpressions.LabelNameOf(Literal(new VBLongValue(0))));
-        Assert.IsNull(LabelExpressions.LabelNameOf(Negated(new VBIntegerValue(1))));
-        Assert.IsNull(LabelExpressions.LabelNameOf(Literal(new VBStringValue("Done"))));
-    }
 }
