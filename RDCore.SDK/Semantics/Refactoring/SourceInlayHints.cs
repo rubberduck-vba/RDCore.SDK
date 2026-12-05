@@ -131,7 +131,7 @@ public static class SourceInlayHints
                 case CallStatementNode call when sites.Arguments && call.SourceLocation.Range.Touches(range):
                     AddArguments(hints, call.Callee, call.Arguments, signatureOf);
                     break;
-                case MemberDeclarationNode member and not ExternalMemberDeclarationNode when member.MemberKind.IsProcedure():
+                case MemberDeclarationNode member when member.MemberKind.IsProcedure():
                     if (sites.ImplicitModifiers && member.AccessModifier == AccessModifier.Implicit)
                     {
                         hints.Add(new SourceInlayHint(member.SourceLocation.Range.Start, "[Public]", InlayHintSite.ImplicitModifiers, PaddingRight: true));

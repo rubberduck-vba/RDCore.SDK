@@ -38,6 +38,12 @@ public sealed class SignatureSiteNamesTests
         => Assert.AreEqual("Foo|1", $"{SignatureSite.Read(text)?.Callee}|{SignatureSite.Read(text)?.ArgumentIndex}");
 
     [TestMethod]
+    [DataRow("If X Then Foo 1 Else", DisplayName = "a trailing Else ends the statement of the call")]
+    [DataRow("If X Then", DisplayName = "a trailing Then starts no statement yet")]
+    public void ATrailingThenOrElse_IsNoCallSite(string text)
+        => Assert.IsNull(SignatureSite.Read(text));
+
+    [TestMethod]
     [DataRow("Créer ", true,DisplayName = "after a call statement's name")]
     [DataRow("MsgBox Été ", false, DisplayName = "after an operand")]
     public void WhereAValueOfTheArgumentStarts_IsAfterACallStatementsName_InTheLettersOfAnyScript(string text, bool starts)

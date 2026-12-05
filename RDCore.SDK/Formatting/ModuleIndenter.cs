@@ -437,13 +437,11 @@ public static partial class ModuleIndenter
             }
 
             // the accessors of a property together, when the setting groups them.
-            var grouped = options.GroupRelatedProperties && IsProperty(procedure) && endingOn.TryGetValue(above, out var before) && IsProperty(before)
+            var grouped = options.GroupRelatedProperties && procedure.MemberKind.IsProperty() && endingOn.TryGetValue(above, out var before) && before.MemberKind.IsProperty()
                 && string.Equals(before.Name, procedure.Name, StringComparison.OrdinalIgnoreCase);
             yield return new Gap(above, block, grouped ? 0 : emptyLines);
         }
     }
-
-    private static bool IsProperty(MemberDeclarationNode member) => member.MemberKind is MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet;
 
     /// <summary>
     /// The text of a module with indentation edits made to it (<see cref="Indent"/>).
