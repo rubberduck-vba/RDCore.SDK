@@ -54,4 +54,17 @@ public sealed class VBArrayTypeTests
         Assert.IsTrue(VBArrayType.SameElementType(VBUnknownType.TypeInfo, VBLongType.TypeInfo));
         Assert.IsTrue(VBArrayType.SameElementType(VBStringType.TypeInfo, VBUnknownType.TypeInfo));
     }
+
+    [TestMethod]
+    public void AResizableArrayOfByte_IsTheByteArrayType()
+        => Assert.IsInstanceOfType<VBResizableByteArrayType>(VBResizableArrayType.Of(VBByteType.TypeInfo));
+
+    [TestMethod]
+    public void AResizableArrayOfAnotherType_IsAnArrayOfThatType()
+    {
+        var array = VBResizableArrayType.Of(VBLongType.TypeInfo);
+
+        Assert.IsNotInstanceOfType<VBResizableByteArrayType>(array);
+        Assert.AreSame(VBLongType.TypeInfo, array.ItemType);
+    }
 }

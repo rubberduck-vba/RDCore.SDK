@@ -222,7 +222,7 @@ public static partial class ModuleIndenter
         }
 
         var member = (MemberDeclarationNode)node;
-        if (member.MemberKind is not (MemberKind.Procedure or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet))
+        if (!member.MemberKind.IsProcedure())
         {
             return null;
         }
@@ -395,8 +395,8 @@ public static partial class ModuleIndenter
     private static IEnumerable<Gap> GapsBetweenProcedures(ModuleNode tree, ModuleLines module, CodeFormattingOptions options, IReadOnlyDictionary<int, DirectiveBlock> splitHeaders,
         bool[] asWritten)
     {
-        var procedures = tree.Descendants().OfType<MemberDeclarationNode>().Where(member => member.MemberKind is MemberKind.Procedure or MemberKind.Function
-            or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet or MemberKind.Enum or MemberKind.UserDefinedType).ToList();
+        var procedures = tree.Descendants().OfType<MemberDeclarationNode>()
+            .Where(member => member.MemberKind.IsProcedure() || member.MemberKind is MemberKind.Enum or MemberKind.UserDefinedType).ToList();
         var endingOn = new Dictionary<int, MemberDeclarationNode>();
         foreach (var procedure in procedures)
         {
@@ -437,13 +437,12 @@ public static partial class ModuleIndenter
             }
 
             // the accessors of a property together, when the setting groups them.
-            var grouped = options.GroupRelatedProperties && IsProperty(procedure) && endingOn.TryGetValue(above, out var before) && IsProperty(before)
+            var grouped = options.GroupRelatedProperties && procedure.MemberKind.IsProperty()
+                && endingOn.TryGetValue(above, out var before) && before.MemberKind.IsProperty()
                 && string.Equals(before.Name, procedure.Name, StringComparison.OrdinalIgnoreCase);
             yield return new Gap(above, block, grouped ? 0 : emptyLines);
         }
     }
-
-    private static bool IsProperty(MemberDeclarationNode member) => member.MemberKind is MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet;
 
     /// <summary>
     /// The text of a module with indentation edits made to it (<see cref="Indent"/>).
@@ -579,7 +578,7 @@ public static partial class ModuleIndenter
         {
             var range = member.SourceLocation.Range;
             var end = module.LastLineOf(range);
-            var isProcedure = member.MemberKind is MemberKind.Procedure or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet;
+            var isProcedure = member.MemberKind.IsProcedure();
             var isEnumOrType = member.MemberKind is MemberKind.Enum or MemberKind.UserDefinedType;
             if (!isProcedure && !(isEnumOrType && options.IndentEnumTypeAsProcedure && !options.IndentFirstCommentBlock))
             {
@@ -1094,8 +1093,7 @@ public static partial class ModuleIndenter
         var bodyEnd = BodyEnd(node, module, start, end);
         switch (node)
         {
-            case MemberDeclarationNode { MemberKind: MemberKind.Procedure or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet }
-                when options.IndentEntireProcedureBody:
+            case MemberDeclarationNode member when member.MemberKind.IsProcedure() && options.IndentEntireProcedureBody:
                 indent((splitHeaders.TryGetValue(start, out var header) ? header.End : module.HeaderEnd(start)) + 1, bodyEnd);
                 break;
 
@@ -1261,7 +1259,7 @@ public static partial class ModuleIndenter
     private static IEnumerable<(int Member, DirectiveBlock Block)> SplitHeadersOf(Scope scope, ModuleLines module, IReadOnlyList<DirectiveBlock> blocks)
     {
         foreach (var member in NodesIn(scope).OfType<MemberDeclarationNode>()
-            .Where(member => member.MemberKind is MemberKind.Procedure or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet))
+            .Where(member => member.MemberKind.IsProcedure()))
         {
             var range = member.SourceLocation.Range;
             var (start, end) = (range.Start.Line, module.LastLineOf(range));

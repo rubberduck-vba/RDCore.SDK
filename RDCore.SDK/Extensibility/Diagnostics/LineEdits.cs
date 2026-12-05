@@ -248,8 +248,7 @@ public static class LineEdits
         }
 
         var written = WrittenNodes(parse).Where(node => node.SourceLocation.Range.Start != node.SourceLocation.Range.End).ToArray();
-        var procedure = module.Children.OfType<MemberDeclarationNode>().FirstOrDefault(member => member.MemberKind is MemberKind.Procedure
-            or MemberKind.Function or MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet);
+        var procedure = module.Children.OfType<MemberDeclarationNode>().FirstOrDefault(member => member.MemberKind.IsProcedure());
 
         // the module's lines start at the file's first, or after the header of a block, which the block's parse has no node for.
         var floor = parse.BlockRange?.Start.Line + 1 ?? 0;

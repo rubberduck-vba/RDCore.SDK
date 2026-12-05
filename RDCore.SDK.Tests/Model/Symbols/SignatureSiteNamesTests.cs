@@ -29,6 +29,21 @@ public sealed class SignatureSiteNamesTests
     }
 
     [TestMethod]
+    [DataRow("10 Foo 1, ", DisplayName = "after a line number")]
+    [DataRow("If X Then Foo 1, ", DisplayName = "after the Then of a single-line If")]
+    [DataRow("If X Then Bar Else Foo 1, ", DisplayName = "after the Else of a single-line If")]
+    [DataRow("Foo \"a Then b\", ", DisplayName = "with a Then inside a string literal before the call")]
+    [DataRow("Bar: Foo 1, ", DisplayName = "after a colon that separates statements")]
+    public void ACallStatement_IsReadFromWhereItsStatementStarts(string text)
+        => Assert.AreEqual("Foo|1", $"{SignatureSite.Read(text)?.Callee}|{SignatureSite.Read(text)?.ArgumentIndex}");
+
+    [TestMethod]
+    [DataRow("If X Then Foo 1 Else", DisplayName = "a trailing Else ends the statement of the call")]
+    [DataRow("If X Then", DisplayName = "a trailing Then starts no statement yet")]
+    public void ATrailingThenOrElse_IsNoCallSite(string text)
+        => Assert.IsNull(SignatureSite.Read(text));
+
+    [TestMethod]
     [DataRow("Créer ", true, DisplayName = "after a call statement's name")]
     [DataRow("MsgBox Été ", false, DisplayName = "after an operand")]
     public void WhereAValueOfTheArgumentStarts_IsAfterACallStatementsName_InTheLettersOfAnyScript(string text, bool starts)
