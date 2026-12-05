@@ -15,8 +15,8 @@ public static class MemberParameters
     /// </summary>
     /// <remarks>
     /// Only the <c>Sub</c>, <c>Function</c> or <c>Property</c> of a class has the implicit <c>Me</c>, as its parameter 0, which is by reference and which the
-    /// call gives: an <c>Event</c> never has it, nor does a <c>Declare</c>. That parameter is the SDK's model of the receiver, not one of
-    /// MS-VBAL's parameter lists.
+    /// call gives: an <c>Event</c> never has it, nor does a <c>Declare</c>. That parameter models the receiver; MS-VBAL's parameter
+    /// lists do not include it.
     /// </remarks>
     /// <param name="member">
     /// A <c>Sub</c>, <c>Function</c>, <c>Property Get</c>, <c>Property Let</c>, <c>Property Set</c>, <c>Declare</c> or <c>Event</c>, or any other member.
