@@ -26,7 +26,24 @@ namespace RDCore.SDK.Model.Symbols.VBProject;
 /// </param>
 public record VBParameterSymbol(Uri WorkspaceRoot, Uri ParentUri, string Name, SourceRange Range, SourceRange SelectionRange, ParameterKind ParameterKind, VBType ResolvedType, bool IsOptional = false, ExpressionNode? DefaultValue = null)
     : VBLocalVariableSymbol(WorkspaceRoot, ParentUri, Name, ScopeKind.Local, Range, SelectionRange, ResolvedType: ResolvedType)
-{ }
+{
+    /// <summary>
+    /// <c>true</c> for the implicit <c>Me</c> parameter every instance member of a class has as its parameter 0 (<strong>MS-VBAL §5.3.1.5</strong>, the class
+    /// member's <c>Me</c>), which the call gives and no declaration writes. Set only by <see cref="ImplicitMe"/>, and read through
+    /// <c>MemberParameters.IsMe</c>: <c>Me</c> is a reserved word, so no declared parameter has the name, and the name is not how it is found.
+    /// </summary>
+    public bool IsImplicitMe { get; init; }
+
+    /// <summary>
+    /// Creates the implicit <c>Me</c> parameter of an instance member: a <see cref="ParameterKind.ImplicitByRef"/> parameter named <c>Me</c>, of the
+    /// object the call is dispatched on, with <see cref="IsImplicitMe"/> set. Every place that gives a member its <c>Me</c> creates it here.
+    /// </summary>
+    /// <param name="workspaceRoot">The workspace root for the symbol.</param>
+    /// <param name="parentUri">The <c>Uri</c> of the member the parameter belongs to.</param>
+    /// <param name="range">The document location of the symbol, as the member's own; <see cref="SourceRange.Empty"/> when there is no source.</param>
+    public static VBParameterSymbol ImplicitMe(Uri workspaceRoot, Uri parentUri, SourceRange range)
+        => new(workspaceRoot, parentUri, Tokens.Me, range, range, ParameterKind.ImplicitByRef, VBObjectType.TypeInfo) { IsImplicitMe = true };
+}
 
 /// <summary>
 /// A <c>ParamArray</c> parameter: <strong>MS-VBAL §5.3.1.5</strong> declares it a resizable array of <c>Variant</c>, which every argument from where it is on

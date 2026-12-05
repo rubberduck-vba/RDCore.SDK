@@ -324,6 +324,12 @@ public record class ParameterDescriptor
     public ParameterKind ParameterKind { get; init; } = ParameterKind.ImplicitByRef;
 
     /// <summary>
+    /// Whether the parameter is the implicit <c>Me</c> of an instance member (<c>VBParameterSymbol.IsImplicitMe</c>), which the host recreates with
+    /// <c>VBParameterSymbol.ImplicitMe</c> rather than from the other fields.
+    /// </summary>
+    public bool IsImplicitMe { get; init; }
+
+    /// <summary>
     /// Whether the parameter carries an <c>Optional</c> token.
     /// </summary>
     public bool IsOptional { get; init; }

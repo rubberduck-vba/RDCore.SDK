@@ -5,7 +5,9 @@ using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
+using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Semantics;
+using System.Collections.Immutable;
 
 namespace RDCore.Tests.Semantics;
 
@@ -60,6 +62,48 @@ public sealed class MemberParametersTests
 
         Assert.AreEqual(1, parameters.Length, kind);
         Assert.AreEqual("K", parameters[0].Name, kind);
+    }
+
+    private const string Library = """
+        {
+          "formatVersion": 3,
+          "name": "lib",
+          "classes": [ { "name": "Thing", "members": [ { "name": "Size", "kind": "propertyGet", "type": "Integer" } ] } ],
+          "modules": [ { "name": "Funcs", "procedures": [ { "name": "Make", "kind": "function", "type": "Integer" } ] } ]
+        }
+        """;
+
+    [TestMethod]
+    public void ALibraryClassMemberHasTheImplicitMeMarked_AndAModuleMemberHasNone()
+    {
+        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]);
+
+        var size = symbols.OfType<VBPropertyGetMemberSymbol>().Single(symbol => symbol.Name == "Size");
+        Assert.IsTrue(MemberParameters.Of(size) is [{ IsImplicitMe: true, Name: "Me" }]);
+        Assert.IsTrue(MemberParameters.IsMe(MemberParameters.Of(size)[0]));
+
+        var make = symbols.OfType<VBFunctionMemberSymbol>().Single(symbol => symbol.Name == "Make");
+        Assert.IsTrue(MemberParameters.Of(make).IsEmpty);
+    }
+
+    [TestMethod]
+    public void TheImplicitMeFactoryMarksIt_AndADeclaredParameterIsNeverMarked()
+    {
+        var me = VBParameterSymbol.ImplicitMe(Root, Root, Line);
+
+        Assert.IsTrue(MemberParameters.IsMe(me));
+        Assert.AreEqual(ParameterKind.ImplicitByRef, me.ParameterKind);
+        Assert.IsFalse(MemberParameters.IsMe(Parameter("K")));
+    }
+
+    [TestMethod]
+    public void WithoutMeDropsTheImplicitMeOnly_InAnArrayAndInASequence()
+    {
+        VBParameterSymbol[] declared = [VBParameterSymbol.ImplicitMe(Root, Root, Line), Parameter("K"), Parameter("V")];
+
+        CollectionAssert.AreEqual(new[] { "K", "V" }, MemberParameters.WithoutMe([.. declared]).Select(parameter => parameter.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "K", "V" }, MemberParameters.WithoutMe(declared.AsEnumerable()).Select(parameter => parameter.Name).ToArray());
+        Assert.AreEqual(2, MemberParameters.WithoutMe(declared.Skip(1).ToImmutableArray()).Length);
     }
 
     [TestMethod]
