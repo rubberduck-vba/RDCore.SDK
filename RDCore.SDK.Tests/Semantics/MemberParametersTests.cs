@@ -77,7 +77,7 @@ public sealed class MemberParametersTests
     [TestMethod]
     public void ALibraryClassMemberHasTheImplicitMeMarked_AndAModuleMemberHasNone()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)])
+        var symbols = new LibrarySymbolReader(Root, true).Read([LibraryJson.Read(Library)])
             .SelectMany(symbol => symbol is VBModuleSymbol { Members: var members } ? [.. members] : new[] { symbol })
             .ToArray();
 
