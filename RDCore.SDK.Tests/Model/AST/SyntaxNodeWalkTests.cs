@@ -112,4 +112,32 @@ public sealed class SyntaxNodeWalkTests
             },
             walked);
     }
+
+    // a lookup by reference, without the root; a statement of a block and the other header of a procedure have the node they are written in, and two
+    // nodes that are equal records are two entries.
+    [TestMethod]
+    public void TheParentsOfTheNodesWritten_AreFoundByReference_TheRootHasNone()
+    {
+        var other = new MemberDeclarationNode(Id(), At(1), [], "F", MemberKind.Function);
+        var inBlock = new SimpleNameExpressionNode(Id(), At(3), "inBlock");
+        var condition = new SimpleNameExpressionNode(Id(), At(2), "condition");
+        var guard = new WhileWendStatementNode(Id(), At(2), condition, new StatementBlock([inBlock]));
+        var procedure = new MemberDeclarationNode(Id(), At(4), [guard], "F", MemberKind.Function) { HeaderAlternatives = [other] };
+        var twin = new SimpleNameExpressionNode(Id(), At(5), "twin");
+        var equalTwin = twin with { };
+        var module = new ModuleNode(Id(), At(0), [procedure, twin, equalTwin]);
+
+        var parents = module.WrittenParents();
+
+        Assert.AreEqual(twin, equalTwin);
+        Assert.AreNotSame(twin, equalTwin);
+        Assert.HasCount(7, parents);
+        Assert.IsFalse(parents.ContainsKey(module));
+        Assert.AreSame(module, parents[procedure]);
+        Assert.AreSame(procedure, parents[other]);
+        Assert.AreSame(procedure, parents[guard]);
+        Assert.AreSame(guard, parents[inBlock]);
+        Assert.AreSame(module, parents[twin]);
+        Assert.AreSame(module, parents[equalTwin]);
+    }
 }
