@@ -21,7 +21,10 @@ public static class MemberParameters
     /// <param name="member">
     /// A <c>Sub</c>, <c>Function</c>, <c>Property Get</c>, <c>Property Let</c>, <c>Property Set</c>, <c>Declare</c> or <c>Event</c>, or any other member.
     /// </param>
-    /// <returns>The parameters of <paramref name="member"/>; empty for a member that has no parameter list, such as a field or a constant. A class <c>Sub</c> that declares none returns its <c>Me</c> alone.</returns>
+    /// <returns>
+    /// The parameters of <paramref name="member"/>; empty for a member that has no parameter list, such as a field or a constant. A class <c>Sub</c> that
+    /// declares none returns its <c>Me</c> alone.
+    /// </returns>
     public static ImmutableArray<VBParameterSymbol> Of(VBTypeMemberSymbol member)
         => member switch
         {
