@@ -84,10 +84,6 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
     private static bool IsMember(VBTypeMemberSymbol member)
         => IsVariable(member) || member is IVBPropertyMemberSymbol or VBFunctionMemberSymbol or VBProcedureMemberSymbol;
 
-    // the parameters a call gives: all of them but the Me every member of a class has.
-    internal static VBParameterSymbol[] Given(VBTypeMemberSymbol member)
-        => [.. MemberParameters.Of(member).Where(parameter => !MemberParameters.IsMe(parameter))];
-
     private static IEnumerable<IGrouping<string, VBTypeMemberSymbol>> PublicMembersOf(VBClassModuleSymbol classModule)
         => classModule.DefaultInterfaceMembers
             .Where(member => IsMember(member) && IsPublic(member))
@@ -97,7 +93,7 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
     // MS-VBAL §5.3.1.7: what a property is read as is its Property Get's type; a property with no Get is given values of its Let's or Set's last parameter.
     private static VBType? TypeOf(IGrouping<string, VBTypeMemberSymbol> member)
         => member.OfType<VBPropertyGetMemberSymbol>().FirstOrDefault() is { } get ? get.ResolvedType
-            : member.First() is IVBPropertyMemberSymbol ? Given(member.First()).LastOrDefault()?.ResolvedType
+            : member.First() is IVBPropertyMemberSymbol ? MemberParameters.WithoutMe(MemberParameters.Of(member.First())).LastOrDefault()?.ResolvedType
             : member.First().ResolvedType;
 
     // each member of the class's public interface, with its declared type: what it is read as, or given for a property with no Get.
@@ -120,7 +116,8 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
                 : ExpressionClassification.Subroutine;
             var get = member.OfType<VBPropertyGetMemberSymbol>().FirstOrDefault();
             // a Let or a Set is given the value besides its arguments: its last parameter.
-            var parameters = get is not null || accessors is PropertyAccessors.None ? Given(get ?? first).Length : Math.Max(0, Given(first).Length - 1);
+            var given = MemberParameters.WithoutMe(MemberParameters.Of(get ?? first)).Length;
+            var parameters = get is not null || accessors is PropertyAccessors.None ? given : Math.Max(0, given - 1);
             var type = classification is ExpressionClassification.Subroutine ? null : TypeOf(member);
             var (typeKind, isArray) = DeclaredTypeKinds.Of(type);
             var element = ElementTypeOf(type);

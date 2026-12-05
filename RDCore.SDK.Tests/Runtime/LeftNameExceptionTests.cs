@@ -59,7 +59,7 @@ public sealed class LeftNameExceptionTests
     [TestMethod]
     public void AFormsLeftWithItsImplicitMe_CalledWithTwoArguments_IsDiscarded()
     {
-        var me = new VBParameterSymbol(Root, Form, Tokens.Me, R, R, ParameterKind.ImplicitByRef, VBObjectType.TypeInfo);
+        var me = VBParameterSymbol.ImplicitMe(Root, Form, R);
         var resolver = ResolverWith(FormLeft(VBSingleType.TypeInfo) with { Parameters = [me] });
 
         Assert.AreSame(LibraryLeft, resolver.ResolveValue(Left(2), ScopeKind.Local, From).Symbol);

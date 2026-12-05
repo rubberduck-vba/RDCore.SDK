@@ -35,21 +35,11 @@ public static class MemberParameters
         };
 
     /// <summary>
-    /// Whether a parameter is the implicit <c>Me</c> of a class member: the receiver the call gives implicitly, its parameter 0
-    /// (<see cref="VBParameterSymbol.IsImplicitMe"/>).
-    /// </summary>
-    /// <param name="parameter">A parameter of a member.</param>
-    public static bool IsMe(VBParameterSymbol parameter) => parameter.IsImplicitMe;
-
-    /// <summary>
     /// The parameters a call's arguments are matched to: <paramref name="parameters"/> without the implicit <c>Me</c>, which the call gives
-    /// and no argument is for.
+    /// and no argument is for. Only parameter 0 is dropped, and only when it is the implicit <c>Me</c> (<see cref="VBParameterSymbol.IsImplicitMe"/>);
+    /// a declared parameter named <c>Me</c> is kept.
     /// </summary>
     /// <param name="parameters">The parameters of a member, <see cref="Of"/> or a list taken from it.</param>
     public static ImmutableArray<VBParameterSymbol> WithoutMe(ImmutableArray<VBParameterSymbol> parameters)
-        => parameters is [var first, ..] && IsMe(first) ? parameters.RemoveAt(0) : parameters;
-
-    /// <inheritdoc cref="WithoutMe(ImmutableArray{VBParameterSymbol})"/>
-    public static IEnumerable<VBParameterSymbol> WithoutMe(IEnumerable<VBParameterSymbol> parameters)
-        => parameters.Where((parameter, index) => index > 0 || !IsMe(parameter));
+        => parameters is [{ IsImplicitMe: true }, ..] ? parameters.RemoveAt(0) : parameters;
 }
