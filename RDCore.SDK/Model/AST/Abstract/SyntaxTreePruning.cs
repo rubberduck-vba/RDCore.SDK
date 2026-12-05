@@ -37,7 +37,9 @@ public static class SyntaxTreePruning
     /// <returns><paramref name="root"/> rebuilt, or <paramref name="root"/> itself when it holds nothing to replace.</returns>
     /// <remarks>
     /// Each replacement must be of a type that every property holding the node it replaces may hold: <see cref="HoldsAnyExpressionWhere"/> answers this for an
-    /// <see cref="UnbuiltExpressionTriviaNode"/>. A node held more than once is replaced where it is held each time. A null element of a node array is kept.
+    /// <see cref="UnbuiltExpressionTriviaNode"/>. The tree is the one <see cref="SyntaxNodeWalk.ChildNodes"/> walks: a node held more than once is replaced
+    /// where it is held each time in that tree, and what a header of <see cref="Declarations.MemberDeclarationNode.HeaderAlternatives"/> holds, which that
+    /// walk leaves out, is not replaced. A null element of a node array is kept.
     /// </remarks>
     /// <exception cref="InvalidOperationException">A node holds a node to replace in a way it cannot be given another.</exception>
     /// <exception cref="ArgumentException">A replacement is of a type the property that holds the node it replaces cannot hold.</exception>
