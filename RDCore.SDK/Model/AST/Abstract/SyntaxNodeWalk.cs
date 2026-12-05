@@ -148,7 +148,7 @@ public static class SyntaxNodeWalk
     /// </summary>
     /// <param name="root">The node to start from.</param>
     /// <remarks>
-    /// The nodes are compared by reference: two nodes that are equal records are still two places in the tree. <paramref name="root"/> has no entry, nor has a
+    /// The nodes are compared by reference: two nodes that are equal records at two places in the tree are two entries. <paramref name="root"/> has no entry, nor has a
     /// node that is not under it.
     /// </remarks>
     /// <returns>The parent of each node written under <paramref name="root"/>, by reference.</returns>
