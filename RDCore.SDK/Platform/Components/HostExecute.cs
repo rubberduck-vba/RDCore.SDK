@@ -4,6 +4,7 @@ using RDCore.SDK.Client;
 using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Platform.Protocol;
+using System.Text.Json.Nodes;
 
 namespace RDCore.SDK.Platform.Components;
 
@@ -35,7 +36,7 @@ public record class HostExecuteParams : IRequest, IRequest<ExecuteResult>
     public string ModuleName { get; init; } = string.Empty;
 
     /// <summary>
-    /// The name of the parameterless procedure to invoke.
+    /// The name of the procedure to invoke: one that takes no argument, unless the payload gives its arguments (<see cref="HostExecutePayload.Arguments"/>).
     /// </summary>
     public string EntryPoint { get; init; } = string.Empty;
 
@@ -60,6 +61,13 @@ public record class HostExecuteParams : IRequest, IRequest<ExecuteResult>
     /// which fails the run. Ignored for a statement run alongside a program that waits, which runs as that program does.
     /// </summary>
     public bool Unattended { get; init; }
+
+    /// <summary>
+    /// How long the program may run. The time it waits on the person (a dialog or a modal form shown, a stop under a debugger) does not count. A program that
+    /// reaches it is stopped there, and the run ends with the outcome <c>TimeLimit</c>; one under a debugger waits there instead. <see langword="null"/> for
+    /// no limit.
+    /// </summary>
+    public TimeSpan? RunningTimeLimit { get; init; }
 }
 
 /// <summary>
@@ -70,4 +78,15 @@ public record class HostExecuteParams : IRequest, IRequest<ExecuteResult>
 /// </remarks>
 /// <param name="DocumentUri">The document the module was parsed from.</param>
 /// <param name="ParseResult">The parsed module: AST plus syntax errors.</param>
-public record class HostExecutePayload(Uri DocumentUri, ModuleParseResult ParseResult);
+public record class HostExecutePayload(Uri DocumentUri, ModuleParseResult ParseResult)
+{
+    /// <summary>
+    /// The entry point's arguments, by parameter name, as JSON; <see langword="null"/> for a run that passes none. The host matches and converts them as it
+    /// does an invocation's (<see cref="Runtime.Hosting.ProgramInvocation.Arguments"/>): a name that matches no parameter is run-time error 448, a parameter
+    /// left out that is not <c>Optional</c> is error 449, and a value that does not convert is error 13.
+    /// </summary>
+    /// <remarks>
+    /// They ride the payload because the JSON-RPC transport's own serializer cannot write a <see cref="JsonNode"/>.
+    /// </remarks>
+    public IReadOnlyDictionary<string, JsonNode?>? Arguments { get; init; }
+}
