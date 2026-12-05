@@ -169,12 +169,15 @@ public sealed class DescribedSymbolsTests
     [TestMethod]
     public void AnOutlinedPropertyWithoutAGet_IsTheLet_WhateverTheDeclarationOrder()
     {
-        var set = new VBPropertySetMemberSymbol(Root, Module, "Target", ScopeKind.Module, SymbolKindExt.Property, VBStringType.TypeInfo, new(1, 0, 3, 12), new(1, 13, 1, 19), AccessModifier.Public);
-        var let = new VBPropertyLetMemberSymbol(Root, Module, "Target", ScopeKind.Module, SymbolKindExt.Property, VBLongType.TypeInfo, new(5, 0, 7, 12), new(5, 13, 5, 19), AccessModifier.Public);
+        var set = new VBPropertySetMemberSymbol(Root, Module, "Target", ScopeKind.Module, SymbolKindExt.Property, VBStringType.TypeInfo,
+            new(1, 0, 3, 12), new(1, 13, 1, 19), AccessModifier.Public);
+        var let = new VBPropertyLetMemberSymbol(Root, Module, "Target", ScopeKind.Module, SymbolKindExt.Property, VBLongType.TypeInfo,
+            new(5, 0, 7, 12), new(5, 13, 5, 19), AccessModifier.Public);
 
         var entry = DescribedSymbols.OutlineOf(Module, [set, let], symbol => symbol.GetType().Name).Single();
 
-        Assert.AreEqual(("Long", new SourceRange(5, 13, 5, 19), nameof(VBPropertyLetMemberSymbol)), (entry.DeclaredType, entry.SelectionRange, entry.Declaration));
+        Assert.AreEqual(("Long", new SourceRange(5, 13, 5, 19), nameof(VBPropertyLetMemberSymbol)),
+            (entry.DeclaredType, entry.SelectionRange, entry.Declaration));
     }
 
     [TestMethod]
