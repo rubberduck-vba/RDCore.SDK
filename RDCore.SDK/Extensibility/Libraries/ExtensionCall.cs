@@ -68,7 +68,7 @@ public sealed class ExtensionCall
     /// a call of a module's procedure.
     /// </summary>
     public IRuntimeValue? Receiver
-        => Parameters is [var first, ..] && MemberParameters.IsMe(first)
+        => Parameters is [{ IsImplicitMe: true }, ..]
             && Request.Arguments.Length > 0
                 ? Request.Arguments[0]
                 : null;

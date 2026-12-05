@@ -83,7 +83,6 @@ public sealed class MemberParametersTests
 
         var size = symbols.OfType<VBPropertyGetMemberSymbol>().Single(symbol => symbol.Name == "Size");
         Assert.IsTrue(MemberParameters.Of(size) is [{ IsImplicitMe: true, Name: "Me" }]);
-        Assert.IsTrue(MemberParameters.IsMe(MemberParameters.Of(size)[0]));
 
         var make = symbols.OfType<VBFunctionMemberSymbol>().Single(symbol => symbol.Name == "Make");
         Assert.IsTrue(MemberParameters.Of(make).IsEmpty);
@@ -94,28 +93,28 @@ public sealed class MemberParametersTests
     {
         var me = VBParameterSymbol.ImplicitMe(Root, Root, Line);
 
-        Assert.IsTrue(MemberParameters.IsMe(me));
+        Assert.IsTrue(me.IsImplicitMe);
         Assert.AreEqual(ParameterKind.ImplicitByRef, me.ParameterKind);
-        Assert.IsFalse(MemberParameters.IsMe(Parameter("K")));
+        Assert.IsFalse(Parameter("K").IsImplicitMe);
     }
 
     [TestMethod]
-    public void WithoutMeDropsTheImplicitMeOnly_InAnArrayAndInASequence()
+    public void WithoutMeDropsOnlyALeadingImplicitMe()
     {
-        VBParameterSymbol[] declared = [VBParameterSymbol.ImplicitMe(Root, Root, Line), Parameter("K"), Parameter("V")];
+        ImmutableArray<VBParameterSymbol> declared = [VBParameterSymbol.ImplicitMe(Root, Root, Line), Parameter("K"), Parameter("V")];
 
-        CollectionAssert.AreEqual(new[] { "K", "V" }, MemberParameters.WithoutMe([.. declared]).Select(parameter => parameter.Name).ToArray());
-        CollectionAssert.AreEqual(new[] { "K", "V" }, MemberParameters.WithoutMe(declared.AsEnumerable()).Select(parameter => parameter.Name).ToArray());
-        Assert.AreEqual(2, MemberParameters.WithoutMe(declared.Skip(1).ToImmutableArray()).Length);
+        CollectionAssert.AreEqual(new[] { "K", "V" }, MemberParameters.WithoutMe(declared).Select(parameter => parameter.Name).ToArray());
+        Assert.AreEqual(2, MemberParameters.WithoutMe(declared.RemoveAt(0)).Length);
+        Assert.AreEqual(2, MemberParameters.WithoutMe([Parameter("K"), VBParameterSymbol.ImplicitMe(Root, Root, Line)]).Length);
     }
 
     [TestMethod]
-    public void WithoutMeDropsOnlyALeadingMe_InASequenceAsInAnArray()
+    public void ADeclaredParameterNamedMe_IsNotTheImplicitMe_TheFlagDecidesNotTheName()
     {
-        var notLeading = new[] { Parameter("K"), VBParameterSymbol.ImplicitMe(Root, Root, Line) };
+        var declared = new VBParameterSymbol(Root, Root, Tokens.Me, Line, Line, ParameterKind.ExplicitByVal, VBLongType.TypeInfo);
 
-        Assert.AreEqual(2, MemberParameters.WithoutMe(notLeading.AsEnumerable()).Count());
-        Assert.AreEqual(2, MemberParameters.WithoutMe([.. notLeading]).Length);
+        Assert.IsFalse(declared.IsImplicitMe);
+        Assert.AreEqual(1, MemberParameters.WithoutMe([declared]).Length);
     }
 
     [TestMethod]

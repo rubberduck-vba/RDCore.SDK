@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Model.Source;
@@ -149,7 +150,7 @@ public sealed partial record class SignatureDescription(string Label, IReadOnlyL
     // (MS-VBAL §5.6.11).
     private static VBClassType? ClassOf(Symbol symbol, ISymbolResolver? resolver) => symbol switch
     {
-        VBParameterSymbol parameter when MemberParameters.IsMe(parameter) && resolver is not null
+        VBParameterSymbol { IsImplicitMe: true } parameter when resolver is not null
             => resolver.ResolveType(SymbolUri.ModuleNameOf(symbol.ParentUri), ScopeKind.Global, StaticSymbol.GlobalUri).Symbol is VBClassModuleSymbol module
                 ? VBClassType.Of(module)
                 : null,
@@ -210,8 +211,8 @@ public sealed partial record class SignatureDescription(string Label, IReadOnlyL
         static string Declared(string name, bool isOptional, ParameterKind kind, VBType type)
             => $"{Modifiers(isOptional, kind)}{name}{AsClauses.OfDeclarator(type)}";
 
-        IEnumerable<(string, string, bool, string?, VBType?, bool)> Bound(IEnumerable<VBParameterSymbol> parameters)
-            => parameters.Where(parameter => !MemberParameters.IsMe(parameter)).Select(parameter => parameter is ParamArrayParameterSymbol
+        IEnumerable<(string, string, bool, string?, VBType?, bool)> Bound(ImmutableArray<VBParameterSymbol> parameters)
+            => MemberParameters.WithoutMe(parameters).Select(parameter => parameter is ParamArrayParameterSymbol
                 ? (parameter.Name, $"ParamArray {parameter.Name}() As Variant", true, parameter.GetProperty(SymbolProperties.DocString), (VBType?)null, false)
                 : (parameter.Name, Declared(parameter.Name, parameter.IsOptional, parameter.ParameterKind, parameter.ResolvedType), false,
                     parameter.GetProperty(SymbolProperties.DocString), parameter.ResolvedType, parameter.IsOptional));
