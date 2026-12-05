@@ -21,4 +21,19 @@ public static class MemberKindExtensions
     /// <param name="kind">The kind of the member.</param>
     /// <returns><see langword="true"/> for an accessor of a property.</returns>
     public static bool IsProperty(this MemberKind kind) => kind is MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet;
+
+    /// <summary>
+    /// Where an accessor of a property is written among the accessors of its name: <c>Property Get</c> first, then <c>Property Let</c>, then
+    /// <c>Property Set</c> (<strong>MS-VBAL §5.3.1</strong>). It is the order the diagnostic for misplaced accessors asks for (RDC00319), and the one the
+    /// refactoring that moves an accessor keeps.
+    /// </summary>
+    /// <param name="kind">The kind of the member.</param>
+    /// <returns><c>0</c> for a <c>Get</c>, <c>1</c> for a <c>Let</c>, <c>2</c> for a <c>Set</c>; <see langword="null"/> for any other kind of member.</returns>
+    public static int? AccessorRank(this MemberKind kind) => kind switch
+    {
+        MemberKind.PropertyGet => 0,
+        MemberKind.PropertyLet => 1,
+        MemberKind.PropertySet => 2,
+        _ => null,
+    };
 }

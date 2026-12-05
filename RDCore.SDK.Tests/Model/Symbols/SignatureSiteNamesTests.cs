@@ -44,7 +44,7 @@ public sealed class SignatureSiteNamesTests
         => Assert.IsNull(SignatureSite.Read(text));
 
     [TestMethod]
-    [DataRow("Créer ", true,DisplayName = "after a call statement's name")]
+    [DataRow("Créer ", true, DisplayName = "after a call statement's name")]
     [DataRow("MsgBox Été ", false, DisplayName = "after an operand")]
     public void WhereAValueOfTheArgumentStarts_IsAfterACallStatementsName_InTheLettersOfAnyScript(string text, bool starts)
         => Assert.AreEqual(starts, SignatureSite.Read(text)!.IsWhereAValueStarts(text));

@@ -35,4 +35,17 @@ public sealed class MemberKindExtensionsTests
     [DataRow(MemberKind.ModuleField, false)]
     public void AMemberKind_IsAProperty_WhenItsMemberIsAnAccessorOfOne(MemberKind kind, bool isProperty)
         => Assert.AreEqual(isProperty, kind.IsProperty());
+
+    [TestMethod]
+    [DataRow(MemberKind.PropertyGet, 0)]
+    [DataRow(MemberKind.PropertyLet, 1)]
+    [DataRow(MemberKind.PropertySet, 2)]
+    [DataRow(MemberKind.Procedure, null)]
+    [DataRow(MemberKind.Function, null)]
+    [DataRow(MemberKind.ExternalProcedure, null, DisplayName = "a Declare Sub")]
+    [DataRow(MemberKind.ExternalFunction, null, DisplayName = "a Declare Function")]
+    [DataRow(MemberKind.Event, null)]
+    [DataRow(MemberKind.ModuleField, null)]
+    public void AnAccessor_IsRankedGetThenLetThenSet_AndOtherKindsAreNot(MemberKind kind, int? rank)
+        => Assert.AreEqual(rank, kind.AccessorRank());
 }
