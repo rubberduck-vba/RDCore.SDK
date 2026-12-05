@@ -437,7 +437,8 @@ public static partial class ModuleIndenter
             }
 
             // the accessors of a property together, when the setting groups them.
-            var grouped = options.GroupRelatedProperties && procedure.MemberKind.IsProperty() && endingOn.TryGetValue(above, out var before) && before.MemberKind.IsProperty()
+            var grouped = options.GroupRelatedProperties && procedure.MemberKind.IsProperty()
+                && endingOn.TryGetValue(above, out var before) && before.MemberKind.IsProperty()
                 && string.Equals(before.Name, procedure.Name, StringComparison.OrdinalIgnoreCase);
             yield return new Gap(above, block, grouped ? 0 : emptyLines);
         }
