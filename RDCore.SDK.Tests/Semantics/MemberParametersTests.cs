@@ -1,5 +1,6 @@
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.Source;
+using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
@@ -69,14 +70,16 @@ public sealed class MemberParametersTests
           "formatVersion": 3,
           "name": "lib",
           "classes": [ { "name": "Thing", "members": [ { "name": "Size", "kind": "propertyGet", "type": "Integer" } ] } ],
-          "modules": [ { "name": "Funcs", "procedures": [ { "name": "Make", "kind": "function", "type": "Integer" } ] } ]
+          "modules": [ { "name": "Funcs", "members": [ { "name": "Make", "kind": "method", "type": "Integer" } ] } ]
         }
         """;
 
     [TestMethod]
     public void ALibraryClassMemberHasTheImplicitMeMarked_AndAModuleMemberHasNone()
     {
-        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)]);
+        var symbols = new LibrarySymbolReader(Root).Read([LibraryJson.Read(Library)])
+            .SelectMany(symbol => symbol is VBModuleSymbol { Members: var members } ? [.. members] : new[] { symbol })
+            .ToArray();
 
         var size = symbols.OfType<VBPropertyGetMemberSymbol>().Single(symbol => symbol.Name == "Size");
         Assert.IsTrue(MemberParameters.Of(size) is [{ IsImplicitMe: true, Name: "Me" }]);
