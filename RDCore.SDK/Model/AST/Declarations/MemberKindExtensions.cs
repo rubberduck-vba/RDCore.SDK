@@ -23,9 +23,9 @@ public static class MemberKindExtensions
     public static bool IsProperty(this MemberKind kind) => kind is MemberKind.PropertyGet or MemberKind.PropertyLet or MemberKind.PropertySet;
 
     /// <summary>
-    /// Where an accessor of a property is written among the accessors of its name: <c>Property Get</c> first, then <c>Property Let</c>, then
-    /// <c>Property Set</c> (<strong>MS-VBAL §5.3.1</strong>). It is the order the diagnostic for misplaced accessors asks for (RDC00319), and the one the
-    /// refactoring that moves an accessor keeps.
+    /// The rank of an accessor of a property (<strong>MS-VBAL §5.3.1</strong>) in the order the diagnostic for misplaced accessors (RDC00319) asks its
+    /// accessors to be written in: <c>Property Get</c> first, then <c>Property Let</c>, then <c>Property Set</c>. MS-VBA accepts them in any order; the
+    /// refactoring that moves an accessor keeps this one.
     /// </summary>
     /// <param name="kind">The kind of the member.</param>
     /// <returns>
