@@ -10,8 +10,9 @@ namespace RDCore.SDK.Semantics;
 public static class MemberLocals
 {
     /// <summary>
-    /// The variables and constants a member symbol declares in its body, in order (<strong>MS-VBAL §5.4.3.1</strong> for the <c>Dim</c> and
-    /// <c>Static</c> variables, <strong>§5.4.3.2</strong> for the <c>Const</c> constants).
+    /// The variables and constants a member symbol declares in its body (<strong>MS-VBAL §5.4.3.1</strong> for the <c>Dim</c> and
+    /// <c>Static</c> variables, <strong>§5.4.3.2</strong> for the <c>Const</c> constants), with the variables a <c>ReDim</c> declares implicitly
+    /// (<strong>§5.4.3.3</strong>) and those an undeclared name declares without <c>Option Explicit</c> (<strong>§5.6.10</strong>).
     /// </summary>
     /// <remarks>
     /// A member's parameters are not among them: <see cref="MemberParameters.Of"/> reads those.

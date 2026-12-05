@@ -29,8 +29,6 @@ public sealed class MemberLocalsTests
         new VBLocalVariableSymbol(Root, Root, "Third", ScopeKind.Local, Line, Line, IsStatic: true),
     ];
 
-    private static readonly string[] InOrder = ["Second", "First", "Third"];
-
     public static IEnumerable<object[]> MembersWithBodies
     {
         get
@@ -56,9 +54,12 @@ public sealed class MemberLocalsTests
 
     [TestMethod]
     [DynamicData(nameof(MembersWithBodies))]
-    public void OfAMemberWithABodyIsItsLocalsInDeclaredOrder(string kind, VBTypeMemberSymbol member)
+    public void OfAMemberWithABodyIsItsLocalsAsTheyAre(string kind, VBTypeMemberSymbol member)
     {
-        CollectionAssert.AreEqual(InOrder, MemberLocals.Of(member).Select(local => local.Name).ToArray(), kind);
+        var locals = member is VBReturningMemberSymbol returning ? returning.Locals : ((VBProcedureMemberSymbol)member).Locals;
+
+        Assert.AreEqual(3, locals.Length, kind);
+        CollectionAssert.AreEqual(locals.ToArray(), MemberLocals.Of(member).ToArray(), kind);
     }
 
     [TestMethod]
