@@ -8,8 +8,8 @@ namespace RDCore.SDK.Model.AST.Statements;
 
 /// <summary>
 /// Reads the operand of a statement that names a label: <c>GoTo</c>, <c>GoSub</c>, <c>On...GoTo</c>, <c>On...GoSub</c>, <c>Resume</c> and
-/// <c>On Error GoTo</c> (<strong>MS-VBAL §5.4.1.1</strong>, <strong>§5.4.2.12</strong> to <strong>§5.4.2.16</strong>, <strong>§5.4.4.1</strong>,
-/// <strong>§5.4.4.2</strong>).
+/// <c>On Error GoTo</c> (<strong>MS-VBAL §5.4.1.1</strong>, <strong>§5.4.2.12</strong>, <strong>§5.4.2.13</strong>, <strong>§5.4.2.14</strong>,
+/// <strong>§5.4.2.16</strong>, <strong>§5.4.4.1</strong>, <strong>§5.4.4.2</strong>).
 /// </summary>
 public static class LabelExpressions
 {
@@ -21,8 +21,8 @@ public static class LabelExpressions
     /// </summary>
     /// <param name="statement">The statement.</param>
     /// <returns>
-    /// The operands in the order they are written, an On...GoTo and an On...GoSub selector excluded. Empty for a statement that jumps to no label, a
-    /// bare <c>Resume</c> included.
+    /// The operands in the order they are written, an On...GoTo and an On...GoSub selector excluded. Empty for a bare <c>Resume</c> and for any
+    /// other statement.
     /// </returns>
     public static ImmutableArray<ExpressionNode> JumpTargets(this StatementNode statement) => statement switch
     {
