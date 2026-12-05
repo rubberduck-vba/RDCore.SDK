@@ -1,0 +1,72 @@
+using RDCore.SDK.Model;
+using RDCore.SDK.Model.Source;
+using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Model.Types;
+using RDCore.SDK.Model.Types.Abstract;
+using RDCore.SDK.Model.Types.Complex;
+using RDCore.SDK.Semantics;
+
+namespace RDCore.Tests.Semantics;
+
+/// <summary>
+/// <see cref="MemberParameters.Of"/>: the parameters a member symbol declares (MS-VBAL §5.3.1.5), whichever kind of member declares them.
+/// </summary>
+[TestClass]
+public sealed class MemberParametersTests
+{
+    private static readonly Uri Root = new("file:///c:/workspace/");
+    private static readonly SourceRange Line = new(1, 0, 1, 10);
+
+    private static VBParameterSymbol Parameter(string name, VBType? type = null)
+        => new(Root, Root, name, Line, Line, ParameterKind.ExplicitByVal, type ?? VBLongType.TypeInfo);
+
+    private static VBParameterSymbol[] Key => [Parameter("K")];
+
+    private const AccessModifier Public = AccessModifier.Public;
+    private static readonly VBType Void = VBVoidType.TypeInfo;
+    private static readonly VBType Long = VBLongType.TypeInfo;
+
+    public static IEnumerable<object[]> Members
+    {
+        get
+        {
+            yield return ["Sub", new VBProcedureMemberSymbol(
+                Root, Root, "Run", ScopeKind.Module, SymbolKindExt.Procedure, Void, Line, Line, Public) { Parameters = [.. Key] }];
+            yield return ["Function", new VBFunctionMemberSymbol(
+                Root, Root, "Compute", ScopeKind.Module, SymbolKindExt.Function, Long, Line, Line, Public) { Parameters = [.. Key] }];
+            yield return ["Property Get", new VBPropertyGetMemberSymbol(
+                Root, Root, ScopeKind.Instance, "Item", Line, Line, Public) { Parameters = [.. Key] }];
+            yield return ["Property Let", new VBPropertyLetMemberSymbol(
+                Root, Root, "Item", ScopeKind.Instance, SymbolKindExt.Property, Void, Line, Line, Public) { Parameters = [.. Key] }];
+            yield return ["Property Set", new VBPropertySetMemberSymbol(
+                Root, Root, "Item", ScopeKind.Instance, SymbolKindExt.Property, Void, Line, Line, Public) { Parameters = [.. Key] }];
+            yield return ["Declare Sub", new VBExternalSubMemberSymbol(
+                Root, Root, "Sleep", ScopeKind.Module, SymbolKindExt.Procedure, Void, Line, Line, Public, true, "kernel32", null)
+                { Parameters = [.. Key] }];
+            yield return ["Declare Function", new VBExternalFunctionMemberSymbol(
+                Root, Root, "GetTick", ScopeKind.Module, SymbolKindExt.Function, Long, Line, Line, Public, true, "kernel32", null)
+                { Parameters = [.. Key] }];
+            yield return ["Event", new VBEventMemberSymbol(
+                Root, Root, "Changed", ScopeKind.Instance, Line, Line, Public) { Parameters = [.. Key] }];
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(Members))]
+    public void OfAMemberThatDeclaresParametersIsThem(string kind, VBTypeMemberSymbol member)
+    {
+        var parameters = MemberParameters.Of(member);
+
+        Assert.AreEqual(1, parameters.Length, kind);
+        Assert.AreEqual("K", parameters[0].Name, kind);
+    }
+
+    [TestMethod]
+    public void OfAFieldIsEmpty()
+    {
+        var field = new VBModuleFieldVariableMemberSymbol(Root, Root, "Count", ScopeKind.Module, VBLongType.TypeInfo, Line, Line, AccessModifier.Public);
+
+        Assert.IsTrue(MemberParameters.Of(field).IsEmpty);
+    }
+}

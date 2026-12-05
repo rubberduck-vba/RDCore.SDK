@@ -136,7 +136,7 @@ public static class ScopeTreeBuilder
         // as separate entries in `all`.
         foreach (var (uri, symbol) in procedures)
         {
-            procedureDeclarations[uri].AddRange(ParametersOf(symbol));
+            procedureDeclarations[uri].AddRange(symbol is VBTypeMemberSymbol member ? MemberParameters.Of(member) : []);
             procedureDeclarations[uri].AddRange(LocalsOf(symbol));
         }
 
@@ -224,13 +224,6 @@ public static class ScopeTreeBuilder
         VBPropertyGetMemberSymbol => true,
         VBEventMemberSymbol => true,
         _ => false,
-    };
-
-    private static IReadOnlyList<VBParameterSymbol> ParametersOf(Symbol symbol) => symbol switch
-    {
-        VBEventMemberSymbol member => member.Parameters,
-        VBTypeMemberSymbol member => MemberParameters.Of(member),
-        _ => [],
     };
 
     // a local that is declared only where a #If branch is dead (SymbolProperties.UnlessLive) is the environment host's to declare, once it knows which branch
