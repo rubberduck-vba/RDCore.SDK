@@ -28,7 +28,9 @@ public static class MemberKindExtensions
     /// refactoring that moves an accessor keeps.
     /// </summary>
     /// <param name="kind">The kind of the member.</param>
-    /// <returns><c>0</c> for a <c>Get</c>, <c>1</c> for a <c>Let</c>, <c>2</c> for a <c>Set</c>; <see langword="null"/> for any other kind of member.</returns>
+    /// <returns>
+    /// <c>0</c> for a <c>Get</c>, <c>1</c> for a <c>Let</c>, <c>2</c> for a <c>Set</c>; <see langword="null"/> for any other kind of member.
+    /// </returns>
     public static int? AccessorRank(this MemberKind kind) => kind switch
     {
         MemberKind.PropertyGet => 0,
