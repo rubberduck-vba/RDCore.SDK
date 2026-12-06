@@ -38,8 +38,8 @@ public record class HostProjectAnalyzeParams : IRequest, IRequest<HostProjectAna
     /// </summary>
     /// <remarks>
     /// The host composes a project that has the name the language gives a new project (<see cref="RDCore.SDK.Workspace.RDCoreProject.DefaultName"/>), none of
-    /// its own modules, the libraries the project the host runs references, and no project of the workspace. It is composed once the runtime session is, as any
-    /// project is.
+    /// its own modules, the libraries the project the host runs references, and no project of the workspace. It is composed once the runtime session is, as
+    /// any project is.
     /// </remarks>
     public bool Implicit { get; init; }
 }
