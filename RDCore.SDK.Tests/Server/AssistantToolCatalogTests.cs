@@ -216,9 +216,25 @@ public sealed class AssistantToolCatalogTests
         var text = new string('x', ToolResultLimits.TextLength + 10);
 
         var cut = ToolResultLimits.CapText(text, English);
+        var kept = cut.IndexOf('\n');
 
-        Assert.StartsWith(new string('x', ToolResultLimits.TextLength), cut);
-        Assert.EndsWith($"The text is cut at {ToolResultLimits.TextLength} of {text.Length} characters. Narrow the call (a path, a query) to see the rest.", cut);
+        Assert.AreEqual(new string('x', kept), cut[..kept]);
+        Assert.EndsWith($"The text is cut at {kept} of {text.Length} characters. Narrow the call (a path, a query) to see the rest.", cut);
+        Assert.IsLessThanOrEqualTo(ToolResultLimits.TextLength, cut.Length);
+    }
+
+    // a cut text, its note included, is within the cap: cut again (by the extension's catalog, then the server's), it is left as it is, with the first total.
+    [TestMethod]
+    [DataRow(false, DisplayName = "one long line")]
+    [DataRow(true, DisplayName = "short lines")]
+    public void ACutText_CutAgain_IsLeftAsItIs(bool lines)
+    {
+        var text = lines ? string.Concat(Enumerable.Repeat("Module1.bas:1:1 RDC01011\r\n", 5_000)) : new string('x', 100_000);
+
+        var cut = ToolResultLimits.CapText(text, English);
+
+        Assert.AreEqual(cut, ToolResultLimits.CapText(cut, English));
+        Assert.Contains($" of {text.Length} characters.", cut);
     }
 
     [TestMethod]
