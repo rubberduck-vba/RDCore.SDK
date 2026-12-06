@@ -47,7 +47,7 @@ public record class ValueBindingHandle : IKnowledgeBinding
 
     /// <summary>
     /// Stores <paramref name="text"/>, a known <c>String</c>, as its text: the value that holds it is made only when <see cref="Value"/> is read (MS-VBAL
-    /// §5.4.3.8). The <c>String</c> stored is one of its own, whose identity is another than the one the handle held, as <see cref="Store"/> makes it.
+    /// §5.4.3.8). The <c>String</c> stored is one of its own, with an identity other than that of the one the handle held, as <see cref="Store"/> makes it.
     /// </summary>
     /// <param name="text">The text; <see langword="null"/> for <c>vbNullString</c>.</param>
     public void StoreText(string? text)
