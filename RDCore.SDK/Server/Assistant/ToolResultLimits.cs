@@ -94,8 +94,9 @@ public static class ToolResultLimits
         => list.Truncated ? string.Format(culture, AssistantMessages.ResourceManager.GetString(nameof(AssistantMessages.ListTruncated), culture)!, list.Items.Count, list.Total) : null;
 
     /// <summary>
-    /// A text cut at <see cref="TextLength"/> characters, at the end of its last whole line, with a line that says where it is cut; the text itself when it
-    /// is not longer.
+    /// A text longer than <see cref="TextLength"/> characters, cut at the end of its last whole line that leaves room for a line that says where it is cut:
+    /// the two together are at most <see cref="TextLength"/> characters. A text that is not longer is answered as it is, so a cut text cut again is left as
+    /// it is.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="culture">The language of the client's user interface.</param>
@@ -108,11 +109,15 @@ public static class ToolResultLimits
             return text;
         }
 
-        var cut = text.LastIndexOf('\n', TextLength - 1);
-        var kept = cut > 0 ? text[..cut].TrimEnd('\r') : text[..TextLength];
-        var line = string.Format(culture, AssistantMessages.ResourceManager.GetString(nameof(AssistantMessages.TextTruncated), culture)!, kept.Length, text.Length);
-        return kept + "\n" + line;
+        // the room the note leaves: its longest form, with the most characters a cut text can keep.
+        var room = TextLength - 1 - Truncated(TextLength, text.Length, culture).Length;
+        var cut = text.LastIndexOf('\n', room);
+        var kept = cut > 0 ? text[..cut].TrimEnd('\r') : text[..room];
+        return kept + "\n" + Truncated(kept.Length, text.Length, culture);
     }
+
+    private static string Truncated(int kept, int total, CultureInfo culture)
+        => string.Format(culture, AssistantMessages.ResourceManager.GetString(nameof(AssistantMessages.TextTruncated), culture)!, kept, total);
 }
 
 /// <summary>

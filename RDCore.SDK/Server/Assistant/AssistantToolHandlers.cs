@@ -17,10 +17,10 @@ public sealed class ToolsListHandler(AssistantToolCatalog catalog, IPlatformClie
     : RDCoreRequestHandler<ToolsListRequest, ToolsListReply>
 {
     /// <inheritdoc/>
-    protected override Task<ToolsListReply> HandleAsync(ToolsListRequest request, CancellationToken token)
+    protected override async Task<ToolsListReply> HandleAsync(ToolsListRequest request, CancellationToken token)
     {
         clientCapabilities.Require(group => group.AssistantTools);
-        return Task.FromResult(new ToolsListReply(catalog.List(CultureInfo.CurrentUICulture)));
+        return new ToolsListReply(await catalog.ListAsync(CultureInfo.CurrentUICulture, token));
     }
 }
 

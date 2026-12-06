@@ -31,15 +31,66 @@ public sealed class AssistantToolCatalogTests
         return tool;
     }
 
+    private static IAssistantToolSource Source(params string[] names)
+    {
+        var source = Substitute.For<IAssistantToolSource>();
+        source.ListAsync(Arg.Any<CancellationToken>()).Returns(new ToolsListResult { Tools = [.. names.Select(name => new ToolDescriptor { Name = name })] });
+        source.CallAsync(Arg.Any<ToolCallParams>(), Arg.Any<CancellationToken>()).Returns(call => ToolCallResult.Of($"{call.Arg<ToolCallParams>().Name} ran"));
+        return source;
+    }
+
     [TestMethod]
-    public void List_DescribesEveryTool_InOrder_InTheClientsLanguage()
+    public async Task List_DescribesEveryTool_InOrder_InTheClientsLanguage()
     {
         var catalog = new AssistantToolCatalog([Tool("get_diagnostics"), Tool("references")]);
 
-        var listed = catalog.List(French);
+        var listed = await catalog.ListAsync(French, CancellationToken.None);
 
         CollectionAssert.AreEqual(new[] { "get_diagnostics", "references" }, listed.Tools.Select(tool => tool.Name).ToArray());
         Assert.AreEqual("references (fr-CA)", listed.Tools[1].Description);
+    }
+
+    // an extension's tools come after the server's own; a name already listed keeps the tool listed first, and an extension that is down takes no other.
+    [TestMethod]
+    public async Task TheToolsOfSources_AreListedAfterTheServersOwn_ByTheFirstToNameThem()
+    {
+        var down = Substitute.For<IAssistantToolSource>();
+        down.ListAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("the extension is not running"));
+        var catalog = new AssistantToolCatalog([Tool("references")], [down, Source("run_tests", "references"), Source("list_tests", "run_tests")]);
+
+        var listed = await catalog.ListAsync(English, CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { "references", "run_tests", "list_tests" }, listed.Tools.Select(tool => tool.Name).ToArray());
+    }
+
+    // a tool a source lists no more (an extension that came back with other tools) is unknown once the catalog is listed again: the source is not called.
+    [TestMethod]
+    public async Task AToolASourceListsNoMore_IsUnknown_AfterTheNextListing()
+    {
+        var tests = Source("run_tests");
+        var catalog = new AssistantToolCatalog([Tool("references")], [tests]);
+        await catalog.ListAsync(English, CancellationToken.None);
+
+        tests.ListAsync(Arg.Any<CancellationToken>()).Returns(new ToolsListResult { Tools = [new ToolDescriptor { Name = "list_tests" }] });
+        await catalog.ListAsync(English, CancellationToken.None);
+        var error = await Assert.ThrowsExactlyAsync<RpcErrorException>(
+            () => catalog.CallAsync(new ToolCallParams { Name = "run_tests" }, CancellationToken.None));
+
+        Assert.AreEqual(AssistantToolCatalog.UnknownToolCode, error.Code);
+        await tests.DidNotReceive().CallAsync(Arg.Any<ToolCallParams>(), Arg.Any<CancellationToken>());
+    }
+
+    // a call of a source's tool reaches the source that lists it, whether or not the catalog was listed before: a host may call a tool it knows by name.
+    [TestMethod]
+    public async Task ACallOfASourcesTool_IsAnsweredByThatSource()
+    {
+        var tests = Source("run_tests");
+        var catalog = new AssistantToolCatalog([Tool("references")], [Source("list_tests"), tests]);
+
+        var answered = await catalog.CallAsync(new ToolCallParams { Name = "run_tests" }, CancellationToken.None);
+
+        Assert.AreEqual("run_tests ran", answered.Content.Single().Text);
+        await tests.Received(1).CallAsync(Arg.Is<ToolCallParams>(call => call.Name == "run_tests"), Arg.Any<CancellationToken>());
     }
 
     [TestMethod]
@@ -165,9 +216,25 @@ public sealed class AssistantToolCatalogTests
         var text = new string('x', ToolResultLimits.TextLength + 10);
 
         var cut = ToolResultLimits.CapText(text, English);
+        var kept = cut.IndexOf('\n');
 
-        Assert.StartsWith(new string('x', ToolResultLimits.TextLength), cut);
-        Assert.EndsWith($"The text is cut at {ToolResultLimits.TextLength} of {text.Length} characters. Narrow the call (a path, a query) to see the rest.", cut);
+        Assert.AreEqual(new string('x', kept), cut[..kept]);
+        Assert.EndsWith($"The text is cut at {kept} of {text.Length} characters. Narrow the call (a path, a query) to see the rest.", cut);
+        Assert.IsLessThanOrEqualTo(ToolResultLimits.TextLength, cut.Length);
+    }
+
+    // a cut text, its note included, is within the cap: cut again (by the extension's catalog, then the server's), it is left as it is, with the first total.
+    [TestMethod]
+    [DataRow(false, DisplayName = "one long line")]
+    [DataRow(true, DisplayName = "short lines")]
+    public void ACutText_CutAgain_IsLeftAsItIs(bool lines)
+    {
+        var text = lines ? string.Concat(Enumerable.Repeat("Module1.bas:1:1 RDC01011\r\n", 5_000)) : new string('x', 100_000);
+
+        var cut = ToolResultLimits.CapText(text, English);
+
+        Assert.AreEqual(cut, ToolResultLimits.CapText(cut, English));
+        Assert.Contains($" of {text.Length} characters.", cut);
     }
 
     [TestMethod]
