@@ -4,6 +4,7 @@ namespace RDCore.SDK.Server.Assistant;
 
 /// <summary>
 /// How much a call of a tool answers at most: the cap of each kind of list, and of the text. A result cut at a cap says so, and says how many there are.
+/// Also the bounds of a run an assistant starts: how long it may run.
 /// </summary>
 /// <remarks>
 /// A list beyond its cap is answered with its first items, its total, and <c>truncated: true</c>; its text ends with a line that says how many are shown
@@ -35,6 +36,21 @@ public static class ToolResultLimits
     /// The most fixes a call answers.
     /// </summary>
     public const int Fixes = 200;
+
+    /// <summary>
+    /// The most lines of a run's output a call answers: the first ones. The others are counted.
+    /// </summary>
+    public const int OutputLines = 500;
+
+    /// <summary>
+    /// How long a run an assistant starts may run, in seconds, when the call does not say. Time the program waits on the person does not count.
+    /// </summary>
+    public const int RunTimeLimitSeconds = 30;
+
+    /// <summary>
+    /// The longest a call may let a run run, in seconds. A longer time limit is taken as this one.
+    /// </summary>
+    public const int MaxRunTimeLimitSeconds = 300;
 
     /// <summary>
     /// The most characters the text of a result has (<see cref="CapText"/>): 32,768.
