@@ -28,6 +28,13 @@ public sealed record class ModuleAnalysisContext(Uri Document, ModuleParseResult
     public IReadOnlySet<RDCoreDiagnosticCode> DisabledCodes { get; init; } = new HashSet<RDCoreDiagnosticCode>();
 
     /// <summary>
+    /// Whether the module belongs to no project (<see cref="DiagnoseDocumentPayload.BelongsToNoProject"/>). When it is <see langword="true"/>, an analyzer
+    /// reports nothing about the module's place in a project, such as the name the project's other modules see or the folder the module is filed under.
+    /// <see langword="false"/> by default.
+    /// </summary>
+    public bool BelongsToNoProject { get; init; }
+
+    /// <summary>
     /// Whether the diagnostics of a code are reported for the document: an analyzer that reports several codes asks of each before it does the work of finding
     /// its diagnostics. A code of the language's own errors is always reported (<see cref="RDCoreDiagnosticCode.CanBeDisabled"/>).
     /// </summary>

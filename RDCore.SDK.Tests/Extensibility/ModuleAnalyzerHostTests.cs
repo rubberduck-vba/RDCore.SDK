@@ -195,6 +195,42 @@ public sealed class ModuleAnalyzerHostTests
     public void TheCodeActionThatDisablesACode_IsTitledInTheLanguageOfTheReader(string language, SettingScope scope, string title)
         => Assert.AreEqual(title, RDCore.SDK.Semantics.Refactoring.RefactoringTitles.DisableDiagnostic(Named, scope, System.Globalization.CultureInfo.GetCultureInfo(language)));
 
+    // an analyzer that notes whether the module it was given belongs to no project.
+    private sealed class NoProjectNoting : IModuleAnalyzer
+    {
+        public bool? Saw { get; private set; }
+
+        public IReadOnlyList<RDCoreDiagnosticCode> Codes => [Named];
+
+        public IEnumerable<AnalyzerFinding> Analyze(ModuleAnalysisContext context)
+        {
+            Saw = context.BelongsToNoProject;
+            return [];
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WhetherTheDocumentBelongsToNoProject_TravelsWithItsPayload_ToTheAnalyzersContext(bool belongsToNoProject)
+    {
+        var sent = new DiagnoseDocumentPayload(Document, 3, new ModuleParseResult(), Phase: AnalysisPhase.Static) { BelongsToNoProject = belongsToNoProject };
+        var payload = PlatformJson.Deserialize<DiagnoseDocumentPayload>(PlatformJson.Serialize(sent));
+        var analyzer = new NoProjectNoting();
+
+        ModuleAnalyzerHost.Run([analyzer], payload, _logger);
+
+        Assert.AreEqual(belongsToNoProject, payload.BelongsToNoProject);
+        Assert.AreEqual(belongsToNoProject, analyzer.Saw);
+    }
+
+    [TestMethod]
+    public void ByDefault_AModuleBelongsToAProject()
+    {
+        Assert.IsFalse(new DiagnoseDocumentPayload(Document, 1, new ModuleParseResult()).BelongsToNoProject);
+        Assert.IsFalse(new ModuleAnalysisContext(Document, new ModuleParseResult(), null).BelongsToNoProject);
+    }
+
     [TestMethod]
     public void ByDefault_NoCodeIsDisabled()
     {
