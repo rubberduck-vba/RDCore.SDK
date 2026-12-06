@@ -310,4 +310,25 @@
   <data name="Audit_EventLog_Source" xml:space="preserve">
     <value>The source the entries are written as in the Windows Event Log: RDCore by default. Only the platform's settings file sets it.</value>
   </data>
+  <data name="Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Workspace" xml:space="preserve">
+    <value>Workspace</value>
+  </data>
+  <data name="Environment" xml:space="preserve">
+    <value>Runtime environment</value>
+  </data>
+  <data name="Formatting" xml:space="preserve">
+    <value>Formatting</value>
+  </data>
+  <data name="Analysis" xml:space="preserve">
+    <value>Analysis</value>
+  </data>
+  <data name="InlayHints" xml:space="preserve">
+    <value>Inlay hints</value>
+  </data>
+  <data name="Platform" xml:space="preserve">
+    <value>Platform</value>
+  </data>
 </root>

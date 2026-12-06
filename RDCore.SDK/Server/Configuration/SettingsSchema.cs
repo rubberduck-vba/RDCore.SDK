@@ -70,6 +70,15 @@ public sealed record class SettingDescriptor
     public string? Description { get; init; }
 
     /// <summary>
+    /// Its value when nothing sets it, written as the configuration has it (<c>True</c>, <c>4</c>, <c>Implicit</c>); <see langword="null"/> for a list, and
+    /// for a setting whose settings type has no value of its own for it.
+    /// </summary>
+    /// <remarks>
+    /// It travels with the descriptor, in an extension's manifest too, so that a client that offers the setting can show what it is when it is not set.
+    /// </remarks>
+    public string? Default { get; init; }
+
+    /// <summary>
     /// Whether a client can change it: every setting but the ones only the deployed configuration sets (<see cref="SettingReach.Deployment"/>) and the
     /// ones only the platform's settings file sets (<see cref="SettingReach.Platform"/>).
     /// </summary>
@@ -106,10 +115,10 @@ public sealed class SettingsSchema
 
     private readonly Dictionary<string, SettingDescriptor> _byKey;
 
-    private SettingsSchema(IEnumerable<SettingDescriptor> settings, IReadOnlyDictionary<string, string?>? defaultTexts = null)
+    private SettingsSchema(IEnumerable<SettingDescriptor> settings, IReadOnlyDictionary<string, string>? titles = null)
     {
         Settings = [.. settings];
-        _defaultTexts = defaultTexts ?? new Dictionary<string, string?>();
+        _titles = titles ?? new Dictionary<string, string>();
         _byKey = new(StringComparer.OrdinalIgnoreCase);
         foreach (var setting in Settings)
         {
@@ -139,6 +148,13 @@ public sealed class SettingsSchema
     public static SettingsSchema Platform => For<SdkAppOptions>(string.Empty, PlatformDescriptions);
 
     /// <summary>
+    /// The settings every platform application has (<see cref="SdkAppOptions"/>), described in a language: <paramref name="culture"/>'s, or the platform's
+    /// first (<see cref="Languages"/>) where it has no description in it.
+    /// </summary>
+    /// <param name="culture">The language of the descriptions.</param>
+    public static SettingsSchema PlatformIn(CultureInfo culture) => For(typeof(SdkAppOptions), string.Empty, PlatformDescriptions, culture);
+
+    /// <summary>
     /// Every setting, in the order the settings types declare them.
     /// </summary>
     public IReadOnlyList<SettingDescriptor> Settings { get; }
@@ -165,12 +181,25 @@ public sealed class SettingsSchema
     /// </param>
     /// <param name="descriptions">Where the descriptions of the settings are; <see langword="null"/> when nothing describes them.</param>
     public static SettingsSchema For(Type optionsType, string section, ResourceManager? descriptions = null)
+        => For(optionsType, section, descriptions, CultureInfo.CurrentUICulture);
+
+    /// <summary>
+    /// The schema of a settings type, described in a language.
+    /// </summary>
+    /// <param name="optionsType">The settings type.</param>
+    /// <param name="section">
+    /// The key of the section the type is bound from, under <see cref="Root"/>: <c>CLI</c> for <c>Configuration:CLI</c>; empty for a type whose properties are
+    /// the sections themselves.
+    /// </param>
+    /// <param name="descriptions">Where the descriptions of the settings are; <see langword="null"/> when nothing describes them.</param>
+    /// <param name="culture">The language of the descriptions: the resources' neutral one where they have none in it.</param>
+    public static SettingsSchema For(Type optionsType, string section, ResourceManager? descriptions, CultureInfo culture)
     {
         var settings = new List<SettingDescriptor>();
-        var defaultTexts = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var defaults = optionsType.GetConstructor(Type.EmptyTypes) is null ? null : Activator.CreateInstance(optionsType);
-        Read(optionsType, defaults, section, SettingReach.Live, isTrustSensitive: false, descriptions, settings, defaultTexts, [optionsType]);
-        return new SettingsSchema(settings, defaultTexts);
+        Read(optionsType, defaults, section, SettingReach.Live, isTrustSensitive: false, descriptions, culture, settings, titles, [optionsType]);
+        return new SettingsSchema(settings, titles);
     }
 
     /// <summary>
@@ -179,15 +208,19 @@ public sealed class SettingsSchema
     /// <param name="other">The other schema.</param>
     /// <exception cref="ArgumentException">Both schemas have a setting of the same key.</exception>
     public SettingsSchema Combine(SettingsSchema other)
-        => new(
-            [.. Settings, .. other.Settings],
-            new Dictionary<string, string?>([.. _defaultTexts, .. other._defaultTexts], StringComparer.OrdinalIgnoreCase));
+        => new([.. Settings, .. other.Settings], new Dictionary<string, string>([.. _titles, .. other._titles], StringComparer.OrdinalIgnoreCase));
 
-    private readonly IReadOnlyDictionary<string, string?> _defaultTexts;
+    private readonly IReadOnlyDictionary<string, string> _titles;
 
-    // the value of a setting when nothing sets it, as configuration text (its key: Server.Verbose); null for a list, for a setting whose type has none, and
-    // for a schema read from descriptors (From), which say none.
-    internal string? DefaultTextOf(SettingDescriptor setting) => _defaultTexts.TryGetValue(setting.Key, out var text) ? text : null;
+    /// <summary>
+    /// The title of a section of the settings, in the language the schema is described in: what a client heads the section's settings with.
+    /// </summary>
+    /// <param name="section">The key of the section: <c>InlayHints</c>.</param>
+    /// <returns>
+    /// <see langword="null"/> when nothing gives the section a title: a section of a schema read from descriptors (<see cref="From"/>), or one its resources
+    /// have no string for (its key, its dots written as underscores).
+    /// </returns>
+    public string? TitleOf(string section) => _titles.GetValueOrDefault(section);
 
     /// <summary>
     /// Gets the setting of a key, without regard to case.
@@ -280,9 +313,14 @@ public sealed class SettingsSchema
 
     // defaults: an instance of the type as it is made, whose values are the settings' own when nothing sets them; null when there is none.
     private static void Read(
-        Type type, object? defaults, string section, SettingReach reach, bool isTrustSensitive, ResourceManager? descriptions,
-        List<SettingDescriptor> settings, Dictionary<string, string?> defaultTexts, HashSet<Type> reading)
+        Type type, object? defaults, string section, SettingReach reach, bool isTrustSensitive, ResourceManager? descriptions, CultureInfo culture,
+        List<SettingDescriptor> settings, Dictionary<string, string> titles, HashSet<Type> reading)
     {
+        if (section.Length > 0 && descriptions?.GetString(section.Replace('.', '_'), culture) is { } title)
+        {
+            titles[section] = title;
+        }
+
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             if (property.GetIndexParameters().Length > 0 || property.SetMethod is not { IsPublic: true })
@@ -314,18 +352,18 @@ public sealed class SettingsSchema
                     Maximum = kind == SettingValueKind.Integer ? range?.Maximum is { } greatest ? Convert.ToInt64(greatest, CultureInfo.InvariantCulture) : MaximumOf(valueType) : null,
                     Reach = propertyReach,
                     IsTrustSensitive = propertyIsTrustSensitive,
-                    Description = descriptions?.GetString(key.Replace('.', '_'), CultureInfo.CurrentUICulture),
+                    Description = descriptions?.GetString(key.Replace('.', '_'), culture),
+                    Default = value switch
+                    {
+                        null or IEnumerable<string> => null,
+                        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+                        _ => value.ToString(),
+                    },
                 });
-                defaultTexts[key] = value switch
-                {
-                    null or IEnumerable<string> => null,
-                    IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-                    _ => value.ToString(),
-                };
             }
             else if (IsSection(valueType) && reading.Add(valueType))
             {
-                Read(valueType, value, key, propertyReach, propertyIsTrustSensitive, descriptions, settings, defaultTexts, reading);
+                Read(valueType, value, key, propertyReach, propertyIsTrustSensitive, descriptions, culture, settings, titles, reading);
                 reading.Remove(valueType);
             }
         }
