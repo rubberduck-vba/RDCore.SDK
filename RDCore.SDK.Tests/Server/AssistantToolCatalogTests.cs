@@ -63,6 +63,23 @@ public sealed class AssistantToolCatalogTests
         CollectionAssert.AreEqual(new[] { "references", "run_tests", "list_tests" }, listed.Tools.Select(tool => tool.Name).ToArray());
     }
 
+    // a tool a source lists no more (an extension that came back with other tools) is unknown once the catalog is listed again: the source is not called.
+    [TestMethod]
+    public async Task AToolASourceListsNoMore_IsUnknown_AfterTheNextListing()
+    {
+        var tests = Source("run_tests");
+        var catalog = new AssistantToolCatalog([Tool("references")], [tests]);
+        await catalog.ListAsync(English, CancellationToken.None);
+
+        tests.ListAsync(Arg.Any<CancellationToken>()).Returns(new ToolsListResult { Tools = [new ToolDescriptor { Name = "list_tests" }] });
+        await catalog.ListAsync(English, CancellationToken.None);
+        var error = await Assert.ThrowsExactlyAsync<RpcErrorException>(
+            () => catalog.CallAsync(new ToolCallParams { Name = "run_tests" }, CancellationToken.None));
+
+        Assert.AreEqual(AssistantToolCatalog.UnknownToolCode, error.Code);
+        await tests.DidNotReceive().CallAsync(Arg.Any<ToolCallParams>(), Arg.Any<CancellationToken>());
+    }
+
     // a call of a source's tool reaches the source that lists it, whether or not the catalog was listed before: a host may call a tool it knows by name.
     [TestMethod]
     public async Task ACallOfASourcesTool_IsAnsweredByThatSource()

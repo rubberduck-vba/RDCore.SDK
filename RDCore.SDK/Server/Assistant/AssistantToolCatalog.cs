@@ -1,7 +1,6 @@
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.JsonRpc.Server;
 using RDCore.SDK.Assistant;
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -21,8 +20,9 @@ namespace RDCore.SDK.Server.Assistant;
 /// </para>
 /// <para>
 /// The tools of a source are listed after the server's own, source by source, as the source lists them. A tool of a source named as a tool listed before it
-/// is left out, and so is every tool of a source that fails to list them: one component that is down takes no other tool with it. A call of a tool of a
-/// source is passed to the source that listed it, and its answer is cut as an own tool's is.
+/// is left out, and so is every tool of a source that fails to list them: one component that is down, and fails at once, takes no other tool with it. A
+/// source that does not answer holds the listing, and the call of a tool the catalog has not listed, until the token is cancelled: a source sets a time
+/// limit on its own requests. A call of a tool of a source is passed to the source that listed it last, and its answer is cut as an own tool's is.
 /// </para>
 /// </remarks>
 public sealed partial class AssistantToolCatalog
@@ -35,14 +35,17 @@ public sealed partial class AssistantToolCatalog
     private readonly Dictionary<string, IAssistantTool> _tools;
     private readonly IReadOnlyList<IAssistantToolSource> _sources;
 
-    // the source of each tool of the sources, as they were last listed.
-    private readonly ConcurrentDictionary<string, IAssistantToolSource> _sourced = new(StringComparer.Ordinal);
+    // the source of each tool of the sources, as they were last listed: a new map at each listing, so a tool a source no longer lists is not called.
+    private volatile IReadOnlyDictionary<string, IAssistantToolSource> _sourced = new Dictionary<string, IAssistantToolSource>(StringComparer.Ordinal);
 
     /// <summary>
     /// A catalog of tools.
     /// </summary>
     /// <param name="tools">The server's own tools, in the order the catalog lists them.</param>
-    /// <param name="sources">The components whose tools the catalog lists after its own, in that order; none when <see langword="null"/>.</param>
+    /// <param name="sources">
+    /// The components whose tools the catalog lists after its own, in that order; none when <see langword="null"/>. The catalog does not wait for them to be
+    /// ready (<see cref="IAssistantToolSource.WaitForReadyAsync"/>): one that is not ready is listed and called as it is.
+    /// </param>
     /// <exception cref="ArgumentException">Two tools have the same name, or a name is not one a tool can have (<see cref="IAssistantTool.Name"/>).</exception>
     public AssistantToolCatalog(IEnumerable<IAssistantTool> tools, IEnumerable<IAssistantToolSource>? sources = null)
     {
@@ -84,6 +87,7 @@ public sealed partial class AssistantToolCatalog
         ArgumentNullException.ThrowIfNull(culture);
         var listed = Tools.Select(tool => tool.Describe(culture)).ToList();
         var names = new HashSet<string>(_tools.Keys, StringComparer.Ordinal);
+        var sourced = new Dictionary<string, IAssistantToolSource>(StringComparer.Ordinal);
         foreach (var source in _sources)
         {
             ToolsListResult tools;
@@ -98,11 +102,12 @@ public sealed partial class AssistantToolCatalog
 
             foreach (var tool in tools.Tools.Where(tool => names.Add(tool.Name)))
             {
-                _sourced[tool.Name] = source;
+                sourced[tool.Name] = source;
                 listed.Add(tool);
             }
         }
 
+        _sourced = sourced;
         return new() { Tools = listed };
     }
 
