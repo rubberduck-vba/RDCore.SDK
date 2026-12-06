@@ -1,9 +1,11 @@
 using System.IO.Pipelines;
 using System.Text;
+using System.Text.RegularExpressions;
 using MediatR;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.JsonRpc.Server;
 using OmniSharp.Extensions.LanguageServer.Client;
+using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Server;
 using RDCore.SDK.Workspace;
 using OmniSharpLanguageServer = OmniSharp.Extensions.LanguageServer.Server.LanguageServer;
@@ -24,6 +26,9 @@ public sealed class IncomingDocumentChangesTests
 
     [Method("test/aboutDocument", Direction.ClientToServer)]
     public sealed record class AboutDocumentParams(Document TextDocument) : IRequest<int>;
+
+    [Method("test/diagnosticPull", Direction.ClientToServer)]
+    public sealed record class DiagnosticPullParams(Document TextDocument) : IRequest<int>;
 
     [Method("textDocument/didChange", Direction.ClientToServer)]
     public sealed record class ChangeParams(Document TextDocument) : IRequest;
@@ -54,6 +59,13 @@ public sealed class IncomingDocumentChangesTests
                 {
                     wire.Started.TrySetResult();
                     await wire.Release.Task.WaitAsync(answerHeedsItsToken ? answering : CancellationToken.None);
+                    return 42;
+                }), new JsonRpcHandlerOptions { RequestProcessType = RequestProcessType.Parallel })
+                .OnRequest<DiagnosticPullParams, int>("test/diagnosticPull", (request, token) =>
+                    wire.Incoming.WhileDiagnosticsCurrentAsync(new Uri(request.TextDocument.Uri), token, async answering =>
+                {
+                    wire.Started.TrySetResult();
+                    await wire.Release.Task.WaitAsync(answering);
                     return 42;
                 }), new JsonRpcHandlerOptions { RequestProcessType = RequestProcessType.Parallel })
                 .OnNotification<ChangeParams>("textDocument/didChange", change =>
@@ -92,6 +104,64 @@ public sealed class IncomingDocumentChangesTests
         await Assert.ThrowsExactlyAsync<ContentModifiedException>(() => answer.WaitAsync(TimeSpan.FromSeconds(20)));
         await wire.Applied.Task.WaitAsync(TimeSpan.FromSeconds(20));
         Assert.IsFalse(wire.Release.Task.IsCompleted, "the change was applied while the request still went on");
+    }
+
+    // vscode-languageclient answers a diagnostic pull that fails ContentModified with an empty report, which clears the document's findings, and pulls
+    // no more.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ADiagnosticPull_WhenAChangeToItsDocumentArrives_IsAnsweredServerCancelledToRetrigger()
+    {
+        await using var wire = await Wire.StartAsync(answerHeedsItsToken: true);
+
+        var answer = wire.Client.SendRequest(new DiagnosticPullParams(new Document(DocumentA)), CancellationToken.None);
+        await wire.Started.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        wire.Client.SendNotification(new ChangeParams(new Document(DocumentA)));
+
+        var cancelled = await Assert.ThrowsAsync<JsonRpcException>(() => answer.WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.AreEqual(ErrorCodes.ServerCancelled, cancelled.ErrorCode, cancelled.Message);
+        var data = cancelled.Error?.ToString() ?? string.Empty;
+        Assert.IsTrue(Regex.IsMatch(data, "\"retriggerRequest\":\\s*true"), $"retriggerRequest is true: {data}");
+        await wire.Applied.Task.WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    // an answer that checks the version of the text itself (RDCore's DocumentDiagnosticsService) fails ContentModified: for a pull, the same empty report.
+    [TestMethod]
+    public async Task ADiagnosticPull_WhoseAnswerFailsContentModified_IsAnsweredServerCancelledToRetrigger()
+    {
+        var incoming = new IncomingDocumentChanges();
+
+        var document = await Assert.ThrowsAsync<RpcErrorException>(() => incoming.WhileDiagnosticsCurrentAsync<int>(
+            new Uri(DocumentA), CancellationToken.None, _ => throw IncomingDocumentChanges.ContentModified()));
+        var workspace = await Assert.ThrowsAsync<RpcErrorException>(() => incoming.WhileWorkspaceDiagnosticsCurrentAsync<int>(
+            CancellationToken.None, _ => throw IncomingDocumentChanges.ContentModified()));
+        var other = await Assert.ThrowsAsync<RpcErrorException>(() => incoming.WhileCurrentAsync<int>(
+            new Uri(DocumentA), CancellationToken.None, _ => throw IncomingDocumentChanges.ContentModified()));
+
+        Assert.AreEqual(ErrorCodes.ServerCancelled, document.Code);
+        Assert.AreEqual(ErrorCodes.ServerCancelled, workspace.Code);
+        Assert.IsTrue(document.Error is DiagnosticServerCancellationData { RetriggerRequest: true }, "the client pulls again");
+        Assert.IsTrue(workspace.Error is DiagnosticServerCancellationData { RetriggerRequest: true }, "the client pulls again");
+        Assert.AreEqual(ErrorCodes.ContentModified, other.Code, "any other request keeps ContentModified");
+    }
+
+    [TestMethod]
+    public async Task AWorkspaceDiagnosticPull_WhenAChangeToAnyDocumentArrives_IsAnsweredServerCancelledToRetrigger()
+    {
+        var incoming = new IncomingDocumentChanges();
+        var started = new TaskCompletionSource();
+        var running = incoming.WhileWorkspaceDiagnosticsCurrentAsync(CancellationToken.None, async token =>
+        {
+            started.SetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            return 0;
+        });
+        await started.Task;
+        incoming.Arrived(new Uri(DocumentA));
+
+        var cancelled = await Assert.ThrowsAsync<RpcErrorException>(() => running.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.AreEqual(ErrorCodes.ServerCancelled, cancelled.Code);
+        Assert.IsTrue(cancelled.Error is DiagnosticServerCancellationData { RetriggerRequest: true }, "retriggerRequest is true");
     }
 
     [TestMethod]
