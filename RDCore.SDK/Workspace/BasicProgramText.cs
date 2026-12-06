@@ -45,7 +45,7 @@ public static class BasicProgramText
     /// Whether a document is a program of the BASIC, by the URI it is at.
     /// </summary>
     /// <remarks>
-    /// A program is not a module of a workspace, and the file a document is (<strong>RD-VBAL §2.2.3</strong>) is what tells it apart, as for
+    /// A program is not one of the module files a project lists, and the file a document is (<strong>RD-VBAL §2.2.3</strong>) is what tells it apart, as for
     /// <see cref="IsProgram(string)"/>. The file is the path of the URI (<see cref="DocumentUri.GetFileSystemPath()"/>): a document the client holds and
     /// has not saved, <c>untitled:Program.rdc</c>, is at the path <c>Program.rdc</c>, and is a program; <c>untitled:Untitled-1</c> is not.
     /// </remarks>
