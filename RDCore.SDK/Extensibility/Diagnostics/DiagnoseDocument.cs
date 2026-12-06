@@ -76,10 +76,10 @@ public record class DiagnoseDocumentPayload(
     public string? ModuleName { get; init; }
 
     /// <summary>
-    /// Whether the document is a module that belongs to no project. Two kinds of module do. One is the program a client itself runs and edits, such as the
-    /// shell's: the environment host holds it as the session's module, not as a module of the project. The other is a program of the BASIC (a <c>.rdc</c>
-    /// file), which is never a module of a project, whoever opens it (<strong>RD-VBAL §2.2.3</strong>). Only the language server knows. The provider hands
-    /// it to its analyzers (<see cref="ModuleAnalysisContext.BelongsToNoProject"/>). <see langword="false"/>, unless said otherwise.
+    /// Whether the document is a module that belongs to no project: no project lists it (<strong>RD-VBAL §2.2.3</strong>). Two kinds of module do. One is
+    /// the program a client itself runs and edits, such as the shell's, which the environment host holds as the session's own module. The other is a program
+    /// of the BASIC (a <c>.rdc</c> file), whoever opens it. Only the language server knows; <see cref="ModuleAnalyzerHost"/> hands it to the analyzers
+    /// (<see cref="ModuleAnalysisContext.BelongsToNoProject"/>). <see langword="false"/> by default.
     /// </summary>
     public bool BelongsToNoProject { get; init; }
 }
