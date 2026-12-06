@@ -49,6 +49,7 @@ public static class ModuleAnalyzerHost
         var context = new ModuleAnalysisContext(payload.DocumentUri, payload.ParseResult, payload.Semantics)
         {
             DisabledCodes = payload.DisabledCodes.ToHashSet(),
+            BelongsToNoProject = payload.BelongsToNoProject,
         };
         context = payload.ModuleKind is { } kind ? context with { ModuleKind = kind } : context;
         return payload.ModuleName is { } name ? context with { ModuleName = name } : context;
