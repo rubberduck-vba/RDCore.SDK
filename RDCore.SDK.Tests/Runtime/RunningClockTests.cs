@@ -8,23 +8,22 @@ namespace RDCore.Tests.Runtime;
 [TestClass]
 public sealed class RunningClockTests
 {
-    private readonly ManualTime _time = new();
+    private readonly ManualClock _time = new();
 
     [TestMethod]
     public void TheTimeAWaitIsOpen_IsWaitingTime_NotRunningTime()
     {
+        _time.Advance(Seconds(10));
         var clock = new RunningClock(_time);
-        _time.Advance(10);
-        clock.Start();
 
-        _time.Advance(3);
+        _time.Advance(Seconds(3));
         using (clock.WaitingOnUser())
         {
-            _time.Advance(5);
+            _time.Advance(Seconds(5));
             Assert.AreEqual((Seconds(3), Seconds(5)), (clock.Running, clock.WaitedOnUser));
         }
 
-        _time.Advance(2);
+        _time.Advance(Seconds(2));
 
         Assert.AreEqual((Seconds(5), Seconds(5)), (clock.Running, clock.WaitedOnUser));
     }
@@ -34,51 +33,40 @@ public sealed class RunningClockTests
     public void OverlappingWaits_HoldTheClockUntilTheLastIsClosed()
     {
         var clock = new RunningClock(_time);
-        clock.Start();
 
         var form = clock.WaitingOnUser();
-        _time.Advance(1);
+        _time.Advance(Seconds(1));
         var dialog = clock.WaitingOnUser();
-        _time.Advance(1);
+        _time.Advance(Seconds(1));
         form.Dispose();
         form.Dispose();
-        _time.Advance(1);
+        _time.Advance(Seconds(1));
         var held = clock.Running;
         dialog.Dispose();
-        _time.Advance(2);
+        _time.Advance(Seconds(2));
 
         Assert.AreEqual(TimeSpan.Zero, held);
         Assert.AreEqual((Seconds(2), Seconds(3)), (clock.Running, clock.WaitedOnUser));
     }
 
-    // a run started while a wait is open (a statement run at a stop) measures both times from its start.
+    // an expression evaluated at a stop runs on its own clock: it meets a time limit while the stop's wait is open, and the program's times are kept.
     [TestMethod]
-    public void ARunStartedDuringAWait_CountsTheWaitFromItsStart()
+    public void CodeRunAtAStop_CountsItsOwnRunningTime_AndKeepsTheProgramsTimes()
     {
-        var clock = new RunningClock(_time);
-        clock.Start();
-        _time.Advance(4);
-        var stop = clock.WaitingOnUser();
-        _time.Advance(6);
+        var program = new RunningClock(_time);
+        _time.Advance(Seconds(4));
+        var stop = program.WaitingOnUser();
+        _time.Advance(Seconds(6));
 
-        clock.Start();
-        _time.Advance(1);
+        var evaluation = new RunningClock(_time);
+        _time.Advance(Seconds(31));
+        var evaluated = (evaluation.Running, evaluation.WaitedOnUser);
         stop.Dispose();
-        _time.Advance(2);
+        _time.Advance(Seconds(2));
 
-        Assert.AreEqual((Seconds(2), Seconds(1)), (clock.Running, clock.WaitedOnUser));
+        Assert.AreEqual((Seconds(31), TimeSpan.Zero), evaluated);
+        Assert.AreEqual((Seconds(6), Seconds(37)), (program.Running, program.WaitedOnUser));
     }
 
     private static TimeSpan Seconds(int seconds) => TimeSpan.FromSeconds(seconds);
-
-    private sealed class ManualTime : TimeProvider
-    {
-        private long _now;
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override long GetTimestamp() => _now;
-
-        public void Advance(int seconds) => _now += TimeSpan.FromSeconds(seconds).Ticks;
-    }
 }

@@ -125,11 +125,15 @@ public interface IRuntimeSession
     bool RunsUnattended { get; set; }
 
     /// <summary>
-    /// How long the program that runs has been running, the time it waited on the person left out: what a run's time limit is measured by. Whatever makes
-    /// the program wait on the person (a dialog, a modal form, a stop) opens a wait on it (<see cref="RunningClock.WaitingOnUser"/>). <see langword="null"/>
-    /// for a session composed without one.
+    /// The clock of the run that runs: how long it has been running, the time it waited on the person left out, which its time limit is measured by.
+    /// Whatever makes the program wait on the person (a dialog, a modal form, a stop) opens a wait on it (<see cref="RunningClock.WaitingOnUser"/>).
+    /// <see langword="null"/> when no run has set one.
     /// </summary>
-    RunningClock? RunningClock => null;
+    /// <remarks>
+    /// Set by whatever starts the run, for that run, a new clock each time; a step or a continue under a debugger keeps it. Code run beside a stop sets a
+    /// clock of its own for as long as it runs, and puts the program's back.
+    /// </remarks>
+    RunningClock? RunningClock { get; set; }
 
     /// <summary>
     /// The workspace's references in declaration order (<strong>RD-VBAL §2.3.1.2</strong>): index
