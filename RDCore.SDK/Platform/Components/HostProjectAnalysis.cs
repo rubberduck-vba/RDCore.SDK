@@ -37,9 +37,9 @@ public record class HostProjectAnalyzeParams : IRequest, IRequest<HostProjectAna
     /// <see cref="WorkspaceRoot"/> is then the document's own address, and there is no folder to read a project from.
     /// </summary>
     /// <remarks>
-    /// The host composes a project that has the name the language gives a new project (<see cref="RDCore.SDK.Workspace.RDCoreProject.DefaultName"/>), no
-    /// module, the libraries the project the host runs references, and no reference to a project of the workspace. The language server then defines the
-    /// document's module under <see cref="WorkspaceRoot"/>, as for any project. It is composed once the runtime session is, as any project is.
+    /// The host composes a project that has the name and the libraries of the project the host runs, no module, and no reference to a project of the
+    /// workspace. The language server then defines the document's module under <see cref="WorkspaceRoot"/>, as for any project. It is composed once the
+    /// runtime session is, as any project is.
     /// </remarks>
     public bool Implicit { get; init; }
 }
