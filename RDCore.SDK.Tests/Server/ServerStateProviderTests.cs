@@ -1,5 +1,6 @@
-﻿using Microsoft.Extensions.Configuration;
-using NSubstitute;
+﻿using Microsoft.Extensions.Options;
+using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using RDCore.SDK.Server.Configuration;
 using RDCore.SDK.Server.Services.States;
 
 namespace RDCore.Tests.Server;
@@ -7,21 +8,27 @@ namespace RDCore.Tests.Server;
 [TestClass]
 public class ServerStateProviderTests
 {
-    private readonly IConfiguration TestConfiguration = Substitute.For<IConfiguration>();
-
-    [TestInitialize]
-    public void InitializeTestConfiguration()
+    // the server runs at the trace level its client asks for in initialize (LSP 3.17 §Initialize Request), whatever its own settings say.
+    [TestMethod]
+    [DataRow(InitializeTrace.Off, ServerStateValue.RunningTraceless)]
+    [DataRow(InitializeTrace.Messages, ServerStateValue.Running)]
+    [DataRow(InitializeTrace.Verbose, ServerStateValue.RunningVerbose)]
+    public void TheTraceTheClientAsksFor_IsTheOneTheServerRunsAt(InitializeTrace trace, ServerStateValue running)
     {
-        TestConfiguration["Server:TraceLevel"] = "Trace";
-        TestConfiguration["Server:Verbose"] = "true";
-        TestConfiguration["Server:ShutdownTimeoutSeconds"] = "5";
+        var sut = new ServerStateProvider(Options.Create(new SdkServerOptions { TraceLevel = Microsoft.Extensions.Logging.LogLevel.Trace, Verbose = true }));
+        sut.OnInitialize();
+
+        sut.OnInitialized(trace);
+
+        Assert.AreEqual(running, sut.State.Value);
+        Assert.AreEqual(trace, ((RunningServerState)sut.State).Trace);
     }
 
     [TestMethod]
     public void Uninitialized_State_IsStartingState()
     {
         // arrange
-        var sut = new ServerStateProvider(TestConfiguration);
+        var sut = new ServerStateProvider(Options.Create(new SdkServerOptions()));
 
         // act
         var result = sut.State;
@@ -44,17 +51,14 @@ public class ServerStateProviderTests
     [TestMethod]
     [DataRow(null, null)]
     [DataRow(ServerStateValue.Starting, null)]
-    // this class's TestConfiguration sets Server:Verbose=true, so a completed initialization
-    // lands in RunningVerbose, not the plain Running the tautological assertion this replaces
-    // never actually checked.
-    [DataRow(ServerStateValue.Initializing, ServerStateValue.RunningVerbose)]
+    [DataRow(ServerStateValue.Initializing, ServerStateValue.Running)]
     [DataRow(ServerStateValue.Running, null)]
     [DataRow(ServerStateValue.RunningTraceless, null)]
     [DataRow(ServerStateValue.RunningVerbose, null)]
     [DataRow(ServerStateValue.ShuttingDown, null)]
     [DataRow(ServerStateValue.Exiting, null)]
     public void OnInitialized(ServerStateValue? initialState, ServerStateValue? expectedState)
-    => TestServerStateTransition(sut => sut.OnInitialized(), initialState, expectedState);
+    => TestServerStateTransition(sut => sut.OnInitialized(InitializeTrace.Messages), initialState, expectedState);
 
     [TestMethod]
     [DataRow(null, null)]
@@ -83,9 +87,9 @@ public class ServerStateProviderTests
     [TestMethod]
     public void OnExit_WithoutShutdown_ExitsWithCodeOne()
     {
-        var sut = new ServerStateProvider(TestConfiguration);
+        var sut = new ServerStateProvider(Options.Create(new SdkServerOptions()));
         sut.OnInitialize();
-        sut.OnInitialized();
+        sut.OnInitialized(InitializeTrace.Messages);
 
         sut.OnExit();
 
@@ -95,9 +99,9 @@ public class ServerStateProviderTests
     [TestMethod]
     public void OnExit_AfterShutdown_ExitsWithCodeZero()
     {
-        var sut = new ServerStateProvider(TestConfiguration);
+        var sut = new ServerStateProvider(Options.Create(new SdkServerOptions()));
         sut.OnInitialize();
-        sut.OnInitialized();
+        sut.OnInitialized(InitializeTrace.Messages);
         sut.OnShutdown();
 
         sut.OnExit();
@@ -111,7 +115,7 @@ public class ServerStateProviderTests
         // does not treat it as a protocol violation), but it must not be conflated with a clean
         // shutdown - only a preceding Shutdown request earns exit code 0.
     {
-        var sut = new ServerStateProvider(TestConfiguration);
+        var sut = new ServerStateProvider(Options.Create(new SdkServerOptions()));
 
         sut.OnExit();
 
@@ -131,9 +135,9 @@ public class ServerStateProviderTests
     [TestMethod]
     public void OnFatalError_ExitsWithCodeZero()
     {
-        var sut = new ServerStateProvider(TestConfiguration);
+        var sut = new ServerStateProvider(Options.Create(new SdkServerOptions()));
         sut.OnInitialize();
-        sut.OnInitialized();
+        sut.OnInitialized(InitializeTrace.Messages);
 
         sut.OnFatalError();
 
@@ -180,7 +184,7 @@ public class ServerStateProviderTests
     private void TestServerStateTransition(Action<ServerStateProvider> act, ServerStateValue? initialState, ServerStateValue? expectedState)
     {
         // arrange
-        var sut = new ServerStateProvider(TestConfiguration);
+        var sut = new ServerStateProvider(Options.Create(new SdkServerOptions()));
 
         if (initialState.HasValue)
         {
@@ -196,16 +200,16 @@ public class ServerStateProviderTests
                 case ServerStateValue.RunningVerbose:
                 case ServerStateValue.RunningTraceless:
                     sut.OnInitialize();
-                    sut.OnInitialized();
+                    sut.OnInitialized(InitializeTrace.Messages);
                     break;
                 case ServerStateValue.ShuttingDown:
                     sut.OnInitialize();
-                    sut.OnInitialized();
+                    sut.OnInitialized(InitializeTrace.Messages);
                     sut.OnShutdown();
                     break;
                 case ServerStateValue.Exiting:
                     sut.OnInitialize();
-                    sut.OnInitialized();
+                    sut.OnInitialized(InitializeTrace.Messages);
                     sut.OnShutdown();
                     sut.OnExit();
                     break;

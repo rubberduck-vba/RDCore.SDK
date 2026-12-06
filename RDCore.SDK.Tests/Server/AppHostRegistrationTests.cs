@@ -35,6 +35,34 @@ public class AppHostRegistrationTests
         Assert.AreSame(first, second);
     }
 
+    // the timeout is the one the component is configured with, under the key its command line writes (--shutdown-timeout), and a server that is not told to
+    // exit after a shutdown exits when it runs out, cleanly.
+    [TestMethod]
+    public void AServerThatIsNotToldToExit_AfterAShutdown_ExitsWhenTheConfiguredTimeoutRunsOut()
+    {
+        const int seconds = 7;
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(RDCore.SDK.Server.Configuration.SdkCommandLine
+                .Parse(["--shutdown-timeout", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)]).ToConfigurationOverrides())
+            .Build();
+        var clock = new ManualClock();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton<TimeProvider>(clock);
+        new TestAppHost().Configure(services, configuration);
+        var sut = services.BuildServiceProvider().GetRequiredService<IServerStateProvider>();
+        sut.OnInitialize();
+        sut.OnInitialized(OmniSharp.Extensions.LanguageServer.Protocol.Models.InitializeTrace.Off);
+
+        sut.OnShutdown();
+        clock.Advance(TimeSpan.FromSeconds(seconds) - TimeSpan.FromMilliseconds(1));
+        Assert.IsFalse(sut.ProcessTokenSource.IsCancellationRequested, "the server waits for an Exit for as long as it is configured to");
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.IsTrue(sut.ProcessTokenSource.IsCancellationRequested);
+        Assert.AreEqual(0, sut.State.ExitCode, "a server that exits after a shutdown exits cleanly");
+    }
+
     [TestMethod]
     public void ServerProcess_StaysTransient()
     {

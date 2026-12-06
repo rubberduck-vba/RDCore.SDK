@@ -550,6 +550,11 @@ public record class SdkServerOptions
     /// </remarks>
     [Setting(SettingReach.NextStart), Range(0, int.MaxValue)]
     public int ShutdownTimeoutSeconds { get; set; }
+
+    // what the server waits for an Exit after a Shutdown, and for its own stopping: a second at the least, so that an unset timeout (0) still lets an Exit that
+    // follows at once come in.
+    internal TimeSpan ShutdownTimeout => TimeSpan.FromSeconds(Math.Max(1, ShutdownTimeoutSeconds));
+
     /// <summary>
     /// How many times a supervised child connection is restarted after it fails unexpectedly, before the failure is escalated.
     /// </summary>
