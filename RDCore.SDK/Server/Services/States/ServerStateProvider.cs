@@ -37,7 +37,9 @@ public interface IServerStateProvider
     /// The <c>trace</c> of the client's <c>initialize</c> request (<strong>LSP 3.17</strong> §Initialize Request); <see cref="InitializeTrace.Off"/> when
     /// the request omits it.
     /// </param>
-    /// <exception cref="InvalidServerStateException"></exception>
+    /// <exception cref="InvalidServerStateException">
+    /// The server is not initializing: it has not received <c>initialize</c> yet, or it is past it (running, shutting down or exiting).
+    /// </exception>
     void OnInitialized(InitializeTrace trace);
     /// <summary>
     /// Sets the server state to <c>ShuttingDown</c> if the current state is a <see cref="RunningServerState"/>, otherwise throws an
