@@ -120,13 +120,14 @@ public static class SymbolUri
     /// The root the module of a document is addressed under: the root of the project it is part of, or the document's own address when it is part of none.
     /// </summary>
     /// <remarks>
-    /// A file is part of the project of the workspace, wherever it is: a document a client opens from outside the workspace's folder is compiled with the
-    /// workspace's modules, as a program a shell loads is. A document that is no file - one the client holds and has not saved, <c>untitled:Untitled-1</c> - is
-    /// part of no project, and so is any document of a server that has no workspace: it is a project of its own, addressed under its own URI, which no module of
-    /// a workspace is.
+    /// A file is part of the project it is given the root of, wherever it is: a file a project lists, and a program a shell loads, are modules of that
+    /// project. A file that no project lists is part of none: a client that opens one from outside the workspace's folder passes no root for it, it is
+    /// not compiled with the workspace's modules, and they do not bind its names. A document that is not a file (one the client holds and has not saved,
+    /// <c>untitled:Untitled-1</c>) is part of no project either, and so is any document of a server that has no workspace: it is a project of its own,
+    /// addressed under its own URI, which no module of a workspace is.
     /// </remarks>
     /// <param name="document">The address of the document, as the client gives it.</param>
-    /// <param name="workspaceRoot">The root of the workspace, as a path or a URI; empty when the server has no workspace.</param>
+    /// <param name="workspaceRoot">The root of the project the document is a module of, as a path or a URI; empty when it is a module of none.</param>
     public static Uri RootOf(Uri document, string? workspaceRoot)
     {
         ArgumentNullException.ThrowIfNull(document);
