@@ -35,6 +35,48 @@ public class AppHostRegistrationTests
         Assert.AreSame(first, second);
     }
 
+    // the timeout is the one the component is configured with, under the key its command line writes (--shutdown-timeout), and a server that is not told to
+    // exit after a shutdown exits when it runs out, cleanly.
+    [TestMethod]
+    public void AServerThatIsNotToldToExit_AfterAShutdown_ExitsWhenTheConfiguredTimeoutRunsOut()
+    {
+        const int seconds = 7;
+        Assert.AreNotEqual(seconds, new RDCore.SDK.Server.Configuration.SdkServerOptions().ShutdownTimeoutSeconds, "the timeout configured is not the default");
+        AssertExitsAfterAShutdownIn(seconds, RDCore.SDK.Server.Configuration.SdkCommandLine
+            .Parse(["--shutdown-timeout", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)]).ToConfigurationOverrides());
+    }
+
+    // a component that sets no timeout waits for an Exit as long as the setting's default says.
+    [TestMethod]
+    public void AServerThatSetsNoShutdownTimeout_WaitsForAnExit_AsLongAsTheDefault()
+    {
+        var seconds = new RDCore.SDK.Server.Configuration.SdkServerOptions().ShutdownTimeoutSeconds;
+        Assert.IsGreaterThan(1, seconds, "the default is over the floor of a second, which would otherwise be what is waited");
+
+        AssertExitsAfterAShutdownIn(seconds, []);
+    }
+
+    private static void AssertExitsAfterAShutdownIn(int seconds, IEnumerable<KeyValuePair<string, string?>> settings)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var clock = new ManualClock();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton<TimeProvider>(clock);
+        new TestAppHost().Configure(services, configuration);
+        var sut = services.BuildServiceProvider().GetRequiredService<IServerStateProvider>();
+        sut.OnInitialize();
+        sut.OnInitialized(OmniSharp.Extensions.LanguageServer.Protocol.Models.InitializeTrace.Off);
+
+        sut.OnShutdown();
+        clock.Advance(TimeSpan.FromSeconds(seconds) - TimeSpan.FromMilliseconds(1));
+        Assert.IsFalse(sut.ProcessTokenSource.IsCancellationRequested, "the server waits for an Exit for as long as it is configured to");
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.IsTrue(sut.ProcessTokenSource.IsCancellationRequested);
+        Assert.AreEqual(0, sut.State.ExitCode, "a server that exits after a shutdown exits cleanly");
+    }
+
     [TestMethod]
     public void ServerProcess_StaysTransient()
     {

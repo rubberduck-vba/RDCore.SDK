@@ -29,7 +29,7 @@
     <value>Le nombre de secondes entre deux vérifications de l'état de santé : combien de temps un serveur survit à un client qui ne répond plus.</value>
   </data>
   <data name="Server_ShutdownTimeoutSeconds" xml:space="preserve">
-    <value>Le nombre de secondes qu'un serveur attend la notification Exit après une requête Shutdown.</value>
+    <value>Le nombre de secondes qu'un serveur attend la notification Exit après une requête Shutdown : 5 par défaut.</value>
   </data>
   <data name="Server_MaxRestartAttempts" xml:space="preserve">
     <value>Le nombre de fois qu'un composant en échec est redémarré avant que son échec soit signalé.</value>

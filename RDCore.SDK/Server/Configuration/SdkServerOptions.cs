@@ -543,13 +543,21 @@ public record class SdkServerOptions
     [Setting(SettingReach.NextStart), Range(0, int.MaxValue)]
     public int HealthCheckIntervalSeconds { get; set; }
     /// <summary>
-    /// The <strong>number of seconds</strong> the server will wait for an <c>Exit</c> notification from the client after receiving a <c>Shutdown</c> request.
+    /// The <strong>number of seconds</strong> the server waits for an <c>Exit</c> notification from the client after it receives a <c>Shutdown</c> request:
+    /// <c>5</c> by default, the time a client waits for its child to exit
+    /// (<see cref="RDCore.SDK.Client.Connection.ChildConnectionRequest.ShutdownTimeoutSeconds"/>).
     /// </summary>
     /// <remarks>
     /// 👉 The server process <em>exit code</em> depends on whether the <c>Exit</c> notification was received after processing a <c>Shutdown</c> request.
+    /// A timeout under a second is a second: the server waits as long for its own hosted services to stop.
     /// </remarks>
     [Setting(SettingReach.NextStart), Range(0, int.MaxValue)]
-    public int ShutdownTimeoutSeconds { get; set; }
+    public int ShutdownTimeoutSeconds { get; set; } = 5;
+
+    // what the server waits for an Exit after a Shutdown, and for its own stopping: a second at the least, so that a timeout of 0 still lets an Exit that
+    // follows at once come in.
+    internal TimeSpan ShutdownTimeout => TimeSpan.FromSeconds(Math.Max(1, ShutdownTimeoutSeconds));
+
     /// <summary>
     /// How many times a supervised child connection is restarted after it fails unexpectedly, before the failure is escalated.
     /// </summary>

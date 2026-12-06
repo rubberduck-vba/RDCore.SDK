@@ -181,7 +181,7 @@ public abstract class RDCoreServerApp(
             return;
         }
 
-        var shutdownTimeout = TimeSpan.FromSeconds(Math.Max(1, options.Value.Server.ShutdownTimeoutSeconds));
+        var shutdownTimeout = options.Value.Server.ShutdownTimeout;
         Task? stopping = null;
 
         using (ServerStateProvider.ProcessTokenSource.Token.Register(() =>
@@ -705,7 +705,7 @@ public abstract class RDCoreServerApp(
 
     private async Task HandleLanguageServerInitializedAsync(ILanguageServer server, InitializeParams request, InitializeResult response, CancellationToken cancellationToken)
     {
-        ServerStateProvider.OnInitialized();
+        ServerStateProvider.OnInitialized(request.Trace);
         // a server that serves assistant tools says so in its answer, whatever the application adds to it.
         if (Assistant.AssistantToolsCapability.Declare(response.Capabilities, server.Services.GetService<Assistant.AssistantToolCatalog>() ?? ExternalServices?.GetService<Assistant.AssistantToolCatalog>()))
         {
