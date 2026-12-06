@@ -15,7 +15,7 @@ namespace RDCore.SDK.Server.Configuration;
 /// the key needs no translation on the way back.
 /// </para>
 /// <para>
-/// The settings offered are the ones a change of applies at once (<see cref="SettingReach.Live"/>), grouped by the section their key begins with, in the
+/// The settings offered are the ones whose change applies at once (<see cref="SettingReach.Live"/>), grouped by the section their key begins with, in the
 /// order the schema has them: a category each, headed with the title the platform gives the section, or with its name where the platform
 /// gives it none. Each setting is offered with its type, its values, its bounds, its default (<see cref="SettingDescriptor.Default"/>) and its description.
 /// A setting that decides what a program may do to the machine it runs on (<see cref="SettingDescriptor.IsTrustSensitive"/>) is the machine's alone: VS Code
@@ -32,7 +32,7 @@ public sealed record class VsCodeSettingsContribution
 
     /// <summary>
     /// The texts of the placeholders, by language (<see cref="SettingsSchema.Languages"/>): the first language's is <c>package.nls.json</c>, another's is
-    /// <c>package.nls.&lt;language&gt;.json</c>. A text a language has none of is the first language's in VS Code.
+    /// <c>package.nls.&lt;language&gt;.json</c>. Where a language has no text for a placeholder, VS Code shows the first language's.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Texts { get; init; }
         = new Dictionary<string, IReadOnlyDictionary<string, string>>();
@@ -134,7 +134,7 @@ public sealed record class VsCodeSettingsContribution
                     property["default"] = long.Parse(number, NumberStyles.Integer, CultureInfo.InvariantCulture);
                 }
 
-                // the bounds of the number's own type are no bounds of the setting's.
+                // a bound that is the limit of the number's own type is not written: the setting declares none.
                 if (setting.Minimum is { } least && least is not (int.MinValue or long.MinValue))
                 {
                     property["minimum"] = least;

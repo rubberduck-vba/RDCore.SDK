@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 namespace RDCore.Tests.Server.Configuration;
 
 /// <summary>
-/// What a VS Code extension contributes for the platform's settings: every setting a change of applies at once is offered, under its section's category, with
+/// What a VS Code extension contributes for the platform's settings: every setting whose change applies at once is offered, under its section's category, with
 /// its schema's type, bounds and default, and is read back by a server under its own key; every text the contribution refers to is given, in each language of
 /// the platform.
 /// </summary>
@@ -27,7 +27,7 @@ public sealed class VsCodeSettingsContributionTests
     private static IEnumerable<SettingDescriptor> Live => First.Settings.Where(setting => setting.Reach == SettingReach.Live);
 
     [TestMethod]
-    public void TheSettingsOffered_AreTheOnesAChangeOfAppliesAtOnce()
+    public void TheSettingsOffered_AreTheOnesWhoseChangeAppliesAtOnce()
     {
         Assert.IsTrue(First.Settings.Any(setting => setting.IsSettable && setting.Reach != SettingReach.Live),
             "the platform has settings a client can change that take effect later");
@@ -51,7 +51,7 @@ public sealed class VsCodeSettingsContributionTests
     [TestMethod]
     public void EveryOfferedKey_IsReadBackByTheServer_AsTheSettingItIsOf()
     {
-        Assert.IsTrue(Live.Any(), "the platform has settings a change of applies at once");
+        Assert.IsTrue(Live.Any(), "the platform has settings whose change applies at once");
 
         foreach (var setting in Live)
         {
@@ -68,7 +68,7 @@ public sealed class VsCodeSettingsContributionTests
     [TestMethod]
     public void EachOfferedSetting_HasItsSchemasTypeValuesAndDefault()
     {
-        Assert.IsTrue(Live.Any(), "the platform has settings a change of applies at once");
+        Assert.IsTrue(Live.Any(), "the platform has settings whose change applies at once");
         var properties = PropertiesOf(Platform);
 
         foreach (var setting in Live)
@@ -101,7 +101,7 @@ public sealed class VsCodeSettingsContributionTests
         }
     }
 
-    // the bounds a setting declares are VS Code's too; the bounds of the number's own type are none.
+    // the bounds a setting declares are VS Code's too; a bound that is the limit of the number's own type is not written.
     [TestMethod]
     public void ANumberWithDeclaredBounds_IsBoundedInVSCode_AsInTheSchema()
     {
@@ -167,7 +167,7 @@ public sealed class VsCodeSettingsContributionTests
         {
             var titles = Platform.Texts[language].Where(text => text.Key.EndsWith(".title", StringComparison.Ordinal)).ToArray();
             Assert.IsTrue(titles.Any(title => !title.Key.Equals($"rdcore.{title.Value}.title", StringComparison.OrdinalIgnoreCase)),
-                "some section has a title of its own, not its name");
+                "some section has a title other than its name");
             CollectionAssert.IsSubsetOf(titles, composed.Texts[language].ToArray(), language);
         }
     }
