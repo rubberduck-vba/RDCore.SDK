@@ -125,6 +125,17 @@ public interface IRuntimeSession
     bool RunsUnattended { get; set; }
 
     /// <summary>
+    /// The clock of the current run: how long it has been running, the time it waited on the person left out. The run's time limit is measured by it.
+    /// Whatever makes the program wait on the person (a dialog, a modal form, a stop) opens a wait on it (<see cref="RunningClock.WaitingOnUser"/>).
+    /// <see langword="null"/> when no run has set one.
+    /// </summary>
+    /// <remarks>
+    /// Set by whatever starts the run, for that run, a new clock each time; a step or a continue under a debugger keeps it. Code run beside a stop sets a
+    /// clock of its own for as long as it runs, and puts the program's back.
+    /// </remarks>
+    RunningClock? RunningClock { get; set; }
+
+    /// <summary>
     /// The workspace's references in declaration order (<strong>RD-VBAL §2.3.1.2</strong>): index
     /// <c>0</c> appears first and is the lowest precedence (the <c>VBA</c> standard library), so a
     /// later entry shadows it on a global-scope name collision. This is the precedence order only:
