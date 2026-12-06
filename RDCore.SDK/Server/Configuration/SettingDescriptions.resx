@@ -29,7 +29,7 @@
     <value>How many seconds pass between health checks: how long a server outlives a client that stopped answering.</value>
   </data>
   <data name="Server_ShutdownTimeoutSeconds" xml:space="preserve">
-    <value>How many seconds a server waits for the Exit notification after a Shutdown request.</value>
+    <value>How many seconds a server waits for the Exit notification after a Shutdown request: 5 by default.</value>
   </data>
   <data name="Server_MaxRestartAttempts" xml:space="preserve">
     <value>How many times a component that failed is restarted before its failure is reported.</value>

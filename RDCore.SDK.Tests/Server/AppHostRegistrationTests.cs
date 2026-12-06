@@ -41,10 +41,24 @@ public class AppHostRegistrationTests
     public void AServerThatIsNotToldToExit_AfterAShutdown_ExitsWhenTheConfiguredTimeoutRunsOut()
     {
         const int seconds = 7;
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(RDCore.SDK.Server.Configuration.SdkCommandLine
-                .Parse(["--shutdown-timeout", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)]).ToConfigurationOverrides())
-            .Build();
+        Assert.AreNotEqual(seconds, new RDCore.SDK.Server.Configuration.SdkServerOptions().ShutdownTimeoutSeconds, "the timeout configured is not the default");
+        AssertExitsAfterAShutdownIn(seconds, RDCore.SDK.Server.Configuration.SdkCommandLine
+            .Parse(["--shutdown-timeout", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)]).ToConfigurationOverrides());
+    }
+
+    // a component that sets no timeout waits for an Exit as long as the setting's default says.
+    [TestMethod]
+    public void AServerThatSetsNoShutdownTimeout_WaitsForAnExit_AsLongAsTheDefault()
+    {
+        var seconds = new RDCore.SDK.Server.Configuration.SdkServerOptions().ShutdownTimeoutSeconds;
+        Assert.IsGreaterThan(1, seconds, "the default is over the floor of a second, which would otherwise be what is waited");
+
+        AssertExitsAfterAShutdownIn(seconds, []);
+    }
+
+    private static void AssertExitsAfterAShutdownIn(int seconds, IEnumerable<KeyValuePair<string, string?>> settings)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var clock = new ManualClock();
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
