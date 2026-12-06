@@ -117,8 +117,8 @@ public record class ValueBindingHandle : IKnowledgeBinding
 
     // the value of the text seen in state, published there only if state is still that very text: a read can run on another thread than a write (a
     // statement run at a stop runs beside reads of the variables), and it never stores the text it saw over another one written since. A read that loses to
-    // another read returns the value that read made; one that loses to a write returns the value of the text it saw, which it does not store, as a read
-    // made before the write would.
+    // another read returns the value that read made, and one that loses to a Store returns the value stored. One that loses to a StoreText returns the
+    // value of the text it saw, which it does not store, as a read made before the write would.
     internal static IRuntimeValue ValueOf(ref object? state, object? seen)
     {
         var made = new VBRuntimeValue<string>(Unsafe.As<string?>(seen)!) as IRuntimeValue;

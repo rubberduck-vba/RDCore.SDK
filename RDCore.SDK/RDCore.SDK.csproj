@@ -25,11 +25,6 @@
     <PackageReference Include="System.IO.Abstractions" Version="22.2.0" />
   </ItemGroup>
 
-  <!-- the tests drive a step no public member can be stopped in: a read of a binding publishing what it made while another thread writes it. -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="RDCore.SDK.Tests" />
-  </ItemGroup>
-
   <!-- the year of the copyright, which the platform's splash reads from the assembly (PlatformSplash.CopyrightYear); the company is the assembly's own. -->
   <ItemGroup>
     <AssemblyMetadata Include="CopyrightYear" Value="$(CopyrightYear)" />
