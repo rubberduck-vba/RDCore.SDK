@@ -125,7 +125,7 @@ public interface IRuntimeSession
     bool RunsUnattended { get; set; }
 
     /// <summary>
-    /// The clock of the run that runs: how long it has been running, the time it waited on the person left out, which its time limit is measured by.
+    /// The clock of the current run: how long it has been running, the time it waited on the person left out. The run's time limit is measured by it.
     /// Whatever makes the program wait on the person (a dialog, a modal form, a stop) opens a wait on it (<see cref="RunningClock.WaitingOnUser"/>).
     /// <see langword="null"/> when no run has set one.
     /// </summary>

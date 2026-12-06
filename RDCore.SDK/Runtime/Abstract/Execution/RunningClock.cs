@@ -58,7 +58,7 @@ public sealed class RunningClock(TimeProvider? time = null)
     }
 
     /// <summary>
-    /// Opens a wait on the person: the clock does not run until it is closed, and every other wait opened meanwhile.
+    /// Opens a wait on the person: the clock does not run until it and every other wait opened meanwhile are closed.
     /// </summary>
     /// <returns>What closes the wait when it is disposed; disposing it again does nothing.</returns>
     public IDisposable WaitingOnUser()
