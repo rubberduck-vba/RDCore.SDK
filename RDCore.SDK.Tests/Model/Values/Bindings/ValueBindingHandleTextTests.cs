@@ -43,6 +43,58 @@ public sealed class ValueBindingHandleTextTests
         Assert.AreEqual(0, allocated);
     }
 
+    // every value of every type is held in a handle: the text a handle holds shares the field of its value, so the handle stays four words (a header of
+    // two, the value or the text, and whether it is known). The first one is made before the count, so that what the runtime allocates once is not counted.
+    [TestMethod]
+    public void AHandle_IsFourWordsLong()
+    {
+        IRuntimeValue value = new VBRuntimeValue<int>(1);
+        _ = new ValueBindingHandle(value);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var handle = new ValueBindingHandle(value);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        GC.KeepAlive(handle);
+        Assert.AreEqual(4 * IntPtr.Size, allocated);
+    }
+
+    // a read and a write on two threads (a statement run at a stop runs beside reads of the variables), interleaved by hand: the read saw the text t1,
+    // and publishes the value it made of it only if the handle still holds that very text.
+    [TestMethod]
+    public void ARead_PublishesTheValueItMade_WhenNothingWroteSince()
+    {
+        object? state = "t1";
+
+        var read = ValueBindingHandle.ValueOf(ref state, "t1");
+
+        Assert.AreSame(read, state);
+        Assert.AreEqual("t1", ((VBRuntimeValue<string>)read).StoredValue);
+    }
+
+    [TestMethod]
+    public void ARead_NeverStoresOverAWriteMadeSince()
+    {
+        object? state = "t2";
+
+        var read = ValueBindingHandle.ValueOf(ref state, "t1");
+
+        Assert.AreEqual("t2", state, "the text written after the read saw t1 is still the handle's");
+        Assert.AreEqual("t1", ((VBRuntimeValue<string>)read).StoredValue);
+    }
+
+    [TestMethod]
+    public void ARead_ThatAnotherReadBeat_ReturnsTheValueThatReadMade()
+    {
+        IRuntimeValue other = new VBRuntimeValue<string>("t1");
+        object? state = other;
+
+        var read = ValueBindingHandle.ValueOf(ref state, "t1");
+
+        Assert.AreSame(other, read);
+        Assert.AreSame(other, state);
+    }
+
     [TestMethod]
     public void ATextWrittenAgain_IsAnotherValue_EvenOfTheSameText()
     {
@@ -112,6 +164,26 @@ public sealed class ValueBindingHandleTextTests
         _ = written.Value;
         Assert.AreEqual(held, written);
         Assert.AreEqual(held.GetHashCode(), written.GetHashCode());
+    }
+
+    [TestMethod]
+    [DataRow("b", "b", true, DisplayName = "the same text")]
+    [DataRow("b", "B", false, DisplayName = "another text")]
+    [DataRow(null, null, true, DisplayName = "vbNullString")]
+    [DataRow(null, "", false, DisplayName = "vbNullString and the zero-length string")]
+    public void TwoTextsWritten_AreEqualWhenTheirTextsAre(string? left, string? right, bool equal)
+    {
+        var written = new ValueBindingHandle(new VBRuntimeValue<int>(1));
+        written.StoreText(left);
+        var other = new ValueBindingHandle(new VBRuntimeValue<int>(2));
+        other.StoreText(right);
+
+        Assert.AreEqual(equal, written.Equals(other));
+        Assert.AreEqual(equal, other.Equals(written));
+        if (equal)
+        {
+            Assert.AreEqual(written.GetHashCode(), other.GetHashCode());
+        }
     }
 
     [TestMethod]

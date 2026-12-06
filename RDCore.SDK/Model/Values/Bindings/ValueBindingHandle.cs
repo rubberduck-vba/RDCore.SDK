@@ -1,4 +1,5 @@
-﻿using RDCore.SDK.Model.Values.Runtime;
+﻿using System.Runtime.CompilerServices;
+using RDCore.SDK.Model.Values.Runtime;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Runtime.Abstract.Execution;
 
@@ -14,21 +15,28 @@ namespace RDCore.SDK.Model.Values.Bindings;
 /// </remarks>
 public record class ValueBindingHandle : IKnowledgeBinding
 {
-    // null while the handle holds a text written by StoreText whose value is not made yet.
-    private IRuntimeValue? _value;
-    private string? _text;
+    // the value held, or the text StoreText wrote whose value is not made yet: a string, or null for vbNullString. One field, so that a read publishes the
+    // value it makes atomically (ValueOf).
+    private object? _state;
     private bool _isKnown = true;
 
     public ValueBindingHandle(IRuntimeValue value)
     {
-        _value = value;
+        _state = value;
     }
 
     /// <summary>
     /// The value held: for a text written by <see cref="StoreText"/>, the <see cref="VBRuntimeValue{T}"/> of <see cref="string"/> that holds it, made at
     /// the first read after the write and the same object at every read until the next.
     /// </summary>
-    public IRuntimeValue Value => _value ??= new VBRuntimeValue<string>(_text!);
+    public IRuntimeValue Value
+    {
+        get
+        {
+            var state = _state;
+            return state is string or null ? ValueOf(ref _state, state) : Unsafe.As<IRuntimeValue>(state);
+        }
+    }
 
     /// <inheritdoc/>
     public bool IsKnown => _isKnown;
@@ -44,8 +52,7 @@ public record class ValueBindingHandle : IKnowledgeBinding
     /// <param name="text">The text; <see langword="null"/> for <c>vbNullString</c>.</param>
     public void StoreText(string? text)
     {
-        _value = null;
-        _text = text;
+        _state = text;
         _isKnown = true;
     }
 
@@ -58,10 +65,13 @@ public record class ValueBindingHandle : IKnowledgeBinding
     /// <c>String</c> held as bytes (<see cref="VBRuntimeByteStringValue"/>) and any value of another type is not one.</returns>
     public bool TryGetText(out string? text)
     {
-        switch (_value)
+        switch (_state)
         {
             case null:
-                text = _text;
+                text = null;
+                return true;
+            case string written:
+                text = written;
                 return true;
             case VBRuntimeValue<string> held:
                 text = held.StoredValue;
@@ -79,17 +89,42 @@ public record class ValueBindingHandle : IKnowledgeBinding
     /// <param name="other">The handle to compare with.</param>
     /// <returns><see langword="true"/> when the two hold equal values.</returns>
     public virtual bool Equals(ValueBindingHandle? other)
-        => ReferenceEquals(this, other)
-            || other is not null && EqualityContract == other.EqualityContract && _isKnown == other._isKnown
-                && (_value is null ? other.Holds(_text)
-                    : other._value is null ? Holds(other._text)
-                    : EqualityComparer<IRuntimeValue>.Default.Equals(_value, other._value));
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is null || EqualityContract != other.EqualityContract || _isKnown != other._isKnown)
+        {
+            return false;
+        }
+
+        var (state, others) = (_state, other._state);
+        return state is string or null ? other.Holds(Unsafe.As<string?>(state))
+            : others is string or null ? Holds(Unsafe.As<string?>(others))
+            : state.Equals(others);
+    }
 
     /// <inheritdoc/>
     // the hash of a VBRuntimeValue<string> is its text's, so a text whose value is not made yet hashes as the value made of it will.
     public override int GetHashCode()
-        => HashCode.Combine(EqualityContract, _isKnown,
-            _value is null ? EqualityComparer<string>.Default.GetHashCode(_text!) : EqualityComparer<IRuntimeValue>.Default.GetHashCode(_value));
+    {
+        var state = _state;
+        return HashCode.Combine(EqualityContract, _isKnown,
+            state is string or null ? EqualityComparer<string>.Default.GetHashCode(Unsafe.As<string?>(state)!) : state.GetHashCode());
+    }
+
+    // the value of the text seen in state, published there only if state is still that very text: a read can run on another thread than a write (a
+    // statement run at a stop runs beside reads of the variables), and it never stores the text it saw over another one written since. A read that loses to
+    // another read returns the value that read made; one that loses to a write returns the value of the text it saw, which it does not store, as a read
+    // made before the write would.
+    internal static IRuntimeValue ValueOf(ref object? state, object? seen)
+    {
+        var made = new VBRuntimeValue<string>(Unsafe.As<string?>(seen)!) as IRuntimeValue;
+        var held = Interlocked.CompareExchange(ref state, made, seen);
+        return ReferenceEquals(held, seen) || held is string or null ? made : Unsafe.As<IRuntimeValue>(held);
+    }
 
     // whether the handle holds text, as a VBRuntimeValue<string> that holds it is equal to one that holds the same text.
     private bool Holds(string? text) => TryGetText(out var held) && string.Equals(held, text, StringComparison.Ordinal);
@@ -110,10 +145,9 @@ public record class ValueBindingHandle : IKnowledgeBinding
     public void Store(IRuntimeValue value, bool isKnown)
     {
         // vbNullString has no characters to be elsewhere: it is stored as it is.
-        _value = ReferenceEquals(value, _value) && value is IRuntimeValue<string> { BoxedValue: not null }
+        _state = ReferenceEquals(value, _state) && value is IRuntimeValue<string> { BoxedValue: not null }
             ? VBRuntimeByteStringValue.FromBytes(VBRuntimeByteStringValue.BytesOf(value))
             : value;
-        _text = null;
         _isKnown = isKnown;
     }
 
