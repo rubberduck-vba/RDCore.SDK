@@ -83,7 +83,7 @@ public static class PlatformSettingsConfiguration
     {
         private readonly Dictionary<string, string?> _defaults = schema.Settings
             .Where(setting => setting.Reach == SettingReach.Platform)
-            .ToDictionary(SettingsSchema.ConfigurationPathOf, schema.DefaultTextOf, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(SettingsSchema.ConfigurationPathOf, setting => setting.Default, StringComparer.OrdinalIgnoreCase);
 
         public override void Load(Stream stream)
         {

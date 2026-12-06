@@ -310,4 +310,16 @@
   <data name="Audit_EventLog_Source" xml:space="preserve">
     <value>La source sous laquelle les entrées sont écrites dans le journal des événements Windows : RDCore par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
   </data>
+  <data name="Server" xml:space="preserve">
+    <value>Serveur</value>
+  </data>
+  <data name="Formatting" xml:space="preserve">
+    <value>Mise en forme</value>
+  </data>
+  <data name="Analysis" xml:space="preserve">
+    <value>Analyse</value>
+  </data>
+  <data name="InlayHints" xml:space="preserve">
+    <value>Indications dans le code</value>
+  </data>
 </root>
