@@ -121,10 +121,10 @@ public static class SymbolUri
     /// </summary>
     /// <remarks>
     /// A file is part of the project it is given the root of, wherever it is: a file a project lists, and a program a shell loads, are modules of that
-    /// project. A file that no project lists is part of none, and is no module of the workspace: a client that opens one from outside the workspace's
-    /// folder passes no root for it, and it is not compiled with the workspace's modules, nor do they bind its names. A document that is no file - one the
-    /// client holds and has not saved, <c>untitled:Untitled-1</c> - is part of no project either, and so is any document of a server that has no workspace:
-    /// it is a project of its own, addressed under its own URI, which no module of a workspace is.
+    /// project. A file that no project lists is part of none: a client that opens one from outside the workspace's folder passes no root for it, it is
+    /// not compiled with the workspace's modules, and they do not bind its names. A document that is not a file (one the client holds and has not saved,
+    /// <c>untitled:Untitled-1</c>) is part of no project either, and so is any document of a server that has no workspace: it is a project of its own,
+    /// addressed under its own URI, which no module of a workspace is.
     /// </remarks>
     /// <param name="document">The address of the document, as the client gives it.</param>
     /// <param name="workspaceRoot">The root of the project the document is a module of, as a path or a URI; empty when it is a module of none.</param>
