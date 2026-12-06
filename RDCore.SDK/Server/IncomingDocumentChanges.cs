@@ -33,6 +33,7 @@ public sealed class IncomingDocumentChanges
 {
     // what the error answers: the protocol's own words for it (LSP 3.17 §Response Message), which a client may show, but more likely asks again.
     private const string ContentModifiedMessage = "Content Modified";
+    private const string ServerCancelledMessage = "Server Cancelled";
 
     private readonly object _gate = new();
     private readonly Dictionary<string, int> _unapplied = new(StringComparer.OrdinalIgnoreCase);
@@ -257,7 +258,31 @@ public sealed class IncomingDocumentChanges
     /// <returns>The answer.</returns>
     /// <exception cref="RpcErrorException">A change to the document arrived before the answer was made: the error is <see cref="ErrorCodes.ContentModified"/>.</exception>
     public Task<T> WhileCurrentAsync<T>(Uri document, CancellationToken token, Func<CancellationToken, Task<T>> answer)
-        => WatchAsync(Key(document), token, answer);
+        => WatchAsync(Key(document), token, answer, retrigger: false);
+
+    /// <summary>
+    /// Answers a diagnostic pull of a document (<c>textDocument/diagnostic</c>) with what <paramref name="answer"/> makes of it, unless a change to the
+    /// document arrives first: then the pull stops, and is answered <c>ServerCancelled</c> (-32802) with <c>retriggerRequest: true</c>, so that the client
+    /// pulls again. <see cref="WhileCurrentAsync{T}"/> is the same for every other request, answered <c>ContentModified</c>. The answer is made once the
+    /// changes to the document's file that arrived are read (<see cref="WhenFileChangesReadAsync"/>).
+    /// </summary>
+    /// <remarks>
+    /// <strong>LSP 3.17</strong> §Document Diagnostics (<c>DiagnosticServerCancellationData</c>): a server cancels a pull that its state makes stale with
+    /// <c>ServerCancelled</c>, and <c>retriggerRequest</c> tells the client to ask again. VS Code's client (<c>vscode-languageclient</c>) answers a pull
+    /// that fails with <c>ContentModified</c> with an empty report, which clears the document's diagnostics, and does not pull again. So an answer that
+    /// itself fails <c>ContentModified</c>, because the text it was made of is gone, is answered <c>ServerCancelled</c> too.
+    /// </remarks>
+    /// <typeparam name="T">What the pull answers.</typeparam>
+    /// <param name="document">The document the pull is about.</param>
+    /// <param name="token">The request's own token, which the client cancels.</param>
+    /// <param name="answer">Makes the answer, with a token that is cancelled when the client cancels the request or a change to the document arrives.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="RpcErrorException">
+    /// A change to the document arrived before the answer was made, or the answer failed <see cref="ErrorCodes.ContentModified"/>: the error is
+    /// <see cref="ErrorCodes.ServerCancelled"/>.
+    /// </exception>
+    public Task<T> WhileDiagnosticsCurrentAsync<T>(Uri document, CancellationToken token, Func<CancellationToken, Task<T>> answer)
+        => WatchAsync(Key(document), token, answer, retrigger: true);
 
     /// <summary>
     /// Answers a request about every document of the workspace with what <paramref name="answer"/> makes of them, unless a change to any document arrives
@@ -265,8 +290,9 @@ public sealed class IncomingDocumentChanges
     /// arrived are read (<see cref="WhenAllFileChangesReadAsync"/>).
     /// </summary>
     /// <remarks>
-    /// A request such as <c>workspace/diagnostic</c> is made of every module; a keystroke in any of them would wait for all of them, and the completion the
-    /// client sends after it too. The client asks again for the workspace as it is now.
+    /// A request such as <c>workspace/symbol</c> is made of every module; a keystroke in any of them would wait for all of them, and the completion the
+    /// client sends after it too. The client asks again for the workspace as it is now. A diagnostic pull of the workspace is
+    /// <see cref="WhileWorkspaceDiagnosticsCurrentAsync{T}"/>.
     /// </remarks>
     /// <typeparam name="T">What the request answers.</typeparam>
     /// <param name="token">The request's own token, which the client cancels.</param>
@@ -274,9 +300,29 @@ public sealed class IncomingDocumentChanges
     /// <returns>The answer.</returns>
     /// <exception cref="RpcErrorException">A change to a document arrived before the answer was made: the error is <see cref="ErrorCodes.ContentModified"/>.</exception>
     public Task<T> WhileWorkspaceCurrentAsync<T>(CancellationToken token, Func<CancellationToken, Task<T>> answer)
-        => WatchAsync(document: null, token, answer);
+        => WatchAsync(document: null, token, answer, retrigger: false);
 
-    private async Task<T> WatchAsync<T>(string? document, CancellationToken token, Func<CancellationToken, Task<T>> answer)
+    /// <summary>
+    /// Answers a diagnostic pull of the workspace (<c>workspace/diagnostic</c>) with what <paramref name="answer"/> makes of every document, unless a change
+    /// to any document arrives first: then the pull stops, and is answered <c>ServerCancelled</c> (-32802) with <c>retriggerRequest: true</c>, so that the
+    /// client pulls again. <see cref="WhileWorkspaceCurrentAsync{T}"/> is the same for every other request, answered <c>ContentModified</c>. The answer is
+    /// made once the changes to the documents' files that arrived are read (<see cref="WhenAllFileChangesReadAsync"/>).
+    /// </summary>
+    /// <remarks>
+    /// <strong>LSP 3.17</strong> §Workspace Diagnostics (<c>DiagnosticServerCancellationData</c>): see <see cref="WhileDiagnosticsCurrentAsync{T}"/>.
+    /// </remarks>
+    /// <typeparam name="T">What the pull answers.</typeparam>
+    /// <param name="token">The request's own token, which the client cancels.</param>
+    /// <param name="answer">Makes the answer, with a token that is cancelled when the client cancels the request or a change to any document arrives.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="RpcErrorException">
+    /// A change to a document arrived before the answer was made, or the answer failed <see cref="ErrorCodes.ContentModified"/>: the error is
+    /// <see cref="ErrorCodes.ServerCancelled"/>.
+    /// </exception>
+    public Task<T> WhileWorkspaceDiagnosticsCurrentAsync<T>(CancellationToken token, Func<CancellationToken, Task<T>> answer)
+        => WatchAsync(document: null, token, answer, retrigger: true);
+
+    private async Task<T> WatchAsync<T>(string? document, CancellationToken token, Func<CancellationToken, Task<T>> answer, bool retrigger)
     {
         using var changed = new CancellationTokenSource();
         var watch = (document, changed);
@@ -312,7 +358,12 @@ public sealed class IncomingDocumentChanges
         }
         catch (OperationCanceledException) when (changed.IsCancellationRequested && !token.IsCancellationRequested)
         {
-            throw ContentModified();
+            throw retrigger ? DiagnosticPullCancelled() : ContentModified();
+        }
+        catch (RpcErrorException failed) when (retrigger && failed.Code == ErrorCodes.ContentModified)
+        {
+            // the answer found the text it was made of gone (a version check of its own): the pull is no more answerable than one a change cancelled.
+            throw DiagnosticPullCancelled();
         }
         finally
         {
@@ -332,6 +383,11 @@ public sealed class IncomingDocumentChanges
     /// <see cref="RpcErrorException"/> is answered its code.
     /// </remarks>
     public static RpcErrorException ContentModified() => new(ErrorCodes.ContentModified, null!, ContentModifiedMessage);
+
+    // the error a diagnostic pull is answered with when a document changed while the answer was made: ServerCancelled (-32802), which asks the client to
+    // pull again.
+    private static RpcErrorException DiagnosticPullCancelled()
+        => new(ErrorCodes.ServerCancelled, new DiagnosticServerCancellationData { RetriggerRequest = true }, ServerCancelledMessage);
 
     /// <summary>
     /// Wraps the stream the server reads its client's messages from, so that a change to a document is known as it arrives (<see cref="Arrived"/>). What is
