@@ -313,12 +313,6 @@
   <data name="Server" xml:space="preserve">
     <value>Server</value>
   </data>
-  <data name="Workspace" xml:space="preserve">
-    <value>Workspace</value>
-  </data>
-  <data name="Environment" xml:space="preserve">
-    <value>Runtime environment</value>
-  </data>
   <data name="Formatting" xml:space="preserve">
     <value>Formatting</value>
   </data>
@@ -327,8 +321,5 @@
   </data>
   <data name="InlayHints" xml:space="preserve">
     <value>Inlay hints</value>
-  </data>
-  <data name="Platform" xml:space="preserve">
-    <value>Platform</value>
   </data>
 </root>

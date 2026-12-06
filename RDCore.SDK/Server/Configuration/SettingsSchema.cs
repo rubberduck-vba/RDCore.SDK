@@ -115,10 +115,9 @@ public sealed class SettingsSchema
 
     private readonly Dictionary<string, SettingDescriptor> _byKey;
 
-    private SettingsSchema(IEnumerable<SettingDescriptor> settings, IReadOnlyDictionary<string, string>? titles = null)
+    private SettingsSchema(IEnumerable<SettingDescriptor> settings)
     {
         Settings = [.. settings];
-        _titles = titles ?? new Dictionary<string, string>();
         _byKey = new(StringComparer.OrdinalIgnoreCase);
         foreach (var setting in Settings)
         {
@@ -196,10 +195,9 @@ public sealed class SettingsSchema
     public static SettingsSchema For(Type optionsType, string section, ResourceManager? descriptions, CultureInfo culture)
     {
         var settings = new List<SettingDescriptor>();
-        var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var defaults = optionsType.GetConstructor(Type.EmptyTypes) is null ? null : Activator.CreateInstance(optionsType);
-        Read(optionsType, defaults, section, SettingReach.Live, isTrustSensitive: false, descriptions, culture, settings, titles, [optionsType]);
-        return new SettingsSchema(settings, titles);
+        Read(optionsType, defaults, section, SettingReach.Live, isTrustSensitive: false, descriptions, culture, settings, [optionsType]);
+        return new SettingsSchema(settings);
     }
 
     /// <summary>
@@ -208,19 +206,17 @@ public sealed class SettingsSchema
     /// <param name="other">The other schema.</param>
     /// <exception cref="ArgumentException">Both schemas have a setting of the same key.</exception>
     public SettingsSchema Combine(SettingsSchema other)
-        => new([.. Settings, .. other.Settings], new Dictionary<string, string>([.. _titles, .. other._titles], StringComparer.OrdinalIgnoreCase));
-
-    private readonly IReadOnlyDictionary<string, string> _titles;
+        => new([.. Settings, .. other.Settings]);
 
     /// <summary>
-    /// The title of a section of the settings, in the language the schema is described in: what a client heads the section's settings with.
+    /// The title of a section of the platform's settings, in a language: what a client heads the section's settings with.
     /// </summary>
     /// <param name="section">The key of the section: <c>InlayHints</c>.</param>
+    /// <param name="culture">The language of the title: the platform's first (<see cref="Languages"/>) where the section has no title in it.</param>
     /// <returns>
-    /// <see langword="null"/> when nothing gives the section a title: a section of a schema read from descriptors (<see cref="From"/>), or one its resources
-    /// have no string for (its key, its dots written as underscores).
+    /// <see langword="null"/> when the platform gives the section no title: a section of an extension's settings, or one no client can change at once.
     /// </returns>
-    public string? TitleOf(string section) => _titles.GetValueOrDefault(section);
+    public static string? TitleOf(string section, CultureInfo culture) => PlatformDescriptions.GetString(section.Replace('.', '_'), culture);
 
     /// <summary>
     /// Gets the setting of a key, without regard to case.
@@ -314,13 +310,8 @@ public sealed class SettingsSchema
     // defaults: an instance of the type as it is made, whose values are the settings' own when nothing sets them; null when there is none.
     private static void Read(
         Type type, object? defaults, string section, SettingReach reach, bool isTrustSensitive, ResourceManager? descriptions, CultureInfo culture,
-        List<SettingDescriptor> settings, Dictionary<string, string> titles, HashSet<Type> reading)
+        List<SettingDescriptor> settings, HashSet<Type> reading)
     {
-        if (section.Length > 0 && descriptions?.GetString(section.Replace('.', '_'), culture) is { } title)
-        {
-            titles[section] = title;
-        }
-
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             if (property.GetIndexParameters().Length > 0 || property.SetMethod is not { IsPublic: true })
@@ -363,7 +354,7 @@ public sealed class SettingsSchema
             }
             else if (IsSection(valueType) && reading.Add(valueType))
             {
-                Read(valueType, value, key, propertyReach, propertyIsTrustSensitive, descriptions, culture, settings, titles, reading);
+                Read(valueType, value, key, propertyReach, propertyIsTrustSensitive, descriptions, culture, settings, reading);
                 reading.Remove(valueType);
             }
         }
