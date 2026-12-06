@@ -1,3 +1,4 @@
+using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Workspace;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
@@ -30,6 +31,20 @@ public sealed class BasicProgramTextTests
     [DataRow("rdc", false)]
     public void AProgramIsAFileOfTheExtensionOfTheBasic(string path, bool isProgram)
         => Assert.AreEqual(isProgram, BasicProgramText.IsProgram(path));
+
+    [TestMethod]
+    [DataRow("file:///c%3A/work/Hello.rdc", true)]
+    [DataRow("file:///c%3A/work/Hello.RDC", true)]
+    [DataRow("untitled:Program.rdc", true)]
+    [DataRow("file:///c%3A/work/Hello.bas", false)]
+    [DataRow("untitled:Untitled-1", false)]
+    public void ADocumentAtAUri_IsAProgram_AsTheFileAtItsPathIs(string uri, bool isProgram)
+    {
+        var document = DocumentUri.Parse(uri);
+
+        Assert.AreEqual(BasicProgramText.IsProgram(document.GetFileSystemPath()), BasicProgramText.IsProgram(document));
+        Assert.AreEqual(isProgram, BasicProgramText.IsProgram(document));
+    }
 
     [TestMethod]
     public void ARangeOfTheModule_IsWhereItIsInTheText()

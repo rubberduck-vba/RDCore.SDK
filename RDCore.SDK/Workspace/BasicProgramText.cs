@@ -1,3 +1,4 @@
+using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -39,6 +40,17 @@ public static class BasicProgramText
     /// </summary>
     /// <param name="path">The path or the name of the file.</param>
     public static bool IsProgram(string path) => string.Equals(Path.GetExtension(path), Extension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether a document is a program of the BASIC, by the URI it is at.
+    /// </summary>
+    /// <remarks>
+    /// A program is not a module of a workspace, and the file a document is (<strong>RD-VBAL §2.2.3</strong>) is what tells it apart, as for
+    /// <see cref="IsProgram(string)"/>. The file is the path of the URI (<see cref="DocumentUri.GetFileSystemPath()"/>): a document the client holds and
+    /// has not saved, <c>untitled:Program.rdc</c>, is at the path <c>Program.rdc</c>, and is a program; <c>untitled:Untitled-1</c> is not.
+    /// </remarks>
+    /// <param name="uri">The URI of the document.</param>
+    public static bool IsProgram(DocumentUri uri) => IsProgram(uri.GetFileSystemPath());
 
     /// <summary>
     /// The module a program is.
