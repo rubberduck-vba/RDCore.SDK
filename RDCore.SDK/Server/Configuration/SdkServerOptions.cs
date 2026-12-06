@@ -543,8 +543,8 @@ public record class SdkServerOptions
     [Setting(SettingReach.NextStart), Range(0, int.MaxValue)]
     public int HealthCheckIntervalSeconds { get; set; }
     /// <summary>
-    /// The <strong>number of seconds</strong> the server will wait for an <c>Exit</c> notification from the client after receiving a <c>Shutdown</c> request:
-    /// <c>5</c> by default, as long as a client waits for its child to exit
+    /// The <strong>number of seconds</strong> the server waits for an <c>Exit</c> notification from the client after it receives a <c>Shutdown</c> request:
+    /// <c>5</c> by default, the time a client waits for its child to exit
     /// (<see cref="RDCore.SDK.Client.Connection.ChildConnectionRequest.ShutdownTimeoutSeconds"/>).
     /// </summary>
     /// <remarks>
