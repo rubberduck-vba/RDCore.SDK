@@ -31,6 +31,17 @@ public record class HostProjectAnalyzeParams : IRequest, IRequest<HostProjectAna
     /// The root of the project: the folder its project file is in, or the folder the platform makes a project of when it has none.
     /// </summary>
     public Uri WorkspaceRoot { get; init; } = default!;
+
+    /// <summary>
+    /// Whether the project is the implicit one of a document that no project lists (<see cref="RDCore.SDK.Model.Symbols.SymbolUri.RootOf"/>):
+    /// <see cref="WorkspaceRoot"/> is then the document's own address, and there is no folder to read a project from.
+    /// </summary>
+    /// <remarks>
+    /// The host composes a project that has the name and the libraries of the project the host runs, no module, and no reference to a project of the
+    /// workspace. The language server then defines the document's module under <see cref="WorkspaceRoot"/>, as for any project. It is composed once the
+    /// runtime session is, as any project is.
+    /// </remarks>
+    public bool Implicit { get; init; }
 }
 
 /// <summary>
