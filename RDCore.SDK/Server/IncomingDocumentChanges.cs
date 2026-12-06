@@ -268,9 +268,9 @@ public sealed class IncomingDocumentChanges
     /// </summary>
     /// <remarks>
     /// <strong>LSP 3.17</strong> §Document Diagnostics (<c>DiagnosticServerCancellationData</c>): a server cancels a pull that its state makes stale with
-    /// <c>ServerCancelled</c>, and <c>retriggerRequest</c> tells the client to ask again. A client answers a pull that fails with <c>ContentModified</c>
-    /// with an empty report, which clears the document's diagnostics, and does not pull again. So an answer that itself fails <c>ContentModified</c>, because
-    /// the text it was made of is gone, is answered <c>ServerCancelled</c> too.
+    /// <c>ServerCancelled</c>, and <c>retriggerRequest</c> tells the client to ask again. VS Code's client (<c>vscode-languageclient</c>) answers a pull
+    /// that fails with <c>ContentModified</c> with an empty report, which clears the document's diagnostics, and does not pull again. So an answer that
+    /// itself fails <c>ContentModified</c>, because the text it was made of is gone, is answered <c>ServerCancelled</c> too.
     /// </remarks>
     /// <typeparam name="T">What the pull answers.</typeparam>
     /// <param name="document">The document the pull is about.</param>
@@ -278,7 +278,8 @@ public sealed class IncomingDocumentChanges
     /// <param name="answer">Makes the answer, with a token that is cancelled when the client cancels the request or a change to the document arrives.</param>
     /// <returns>The answer.</returns>
     /// <exception cref="RpcErrorException">
-    /// A change to the document arrived before the answer was made: the error is <see cref="ErrorCodes.ServerCancelled"/>.
+    /// A change to the document arrived before the answer was made, or the answer failed <see cref="ErrorCodes.ContentModified"/>: the error is
+    /// <see cref="ErrorCodes.ServerCancelled"/>.
     /// </exception>
     public Task<T> WhileDiagnosticsCurrentAsync<T>(Uri document, CancellationToken token, Func<CancellationToken, Task<T>> answer)
         => WatchAsync(Key(document), token, answer, retrigger: true);
@@ -315,7 +316,8 @@ public sealed class IncomingDocumentChanges
     /// <param name="answer">Makes the answer, with a token that is cancelled when the client cancels the request or a change to any document arrives.</param>
     /// <returns>The answer.</returns>
     /// <exception cref="RpcErrorException">
-    /// A change to a document arrived before the answer was made: the error is <see cref="ErrorCodes.ServerCancelled"/>.
+    /// A change to a document arrived before the answer was made, or the answer failed <see cref="ErrorCodes.ContentModified"/>: the error is
+    /// <see cref="ErrorCodes.ServerCancelled"/>.
     /// </exception>
     public Task<T> WhileWorkspaceDiagnosticsCurrentAsync<T>(CancellationToken token, Func<CancellationToken, Task<T>> answer)
         => WatchAsync(document: null, token, answer, retrigger: true);
