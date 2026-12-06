@@ -269,7 +269,8 @@ public sealed class IncomingDocumentChanges
     /// <remarks>
     /// <strong>LSP 3.17</strong> §Document Diagnostics (<c>DiagnosticServerCancellationData</c>): a server cancels a pull that its state makes stale with
     /// <c>ServerCancelled</c>, and <c>retriggerRequest</c> tells the client to ask again. A client answers a pull that fails with <c>ContentModified</c>
-    /// with an empty report, which clears the document's diagnostics, and does not pull again.
+    /// with an empty report, which clears the document's diagnostics, and does not pull again. So an answer that itself fails <c>ContentModified</c>, because
+    /// the text it was made of is gone, is answered <c>ServerCancelled</c> too.
     /// </remarks>
     /// <typeparam name="T">What the pull answers.</typeparam>
     /// <param name="document">The document the pull is about.</param>
@@ -356,6 +357,11 @@ public sealed class IncomingDocumentChanges
         catch (OperationCanceledException) when (changed.IsCancellationRequested && !token.IsCancellationRequested)
         {
             throw retrigger ? DiagnosticPullCancelled() : ContentModified();
+        }
+        catch (RpcErrorException failed) when (retrigger && failed.Code == ErrorCodes.ContentModified)
+        {
+            // the answer found the text it was made of gone (a version check of its own): the pull is no more answerable than one a change cancelled.
+            throw DiagnosticPullCancelled();
         }
         finally
         {

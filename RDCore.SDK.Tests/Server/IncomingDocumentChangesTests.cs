@@ -125,6 +125,24 @@ public sealed class IncomingDocumentChangesTests
         await wire.Applied.Task.WaitAsync(TimeSpan.FromSeconds(20));
     }
 
+    // an answer that checks the version of the text itself (RDCore's DocumentDiagnosticsService) fails ContentModified: for a pull, the same empty report.
+    [TestMethod]
+    public async Task ADiagnosticPull_WhoseAnswerFailsContentModified_IsAnsweredServerCancelledToRetrigger()
+    {
+        var incoming = new IncomingDocumentChanges();
+
+        var document = await Assert.ThrowsAsync<RpcErrorException>(() => incoming.WhileDiagnosticsCurrentAsync<int>(
+            new Uri(DocumentA), CancellationToken.None, _ => throw IncomingDocumentChanges.ContentModified()));
+        var workspace = await Assert.ThrowsAsync<RpcErrorException>(() => incoming.WhileWorkspaceDiagnosticsCurrentAsync<int>(
+            CancellationToken.None, _ => throw IncomingDocumentChanges.ContentModified()));
+        var other = await Assert.ThrowsAsync<RpcErrorException>(() => incoming.WhileCurrentAsync<int>(
+            new Uri(DocumentA), CancellationToken.None, _ => throw IncomingDocumentChanges.ContentModified()));
+
+        Assert.AreEqual(ErrorCodes.ServerCancelled, document.Code);
+        Assert.AreEqual(ErrorCodes.ServerCancelled, workspace.Code);
+        Assert.AreEqual(ErrorCodes.ContentModified, other.Code, "any other request keeps ContentModified");
+    }
+
     [TestMethod]
     public async Task AWorkspaceDiagnosticPull_WhenAChangeToAnyDocumentArrives_IsAnsweredServerCancelledToRetrigger()
     {
