@@ -140,6 +140,8 @@ public sealed class IncomingDocumentChangesTests
 
         Assert.AreEqual(ErrorCodes.ServerCancelled, document.Code);
         Assert.AreEqual(ErrorCodes.ServerCancelled, workspace.Code);
+        Assert.IsTrue(document.Error is DiagnosticServerCancellationData { RetriggerRequest: true }, "the client pulls again");
+        Assert.IsTrue(workspace.Error is DiagnosticServerCancellationData { RetriggerRequest: true }, "the client pulls again");
         Assert.AreEqual(ErrorCodes.ContentModified, other.Code, "any other request keeps ContentModified");
     }
 
