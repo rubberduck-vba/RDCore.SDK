@@ -22,8 +22,8 @@ namespace RDCore.SDK.Server.Assistant;
 /// The tools of a source are listed after the server's own, source by source, as the source lists them. A tool of a source named as a tool listed before it
 /// is left out, and so is every tool of a source that fails to list them: one component that is down, and fails at once, takes no other tool with it. A
 /// source that does not answer holds the listing, and the call of a tool the catalog has not listed, until the token is cancelled: a source sets a time
-/// limit on its own requests. A call of a tool of a source is passed to the source that listed it at the latest listing, and its answer is cut as an own
-/// tool's is.
+/// limit on its own requests. A call of a tool of a source is passed to the source that listed it at the latest listing, and its answer is cut as the
+/// answer of one of the server's own tools is.
 /// </para>
 /// </remarks>
 public sealed partial class AssistantToolCatalog
