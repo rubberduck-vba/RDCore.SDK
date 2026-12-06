@@ -28,10 +28,9 @@ public sealed record class ModuleAnalysisContext(Uri Document, ModuleParseResult
     public IReadOnlySet<RDCoreDiagnosticCode> DisabledCodes { get; init; } = new HashSet<RDCoreDiagnosticCode>();
 
     /// <summary>
-    /// Whether the module is a module of no project (<see cref="DiagnoseDocumentPayload.BelongsToNoProject"/>): the program a client itself runs and edits,
-    /// which the host holds as the session's module, or a program of the BASIC (a <c>.rdc</c> file), which is no module of a project
-    /// (<strong>RD-VBAL §2.2.3</strong>). An analyzer that reports what only a project's author can act on - the module's name as the project's other modules
-    /// see it, the folder it is filed under - has nothing to say of it. <see langword="false"/>, unless said otherwise.
+    /// Whether the module belongs to no project (<see cref="DiagnoseDocumentPayload.BelongsToNoProject"/>). An analyzer does not report what is about a
+    /// module's place in a project: the name that the project's other modules see, the folder the module is filed under. <see langword="false"/>, unless said
+    /// otherwise.
     /// </summary>
     public bool BelongsToNoProject { get; init; }
 
