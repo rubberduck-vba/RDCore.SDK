@@ -216,7 +216,7 @@ public sealed class SettingsSchema
     /// <returns>
     /// <see langword="null"/> when the platform gives the section no title: a section of an extension's settings, or one no client can change at once.
     /// </returns>
-    public static string? TitleOf(string section, CultureInfo culture) => PlatformDescriptions.GetString(section.Replace('.', '_'), culture);
+    internal static string? TitleOf(string section, CultureInfo culture) => PlatformDescriptions.GetString(section.Replace('.', '_'), culture);
 
     /// <summary>
     /// Gets the setting of a key, without regard to case.

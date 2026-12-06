@@ -16,7 +16,7 @@ namespace RDCore.SDK.Server.Configuration;
 /// </para>
 /// <para>
 /// The settings offered are the ones a change of applies at once (<see cref="SettingReach.Live"/>), grouped by the section their key begins with, in the
-/// order the schema has them: a category each, headed with the section's title (<see cref="SettingsSchema.TitleOf"/>), or with its name where the platform
+/// order the schema has them: a category each, headed with the title the platform gives the section, or with its name where the platform
 /// gives it none. Each setting is offered with its type, its values, its bounds, its default (<see cref="SettingDescriptor.Default"/>) and its description.
 /// A setting that decides what a program may do to the machine it runs on (<see cref="SettingDescriptor.IsTrustSensitive"/>) is the machine's alone: VS Code
 /// reads it from the user's settings only, never from a workspace's.

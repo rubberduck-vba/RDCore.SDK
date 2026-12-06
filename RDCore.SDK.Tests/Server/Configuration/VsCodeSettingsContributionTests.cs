@@ -51,6 +51,8 @@ public sealed class VsCodeSettingsContributionTests
     [TestMethod]
     public void EveryOfferedKey_IsReadBackByTheServer_AsTheSettingItIsOf()
     {
+        Assert.IsTrue(Live.Any(), "the platform has settings a change of applies at once");
+
         foreach (var setting in Live)
         {
             var answered = new ConfigurationBuilder()
@@ -64,8 +66,9 @@ public sealed class VsCodeSettingsContributionTests
     }
 
     [TestMethod]
-    public void EachOfferedSetting_HasItsSchemasTypeBoundsAndDefault()
+    public void EachOfferedSetting_HasItsSchemasTypeValuesAndDefault()
     {
+        Assert.IsTrue(Live.Any(), "the platform has settings a change of applies at once");
         var properties = PropertiesOf(Platform);
 
         foreach (var setting in Live)
