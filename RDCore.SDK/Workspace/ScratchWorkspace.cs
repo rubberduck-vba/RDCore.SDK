@@ -9,15 +9,15 @@ namespace RDCore.SDK.Workspace;
 /// <remarks>
 /// <para>
 /// Every component of the platform reads its workspace from a folder: the language server, the servers it starts and the environment host are separate
-/// processes, each told the same root. A process given none - the interactive shell, a language server whose client opens no folder
-/// (<see cref="Server.RDCorePlatformServerHost{TApp}"/>) - makes a real folder of its own and is started on it, so there is one path, whatever the client
+/// processes, each told the same root. A process given none (the interactive shell, a language server whose client opens no folder,
+/// <see cref="Server.RDCorePlatformServerHost{TApp}"/>) makes a real folder of its own and is started on it, so there is one path, whatever the client
 /// opened. An empty folder is a project the platform makes up, with no modules and no references, named <see cref="RDCoreProject.DefaultName"/> as
 /// MS-VBA names a new project; a document the client opens is in no project of it, and so a project of its own.
 /// </para>
 /// <para>
 /// It is <c>RDCore/scratch/&lt;process id&gt;</c> under the temporary folder: one per process, so two processes never share one. A process that is killed
 /// leaves its folder behind, which the next process of that id empties and takes. The environment host keeps the current directory where it is in a scratch
-/// workspace (<see cref="Is"/>): it is no folder of the user's.
+/// workspace (<see cref="Is"/>), since the folder is not the user's.
 /// </para>
 /// </remarks>
 public sealed class ScratchWorkspace : IDisposable

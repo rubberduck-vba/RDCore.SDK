@@ -52,6 +52,9 @@ public class RDCorePlatformServerHost<TApp>() : AppHost<TApp>()
     /// (<c>--workspace</c>), or an empty one, as a language server whose client opens no folder is, is started on a scratch workspace of its own
     /// (<see cref="ScratchWorkspace"/>), which it deletes when the host is disposed of (<see cref="AppHost{TApp}.RunMainAsync(string[])"/>).
     /// </summary>
+    /// <param name="configuration">The configuration of the application host being built, which the command line's settings are added to.</param>
+    /// <param name="services">The services of the application host being built.</param>
+    /// <param name="args">The command-line arguments the server was started with.</param>
     /// <exception cref="ArgumentException">The command line does not parse.</exception>
     /// <exception cref="ArgumentNullException">The command line names no pipe.</exception>
     protected override void Configure(IConfigurationBuilder configuration, IServiceCollection services, string[] args)
