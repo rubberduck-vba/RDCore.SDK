@@ -110,8 +110,8 @@ public record class SdkAppCommandLineArgs
     /// A <em>command-line argument</em> that overrides the <see cref="SdkWorkspaceOptions.WorkspaceUri"/> setting.
     /// </summary>
     /// <remarks>
-    /// 👉 This argument is required for starting a language server app. A relative path is read against the current directory
-    /// (<see cref="SdkCommandLine.Parse(string[])"/>).
+    /// 👉 A server that is given none, or an empty one, is started on a scratch workspace of its own (<see cref="Workspace.ScratchWorkspace"/>). A
+    /// relative path is read against the current directory (<see cref="SdkCommandLine.Parse(string[])"/>).
     /// </remarks>
     [Option('w', "workspace")]
     public string? WorkspaceUri { get; set; }
