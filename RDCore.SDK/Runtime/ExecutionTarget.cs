@@ -26,7 +26,7 @@ namespace RDCore.SDK.Runtime;
 public readonly record struct ExecutionTarget(string Library, string? Member)
 {
     /// <summary>
-    /// The entry point a <c>Declare</c> reaches, as written: its <c>Alias</c> where it has one (an ordinal alias is <c>#123</c>), its VBA name otherwise.
+    /// The entry point a <c>Declare</c> reaches, as written: its <c>Alias</c> where it has one (an ordinal alias is <c>#</c> and its number), its VBA name otherwise.
     /// The platform's binder looks it up as it is, with no <c>A</c> or <c>W</c> appended.
     /// </summary>
     /// <param name="member">The member called.</param>
