@@ -1,7 +1,7 @@
 namespace RDCore.SDK.Runtime;
 
 /// <summary>
-/// What is wrong with a rule of a library or member in the execution policy's settings, which is then ignored
+/// What is wrong with a rule of a library or member in the execution policy's settings: each kind says what is done with the rule
 /// (<see cref="Server.Configuration.SdkExecutionPolicyOptions.ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/>).
 /// </summary>
 public enum ExecutionPolicyIssueKind
@@ -25,10 +25,15 @@ public enum ExecutionPolicyIssueKind
     /// The rule has rules of its own, which are ignored: the rules of libraries and members are one level under their category. The rule itself applies.
     /// </summary>
     NestedRules,
+
+    /// <summary>
+    /// The rule names the same library or member as another key (<c>kernel32</c> and <c>kernel32.dll</c>): the two are one rule, the stricter of the two.
+    /// </summary>
+    SameTarget,
 }
 
 /// <summary>
-/// A rule of the execution policy's settings that is ignored, and why: what a component logs as a warning where it reads the settings.
+/// A rule of the execution policy's settings that is wrong, and what is done with it: what a component logs as a warning where it reads the settings.
 /// </summary>
 /// <param name="Category">The category's name as the settings write it (<c>LibraryImports</c>, <c>FileIO</c>).</param>
 /// <param name="Key">The rule's key, as the settings write it.</param>
@@ -36,8 +41,10 @@ public enum ExecutionPolicyIssueKind
 /// <param name="Rule">The rule, with what it leaves out taken from the rule it is under, for <see cref="ExecutionPolicyIssueKind.LessStrict"/>.</param>
 /// <param name="Parent">The rule it is under, for <see cref="ExecutionPolicyIssueKind.LessStrict"/>.</param>
 /// <param name="ParentKey">The key of the rule it is under, or <see langword="null"/> for the category's own rule.</param>
+/// <param name="SameAs">The other key that names the same library or member, for <see cref="ExecutionPolicyIssueKind.SameTarget"/>.</param>
 public sealed record class ExecutionPolicyIssue(
-    string Category, string Key, ExecutionPolicyIssueKind Kind, ExecutionRule? Rule = null, ExecutionRule? Parent = null, string? ParentKey = null)
+    string Category, string Key, ExecutionPolicyIssueKind Kind, ExecutionRule? Rule = null, ExecutionRule? Parent = null, string? ParentKey = null,
+    string? SameAs = null)
 {
     /// <summary>
     /// The issue as one line of a log, in English: the warning a component logs, and a built program writes to its error output.
@@ -53,6 +60,8 @@ public sealed record class ExecutionPolicyIssue(
             ExecutionPolicyIssueKind.BadKey => $"execution policy: the rule '{Key}' of {Category} names no library or member: it is ignored",
             ExecutionPolicyIssueKind.NoTargets
                 => $"execution policy: {Category} has no rules for libraries or members, so the rule '{Key}' is ignored, and {Category} applies",
+            ExecutionPolicyIssueKind.SameTarget
+                => $"execution policy: the rules '{SameAs}' and '{Key}' of {Category} name the same target: they are one rule, the stricter of the two",
             _ => $"execution policy: the rule '{Key}' of {Category} has rules of its own, which are ignored: rules go one level under a category",
         };
 

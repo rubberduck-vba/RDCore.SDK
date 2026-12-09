@@ -77,7 +77,7 @@ public record class SdkExecutionPolicyOptions
     /// </para>
     /// <para>
     /// The rules are kept canonical (<see cref="ExecutionTarget"/>): two keys that name one library, such as <c>kernel32</c> and <c>kernel32.dll</c>, are
-    /// one rule, the stricter of the two.
+    /// one rule, the stricter of the two, and the second is reported (<see cref="ExecutionPolicyIssueKind.SameTarget"/>).
     /// </para>
     /// </remarks>
     /// <param name="issues">The rules ignored, in the order of their categories, then of their keys; empty when nothing is wrong.</param>
@@ -148,6 +148,11 @@ public record class SdkExecutionPolicyOptions
             if (child.Rules is { Count: > 0 })
             {
                 found.Add(new(name, key, ExecutionPolicyIssueKind.NestedRules));
+            }
+
+            if (named.FirstOrDefault(other => other.Target == target) is { Key: { } same })
+            {
+                found.Add(new(name, key, ExecutionPolicyIssueKind.SameTarget, SameAs: same));
             }
 
             named.Add((key, target, child));

@@ -164,6 +164,17 @@ public sealed class ExecutionPolicyRulesTests
         Assert.AreEqual(ExecutionPolicyMode.Halt, policy.RuleFor(ExecutionCategory.LibraryImports, Import(library, "Sleep")).Mode);
     }
 
+    // two keys that name one library are one rule, the stricter, and said so: whoever wrote both learns that they are one.
+    [TestMethod]
+    public void TwoKeysThatNameOneLibrary_AreOneRule_TheStricter_AndReported()
+    {
+        var (policy, issues) = Bound("""{ "LibraryImports": { "Rules": { "kernel32": { "Mode": "Block" }, "kernel32.dll": { "Mode": "Halt" } } } }""");
+
+        var issue = issues.Single();
+        Assert.AreEqual((ExecutionPolicyIssueKind.SameTarget, "kernel32.dll", "kernel32"), (issue.Kind, issue.Key, issue.SameAs));
+        Assert.AreEqual(ExecutionPolicyMode.Halt, policy.RuleFor(ExecutionCategory.LibraryImports, Import("kernel32", "Sleep")).Mode);
+    }
+
     // the entry point is the export the call reaches: the Alias, as written for binding, and canonical for the rules.
     [TestMethod]
     public void ADeclaresEntryPoint_IsItsAlias_AsWrittenForBinding_AndMatchedWhateverItsCase()
