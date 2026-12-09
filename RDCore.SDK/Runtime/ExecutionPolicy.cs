@@ -144,6 +144,7 @@ public readonly record struct ExecutionRule(ExecutionPolicyMode Mode = Execution
     /// The stricter of this rule and <paramref name="other"/>: the stricter of their modes, and the audit level that records more.
     /// </summary>
     /// <param name="other">The other rule.</param>
+    /// <returns>The rule.</returns>
     public ExecutionRule Stricter(ExecutionRule other) => new(Mode > other.Mode ? Mode : other.Mode, Audit > other.Audit ? Audit : other.Audit);
 }
 
@@ -263,6 +264,7 @@ public sealed record class ExecutionPolicy
     /// </summary>
     /// <param name="other">The other policy.</param>
     /// <returns>The policy; this one when <paramref name="other"/> is <see cref="IsPassThrough"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="other"/> is <see langword="null"/>.</exception>
     public ExecutionPolicy Stricter(ExecutionPolicy other)
     {
         ArgumentNullException.ThrowIfNull(other);
