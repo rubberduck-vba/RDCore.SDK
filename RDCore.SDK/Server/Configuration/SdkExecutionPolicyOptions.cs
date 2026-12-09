@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using RDCore.SDK.Runtime;
 
 namespace RDCore.SDK.Server.Configuration;
@@ -57,20 +58,155 @@ public record class SdkExecutionPolicyOptions
     public SdkExecutionRuleOptions FileIO { get; set; } = new();
 
     /// <summary>
-    /// The policy these options say.
+    /// The policy these options say, without what is wrong with them: the rules of libraries and members that are ignored are left out as
+    /// <see cref="ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/> leaves them out.
     /// </summary>
-    public ExecutionPolicy ToPolicy() => new()
+    public ExecutionPolicy ToPolicy() => ToPolicy(out _);
+
+    /// <summary>
+    /// The policy these options say, and the rules of libraries and members it ignores, each with what is wrong with it: one pass, so that what is left
+    /// out and what is reported are the same.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A rule is checked against the nearest rule it is under that is kept: a member's against its library's, or for an object, against the rule of each
+    /// of its parts before a <c>.</c> (<c>Excel.Application</c> for <c>Excel.Application.16</c>); a library's against its category's. Each of its fields it
+    /// writes is to be at least that rule's, and one it leaves out is that rule's. A rule that is less strict, or whose key names no library, or that is in a
+    /// category whose calls name none, is reported and left out, and the rule it is under applies. A rule that says what the rule it is under says is left
+    /// out with nothing reported, since it changes nothing.
+    /// </para>
+    /// <para>
+    /// The rules are kept canonical (<see cref="ExecutionTarget"/>): two keys that name one library, such as <c>kernel32</c> and <c>kernel32.dll</c>, are
+    /// one rule, the stricter of the two.
+    /// </para>
+    /// </remarks>
+    /// <param name="issues">The rules ignored, in the order of their categories, then of their keys; empty when nothing is wrong.</param>
+    /// <returns>The policy.</returns>
+    public ExecutionPolicy ToPolicy(out IReadOnlyList<ExecutionPolicyIssue> issues)
     {
-        LibraryImports = LibraryImports.ToRule(),
-        Automation = Automation.ToRule(),
-        ProcessLaunch = ProcessLaunch.ToRule(),
-        Keystrokes = Keystrokes.ToRule(),
-        FileSystemWrite = FileSystemWrite.ToRule(),
-        FileSystemRead = FileSystemRead.ToRule(),
-        Registry = Registry.ToRule(),
-        Environment = Environment.ToRule(),
-        FileIO = FileIO.ToRule(),
-    };
+        var found = new List<ExecutionPolicyIssue>();
+        var rules = ImmutableDictionary.CreateBuilder<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>>();
+        foreach (var (name, category, options) in (ReadOnlySpan<(string, ExecutionCategory?, SdkExecutionRuleOptions)>)
+            [
+                (nameof(LibraryImports), ExecutionCategory.LibraryImports, LibraryImports),
+                (nameof(Automation), ExecutionCategory.Automation, Automation),
+                (nameof(ProcessLaunch), ExecutionCategory.ProcessLaunch, ProcessLaunch),
+                (nameof(Keystrokes), ExecutionCategory.Keystrokes, Keystrokes),
+                (nameof(FileSystemWrite), ExecutionCategory.FileSystemWrite, FileSystemWrite),
+                (nameof(FileSystemRead), ExecutionCategory.FileSystemRead, FileSystemRead),
+                (nameof(Registry), ExecutionCategory.Registry, Registry),
+                (nameof(Environment), ExecutionCategory.Environment, Environment),
+                (nameof(FileIO), null, FileIO),
+            ])
+        {
+            if (RulesOf(name, category, options, found) is { Count: > 0 } libraries)
+            {
+                rules[category!.Value] = libraries;
+            }
+        }
+
+        issues = found;
+        return new()
+        {
+            LibraryImports = LibraryImports.ToRule(),
+            Automation = Automation.ToRule(),
+            ProcessLaunch = ProcessLaunch.ToRule(),
+            Keystrokes = Keystrokes.ToRule(),
+            FileSystemWrite = FileSystemWrite.ToRule(),
+            FileSystemRead = FileSystemRead.ToRule(),
+            Registry = Registry.ToRule(),
+            Environment = Environment.ToRule(),
+            FileIO = FileIO.ToRule(),
+            Rules = rules.Count == 0 ? ExecutionPolicy.Default.Rules : rules.ToImmutable(),
+        };
+    }
+
+    // the rules a category keeps for its libraries and members, shortest keys first, so that the rule a key is under is settled before it is checked.
+    private static ImmutableDictionary<string, ExecutionLibraryRules>? RulesOf(
+        string name, ExecutionCategory? category, SdkExecutionRuleOptions options, List<ExecutionPolicyIssue> found)
+    {
+        if (options.Rules.Count == 0)
+        {
+            return null;
+        }
+
+        var named = new List<(string Key, ExecutionTarget Target, SdkExecutionChildRuleOptions Options)>();
+        foreach (var (key, child) in options.Rules.OrderBy(rule => rule.Key, StringComparer.Ordinal))
+        {
+            if (category is not { } known || !ExecutionTarget.HasTargets(known))
+            {
+                found.Add(new(name, key, ExecutionPolicyIssueKind.NoTargets));
+                continue;
+            }
+
+            if (ExecutionTarget.OfKey(known, key) is not { } target)
+            {
+                found.Add(new(name, key, ExecutionPolicyIssueKind.BadKey));
+                continue;
+            }
+
+            if (child.Rules is { Count: > 0 })
+            {
+                found.Add(new(name, key, ExecutionPolicyIssueKind.NestedRules));
+            }
+
+            named.Add((key, target, child));
+        }
+
+        var parent = options.ToRule();
+        var libraries = new Dictionary<string, (ExecutionRule? Rule, Dictionary<string, ExecutionRule> Members)>(StringComparer.Ordinal);
+        foreach (var (key, target, child) in named.OrderBy(rule => rule.Target.Member is { } member ? member.Count(c => c == '.') + 1 : 0))
+        {
+            var library = libraries.TryGetValue(target.Library, out var kept) ? kept : (null, new Dictionary<string, ExecutionRule>(StringComparer.Ordinal));
+            var (under, underKey) = UnderOf(category!.Value, target, library, parent);
+            var rule = new ExecutionRule(child.Mode ?? under.Mode, child.Audit ?? under.Audit);
+            if (rule.Mode < under.Mode || rule.Audit < under.Audit)
+            {
+                found.Add(new(name, key, ExecutionPolicyIssueKind.LessStrict, rule, under, underKey));
+                continue;
+            }
+
+            if (rule == under)
+            {
+                continue;
+            }
+
+            if (target.Member is { } member)
+            {
+                library.Members[member] = library.Members.TryGetValue(member, out var same) ? same.Stricter(rule) : rule;
+            }
+            else
+            {
+                library.Rule = library.Rule is { } same ? same.Stricter(rule) : rule;
+            }
+
+            libraries[target.Library] = library;
+        }
+
+        return libraries.ToImmutableDictionary(
+            library => library.Key,
+            library => new ExecutionLibraryRules(library.Value.Rule, library.Value.Members.ToImmutableDictionary()),
+            StringComparer.Ordinal);
+    }
+
+    // the nearest rule kept that a target is under, and its key: a member's nearest part before a '.' that has one (an object's), its library's, its
+    // category's.
+    private static (ExecutionRule Rule, string? Key) UnderOf(
+        ExecutionCategory category, ExecutionTarget target, (ExecutionRule? Rule, Dictionary<string, ExecutionRule> Members) library, ExecutionRule parent)
+    {
+        if (target.Member is { } member && category is ExecutionCategory.Automation)
+        {
+            for (var part = ExecutionPolicy.ParentOf(member); part is not null; part = ExecutionPolicy.ParentOf(part))
+            {
+                if (library.Members.TryGetValue(part, out var rule))
+                {
+                    return (rule, new ExecutionTarget(target.Library, part).KeyIn(category));
+                }
+            }
+        }
+
+        return target.Member is not null && library.Rule is { } own ? (own, target.Library) : (parent, null);
+    }
 }
 
 /// <summary>
@@ -89,7 +225,39 @@ public record class SdkExecutionRuleOptions
     public ExecutionAuditLevel Audit { get; set; }
 
     /// <summary>
-    /// The rule these options say.
+    /// The rules of the category's libraries and members, by their key: <c>kernel32</c> or <c>kernel32!VirtualAlloc</c> for
+    /// <see cref="ExecutionCategory.LibraryImports"/>, a ProgID or a library and class (<c>Excel</c>, <c>Excel.Application</c>) for
+    /// <see cref="ExecutionCategory.Automation"/>, each at least as strict as the rule it is under
+    /// (<see cref="SdkExecutionPolicyOptions.ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/>).
+    /// Empty by default; another category has none.
+    /// </summary>
+    public Dictionary<string, SdkExecutionChildRuleOptions> Rules { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The rule these options say, without the rules of the category's libraries and members.
     /// </summary>
     public ExecutionRule ToRule() => new(Mode, Audit);
+}
+
+/// <summary>
+/// The rule of a library or member of a category, bound from the category's <see cref="SdkExecutionRuleOptions.Rules"/>: what it leaves out is the rule it is
+/// under's.
+/// </summary>
+public record class SdkExecutionChildRuleOptions
+{
+    /// <summary>
+    /// Whether the calls are made, at least as strict as the rule it is under; that rule's mode when it is left out.
+    /// </summary>
+    public ExecutionPolicyMode? Mode { get; set; }
+
+    /// <summary>
+    /// Which of the calls the audit log records, at least what the rule it is under records; that rule's level when it is left out.
+    /// </summary>
+    public ExecutionAuditLevel? Audit { get; set; }
+
+    /// <summary>
+    /// Rules under this one, which are not read: the rules of libraries and members are one level under their category. Bound only so that they are
+    /// reported (<see cref="ExecutionPolicyIssueKind.NestedRules"/>), rather than dropped with nothing said.
+    /// </summary>
+    public Dictionary<string, SdkExecutionChildRuleOptions>? Rules { get; set; }
 }

@@ -258,7 +258,8 @@ public static class SymbolProperties
     public static readonly SymbolProperty<long> EnumValue = new(nameof(EnumValue));
     /// <summary>
     /// The name an object of a class of a referenced library is created by from a string - <c>CreateObject("Scripting.Dictionary")</c> - on a class
-    /// that can be created.
+    /// that can be created, and on each of its members, so that a call of one is decided by an execution policy's rule for the name
+    /// (<see cref="Runtime.ExecutionTarget.Of(Runtime.Abstract.Execution.ExternalCallRequest, out Runtime.ExecutionTarget?)"/>).
     /// </summary>
     public static readonly SymbolProperty<string> ProgId = new(nameof(ProgId));
     /// <summary>

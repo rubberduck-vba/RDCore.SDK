@@ -418,7 +418,10 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
 
         ImmutableArray<VBTypeMemberSymbol> members =
         [
-            .. description.Members.Select(member => ReadMember(library, description.Name, member, symbol.Uri, types)),
+            // a member of a class with a ProgID carries it too: an execution policy's rule for the ProgID decides a call of the member, which knows its
+            // class only by its uri (ExecutionTarget.Of).
+            .. description.Members.Select(member => ReadMember(library, description.Name, member, symbol.Uri, types))
+                .Select(member => description.ProgId is { Length: > 0 } progId ? (VBTypeMemberSymbol)member.With(SymbolProperties.ProgId, progId) : member),
             .. description.Events.Select(declaredEvent => ReadEvent(library, declaredEvent, symbol.Uri, types)),
         ];
 

@@ -126,12 +126,7 @@ public sealed record class ExternalCallRequest(
             return $"New {(created.GetProperty(SymbolProperties.Library) is { Length: > 0 } owner ? owner + "." : string.Empty)}{created.Name}";
         }
 
-        var entryPoint = Member switch
-        {
-            VBExternalFunctionMemberSymbol { Alias: { Length: > 0 } alias } => alias,
-            VBExternalSubMemberSymbol { Alias: { Length: > 0 } alias } => alias,
-            _ => Member.Name,
-        };
+        var entryPoint = ExecutionTarget.EntryPointOf(Member) ?? Member.Name;
 
         var qualified = Library is { Length: > 0 } library ? $"{library}!{entryPoint}" : entryPoint;
         return $"{qualified}({string.Join(", ", Arguments.Select(Format))})";
