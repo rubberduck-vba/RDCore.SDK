@@ -139,6 +139,12 @@ public readonly record struct ExecutionRule(ExecutionPolicyMode Mode = Execution
     /// </summary>
     /// <param name="mode">The least strict mode the rule may have.</param>
     public ExecutionRule AtLeast(ExecutionPolicyMode mode) => mode > Mode ? this with { Mode = mode } : this;
+
+    /// <summary>
+    /// The stricter of this rule and <paramref name="other"/>: the stricter of their modes, and the audit level that records more.
+    /// </summary>
+    /// <param name="other">The other rule.</param>
+    public ExecutionRule Stricter(ExecutionRule other) => new(Mode > other.Mode ? Mode : other.Mode, Audit > other.Audit ? Audit : other.Audit);
 }
 
 /// <summary>
@@ -250,4 +256,27 @@ public sealed record class ExecutionPolicy
             Automation = allowAutomation ? Automation : Automation.AtLeast(ExecutionPolicyMode.Block),
         },
     };
+
+    /// <summary>
+    /// The stricter of this policy and <paramref name="other"/>, rule by rule (<see cref="ExecutionRule.Stricter"/>), <see cref="FileIO"/>'s included: a
+    /// policy neither of them loosens, such as the one a built program runs under, from the policy it was built with and the policy where it runs.
+    /// </summary>
+    /// <param name="other">The other policy.</param>
+    /// <returns>The policy; this one when <paramref name="other"/> is <see cref="IsPassThrough"/>.</returns>
+    public ExecutionPolicy Stricter(ExecutionPolicy other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return other.IsPassThrough ? this : new()
+        {
+            LibraryImports = LibraryImports.Stricter(other.LibraryImports),
+            Automation = Automation.Stricter(other.Automation),
+            ProcessLaunch = ProcessLaunch.Stricter(other.ProcessLaunch),
+            Keystrokes = Keystrokes.Stricter(other.Keystrokes),
+            FileSystemWrite = FileSystemWrite.Stricter(other.FileSystemWrite),
+            FileSystemRead = FileSystemRead.Stricter(other.FileSystemRead),
+            Registry = Registry.Stricter(other.Registry),
+            Environment = Environment.Stricter(other.Environment),
+            FileIO = FileIO.Stricter(other.FileIO),
+        };
+    }
 }

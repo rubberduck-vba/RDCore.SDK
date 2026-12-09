@@ -151,6 +151,47 @@ public sealed class ExecutionPolicyTests
         Assert.AreEqual(ExecutionPolicyMode.Allow, profile.ExecutionPolicy.Automation.Mode);
     }
 
+    // every rule the policy has, FileIO's included: a rule added later is covered without a row of its own.
+    public static IEnumerable<object[]> Rules
+        => typeof(ExecutionPolicy).GetProperties().Where(property => property.PropertyType == typeof(ExecutionRule) && property.CanWrite)
+            .Select(property => new object[] { property.Name });
+
+    // one policy halts the calls and records none, the other blocks them and records all: the stricter of the two halts and records all, whichever asks,
+    // and leaves every other rule as both have it.
+    [TestMethod]
+    [DynamicData(nameof(Rules))]
+    public void TheStricterOfTwoPolicies_HasTheStricterModeAndTheFullerAudit_OfEachRule(string rule)
+    {
+        var property = typeof(ExecutionPolicy).GetProperty(rule)!;
+        ExecutionPolicy With(ExecutionRule value)
+        {
+            var policy = ExecutionPolicy.Default with { };
+            property.SetValue(policy, value);
+            return policy;
+        }
+
+        var halting = With(new(ExecutionPolicyMode.Halt, ExecutionAuditLevel.None));
+        var blocking = With(new(ExecutionPolicyMode.Block, ExecutionAuditLevel.All));
+
+        foreach (var stricter in new[] { halting.Stricter(blocking), blocking.Stricter(halting) })
+        {
+            Assert.AreEqual(new ExecutionRule(ExecutionPolicyMode.Halt, ExecutionAuditLevel.All), property.GetValue(stricter));
+            foreach (var other in typeof(ExecutionPolicy).GetProperties().Where(other => other.PropertyType == typeof(ExecutionRule) && other.Name != rule))
+            {
+                Assert.AreEqual(ExecutionRule.PassThrough, other.GetValue(stricter), other.Name);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void TheStricterOfAPolicyAndAPassThroughOne_IsThePolicy()
+    {
+        var policy = ExecutionPolicy.Default with { Registry = new(ExecutionPolicyMode.Block) };
+
+        Assert.AreEqual(policy, policy.Stricter(ExecutionPolicy.Default));
+        Assert.AreEqual(policy, ExecutionPolicy.Default.Stricter(policy));
+    }
+
 #pragma warning disable CS0618 // the obsolete switches, which read the policy
     [TestMethod]
     public void AProfilesAllowSwitches_SayWhatItsPolicyMakes()
