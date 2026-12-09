@@ -14,8 +14,8 @@ namespace RDCore.SDK.Extensibility.Libraries;
 /// </para>
 /// <para>
 /// A provider's calls are in <see cref="ExecutionCategory.Workspace"/>, which the execution policy never refuses, unless it says otherwise
-/// (<see cref="IExternalCallProvider.CategoryOf"/>). An exception that <see cref="Create"/> or the provider throws is an internal error of the call it was
-/// made for, and the session goes on.
+/// (<see cref="IExternalCallProvider.CategoryOf(ExternalCallRequest)"/>). An exception that <see cref="Create"/> or the provider throws is an internal
+/// error of the call it was made for, and the session goes on.
 /// </para>
 /// </remarks>
 public interface IExtensionLibraryFactory

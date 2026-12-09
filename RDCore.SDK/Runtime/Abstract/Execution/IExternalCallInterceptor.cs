@@ -166,8 +166,18 @@ public interface IExternalCallProvider
     ExecutionCategory CategoryOf(ExternalCallRequest request) => ExecutionCategory.Workspace;
 
     /// <summary>
+    /// What a call this provider runs reaches outside the program, decided by its arguments, which <paramref name="resolver"/> reads where an argument is a
+    /// variable: what the platform asks of each call of a member whose category depends on them (<see cref="CategoryDependsOnArguments"/>).
+    /// <see cref="CategoryOf(ExternalCallRequest)"/> unless the provider says otherwise.
+    /// </summary>
+    /// <param name="request">A call that <see cref="CanDispatch"/> accepts, with its arguments.</param>
+    /// <param name="resolver">The running session's symbols and their storage, as <see cref="Dispatch"/> is given them.</param>
+    ExecutionCategory CategoryOf(ExternalCallRequest request, IRuntimeSymbolResolver resolver) => CategoryOf(request);
+
+    /// <summary>
     /// Whether the category of a call of <paramref name="member"/> depends on its arguments, as a file opened for reading or for writing does, so that
-    /// <see cref="CategoryOf"/> is asked of each call rather than once for the member. <see langword="false"/> unless the provider says otherwise.
+    /// <see cref="CategoryOf(ExternalCallRequest, IRuntimeSymbolResolver)"/> is asked of each call rather than <see cref="CategoryOf(ExternalCallRequest)"/>
+    /// once for the member. <see langword="false"/> unless the provider says otherwise.
     /// </summary>
     /// <param name="member">A member whose calls this provider runs.</param>
     bool CategoryDependsOnArguments(Model.Symbols.Abstract.VBTypeMemberSymbol member) => false;
