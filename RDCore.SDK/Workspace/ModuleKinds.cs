@@ -161,16 +161,20 @@ public static class ModuleKinds
     /// <param name="document">The file's URI, its path, or its relative URI in its project.</param>
     /// <param name="source">The file's text, or <see langword="null"/> when it could not be read.</param>
     /// <param name="workspace">The workspace's options, which say whether the file may have statements outside its procedures.</param>
+    /// <param name="languageId">
+    /// The language the client says the document is written in, which decides for a document that is the source file of no language
+    /// (<see cref="SdkWorkspaceOptions.AllowsFileLevelStatements"/>); <see langword="null"/> when none is known.
+    /// </param>
     /// <returns>The blocks; none when <paramref name="source"/> is <see langword="null"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="document"/> or <paramref name="workspace"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
     /// The workspace's <see cref="SdkWorkspaceOptions.Language"/> is not the identifier of a language the platform serves.
     /// </exception>
-    public static IReadOnlyList<FileBlock> BlocksOf(string document, string? source, SdkWorkspaceOptions workspace)
+    public static IReadOnlyList<FileBlock> BlocksOf(string document, string? source, SdkWorkspaceOptions workspace, string? languageId = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(workspace);
-        return workspace.AllowsFileLevelStatements(document) ? FileBlocks.Find(source) : [];
+        return workspace.AllowsFileLevelStatements(document, languageId) ? FileBlocks.Find(source) : [];
     }
 
     /// <summary>

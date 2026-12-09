@@ -37,6 +37,22 @@ public sealed class FileLevelStatementsTests
     public void ADocument_AlwaysHasThem_OnlyWhereItsLanguageDoes(string language, string document, bool expected)
         => Assert.AreEqual(expected, new SdkWorkspaceOptions { Language = language, FileLevelStatements = true }.AlwaysHasFileLevelStatements(document));
 
+    // a document that is the source file of no language (an untitled: buffer) is written in the language its client says it is; a file is written in the
+    // language its extension says, whatever its client says.
+    [TestMethod]
+    [DataRow("untitled:Untitled-1", "vbscript", true, DisplayName = "a buffer its client says is a script")]
+    [DataRow("untitled:Untitled-1", "vba", false, DisplayName = "a buffer its client says is VBA")]
+    [DataRow("untitled:Untitled-1", "plaintext", false, DisplayName = "a buffer of a language the platform does not serve")]
+    [DataRow("untitled:Untitled-1", null, false, DisplayName = "a buffer of no known language")]
+    [DataRow("file:///c:/ws/Module1.bas", "vbscript", false, DisplayName = "a VBA module its client says is a script")]
+    [DataRow("file:///c:/ws/Backup.vbs", "vba", true, DisplayName = "a script its client says is VBA")]
+    public void ADocumentOfNoLanguagesFile_IsWrittenInTheLanguageItsClientSays(string document, string? languageId, bool expected)
+    {
+        var workspace = new SdkWorkspaceOptions { Language = "vba" };
+        Assert.AreEqual((expected, expected),
+            (workspace.AllowsFileLevelStatements(document, languageId), workspace.AlwaysHasFileLevelStatements(document, languageId)));
+    }
+
     [TestMethod]
     public void OnlyVBScript_AlwaysHasThem()
         => CollectionAssert.AreEqual(new[] { SupportedLanguages.VBScript },

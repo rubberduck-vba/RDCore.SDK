@@ -661,28 +661,42 @@ public record class SdkWorkspaceOptions
 
     /// <summary>
     /// Whether a document may have statements outside its procedures: the workspace allows them (<see cref="FileLevelStatements"/>), its language always
-    /// has them, or the document is the source file of a language that always has them (<see cref="Workspace.SupportedLanguage.HasFileLevelStatements"/>).
-    /// A module that a block of a file declares (<see cref="Workspace.RDCoreDocument.BlockUri"/>) has none: they are the file's own module's.
+    /// has them, or the document is written in a language that always has them (<see cref="Workspace.SupportedLanguage.HasFileLevelStatements"/>), as
+    /// <see cref="AlwaysHasFileLevelStatements"/> says. A module that a block of a file declares (<see cref="Workspace.RDCoreDocument.BlockUri"/>) has none:
+    /// they are the file's own module's.
     /// </summary>
     /// <param name="document">The document's URI, or its path.</param>
+    /// <param name="languageId">
+    /// The language the client says the document is written in (the <c>languageId</c> of <c>textDocument/didOpen</c>, <strong>LSP 3.17</strong>
+    /// §TextDocumentItem), or <see langword="null"/> when none is known. It decides only for a document that is the source file of no language.
+    /// </param>
     /// <returns><see langword="true"/> when its statements outside procedures are the module's own code.</returns>
     /// <exception cref="InvalidOperationException"><see cref="Language"/> is not the identifier of a language the platform serves.</exception>
-    public bool AllowsFileLevelStatements(string document)
-        => FileLevelStatements ? Workspace.RDCoreDocument.FileOf(document).Length == document.Length : AlwaysHasFileLevelStatements(document);
+    public bool AllowsFileLevelStatements(string document, string? languageId = null)
+        => FileLevelStatements ? Workspace.RDCoreDocument.FileOf(document).Length == document.Length : AlwaysHasFileLevelStatements(document, languageId);
 
     /// <summary>
     /// Whether a document has statements outside its procedures whatever <see cref="FileLevelStatements"/> says: its language always has them, or the
-    /// document is the source file of a language that always has them (<see cref="Workspace.SupportedLanguage.HasFileLevelStatements"/>), as a
-    /// <c>.vbs</c> is. Such a document is a script even when it writes no such statement. A module that a block of a file declares
-    /// (<see cref="Workspace.RDCoreDocument.BlockUri"/>) has none.
+    /// document is written in a language that always has them (<see cref="Workspace.SupportedLanguage.HasFileLevelStatements"/>). Such a document is a
+    /// script even when it writes no such statement. A module that a block of a file declares (<see cref="Workspace.RDCoreDocument.BlockUri"/>) has none.
     /// </summary>
+    /// <remarks>
+    /// A document is written in the language its file's extension says, as a <c>.vbs</c> is a script in a workspace of any language. A document that is the
+    /// source file of no language, as an <c>untitled:</c> buffer is, is written in the language its client says (<paramref name="languageId"/>).
+    /// </remarks>
     /// <param name="document">The document's URI, or its path.</param>
+    /// <param name="languageId">
+    /// The language the client says the document is written in (the <c>languageId</c> of <c>textDocument/didOpen</c>, <strong>LSP 3.17</strong>
+    /// §TextDocumentItem), or <see langword="null"/> when none is known. It decides only for a document that is the source file of no language.
+    /// </param>
     /// <returns><see langword="true"/> when the document has them in a workspace with the setting off.</returns>
     /// <exception cref="InvalidOperationException"><see cref="Language"/> is not the identifier of a language the platform serves.</exception>
-    public bool AlwaysHasFileLevelStatements(string document)
+    public bool AlwaysHasFileLevelStatements(string document, string? languageId = null)
         => Workspace.RDCoreDocument.FileOf(document).Length == document.Length
             && (SupportedLanguage.HasFileLevelStatements
-                || Workspace.SupportedLanguages.All.Any(language => language.HasFileLevelStatements && language.IsSourceFile(document)));
+                || (Workspace.SupportedLanguages.All.Any(language => language.IsSourceFile(document))
+                    ? Workspace.SupportedLanguages.All.Any(language => language.HasFileLevelStatements && language.IsSourceFile(document))
+                    : Workspace.SupportedLanguages.TryGet(languageId, out var said) && said.HasFileLevelStatements));
 
     /// <summary>
     /// The conditional-compilation constants that the <c>--define</c> arguments define (<see cref="SdkAppCommandLineArgs.Define"/>), by name: each value

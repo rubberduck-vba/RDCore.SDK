@@ -188,6 +188,16 @@ public sealed class ModuleKindsTests
         => CollectionAssert.AreEqual(hasBlocks ? new[] { "Account", "Logger" } : Array.Empty<string>(),
             ModuleKinds.BlocksOf(document, BackupWithBlocks, new SdkWorkspaceOptions { FileLevelStatements = setting }).Select(block => block.Name).ToArray());
 
+    // a buffer's blocks by the language its client says it is written in: one that is the source file of no language (an untitled: buffer) has the blocks
+    // of a script only when its client says it is one.
+    [TestMethod]
+    [DataRow("vbscript", true, DisplayName = "a buffer its client says is a script")]
+    [DataRow("vba", false, DisplayName = "a buffer its client says is VBA")]
+    [DataRow(null, false, DisplayName = "a buffer of no known language")]
+    public void ABuffersBlocks_AreFound_WhenItsClientSaysItIsAScript(string? languageId, bool hasBlocks)
+        => CollectionAssert.AreEqual(hasBlocks ? new[] { "Account", "Logger" } : Array.Empty<string>(),
+            ModuleKinds.BlocksOf("Untitled-1", BackupWithBlocks, new SdkWorkspaceOptions(), languageId).Select(block => block.Name).ToArray());
+
     private const string BackupWithBlocks = "Attribute VB_Name = \"Backup\"\r\nClass Account\r\nEnd Class\r\nModule Logger\r\nEnd Module\r\n";
 
     [TestMethod]
