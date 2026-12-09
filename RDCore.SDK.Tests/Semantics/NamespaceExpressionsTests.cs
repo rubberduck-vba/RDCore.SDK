@@ -44,7 +44,8 @@ public sealed class NamespaceExpressionsTests
     private static readonly VBLocalVariableSymbol Variable = new(Root, Scope, "counter", ScopeKind.Local, Range, Range);
     private static readonly VBLocalVariableSymbol Count = new(LibraryRoot, Scope, "Count", ScopeKind.Local, Range, Range);
 
-    // the enclosing project, a referenced project of it with a module, a module that declares a member and a class; Counter is a local variable.
+    // the enclosing project, a referenced project of it with a module, a module that declares a member, and a class of a library; Counter is a local
+    // variable.
     private static ISymbolResolver Resolver()
     {
         var resolver = Substitute.For<ISymbolResolver>();
