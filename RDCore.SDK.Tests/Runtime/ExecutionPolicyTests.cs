@@ -1,3 +1,4 @@
+using System.Reflection;
 using RDCore.SDK.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Server.Configuration;
@@ -152,9 +153,10 @@ public sealed class ExecutionPolicyTests
     }
 
     // every rule the policy has, FileIO's included: a rule added later is covered without a row of its own.
-    public static IEnumerable<object[]> Rules
-        => typeof(ExecutionPolicy).GetProperties().Where(property => property.PropertyType == typeof(ExecutionRule) && property.CanWrite)
-            .Select(property => new object[] { property.Name });
+    private static IEnumerable<PropertyInfo> RuleProperties
+        => typeof(ExecutionPolicy).GetProperties().Where(property => property.PropertyType == typeof(ExecutionRule) && property.CanWrite);
+
+    public static IEnumerable<object[]> Rules => RuleProperties.Select(property => new object[] { property.Name });
 
     // one policy halts the calls and records none, the other blocks them and records all: the stricter of the two halts and records all, whichever asks,
     // and leaves every other rule as both have it.
@@ -176,7 +178,7 @@ public sealed class ExecutionPolicyTests
         foreach (var stricter in new[] { halting.Stricter(blocking), blocking.Stricter(halting) })
         {
             Assert.AreEqual(new ExecutionRule(ExecutionPolicyMode.Halt, ExecutionAuditLevel.All), property.GetValue(stricter));
-            foreach (var other in typeof(ExecutionPolicy).GetProperties().Where(other => other.PropertyType == typeof(ExecutionRule) && other.Name != rule))
+            foreach (var other in RuleProperties.Where(other => other.Name != rule))
             {
                 Assert.AreEqual(ExecutionRule.PassThrough, other.GetValue(stricter), other.Name);
             }
