@@ -31,15 +31,13 @@ public sealed class ScratchWorkspace : IDisposable
         Root = root;
     }
 
-    /// <summary>The full path of the workspace's folder: the workspace root the platform is started on.</summary>
+    /// <summary>
+    /// The full path of the workspace's folder: the workspace root the platform is started on.
+    /// </summary>
     public string Root { get; }
 
-    /// <summary>
-    /// The folder the scratch workspaces are made in, one for each process: <c>RDCore/scratch</c> under the temporary folder.
-    /// </summary>
-    /// <param name="fileSystem">The file system whose temporary folder it is under.</param>
-    /// <returns>Its full path, with no separator at its end.</returns>
-    public static string Folder(IFileSystem fileSystem)
+    // the folder the scratch workspaces are made in, one for each process: RDCore/scratch under the temporary folder, with no separator at its end.
+    internal static string Folder(IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
         return fileSystem.Path.TrimEndingDirectorySeparator(
@@ -51,7 +49,7 @@ public sealed class ScratchWorkspace : IDisposable
     /// </summary>
     /// <param name="fileSystem">The file system the folder is on.</param>
     /// <param name="root">The folder's path.</param>
-    /// <returns><see langword="true"/> when the folder is directly under <see cref="Folder"/>.</returns>
+    /// <returns><see langword="true"/> when the folder is directly under <c>RDCore/scratch</c> in the temporary folder.</returns>
     public static bool Is(IFileSystem fileSystem, string root)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);

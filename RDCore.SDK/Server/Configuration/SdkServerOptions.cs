@@ -614,7 +614,7 @@ public record class SdkWorkspaceOptions
     /// </summary>
     /// <remarks>
     /// This setting is for <strong>client applications</strong>. The workspace location a LSP server application should work with should be supplied by a command-line argument <em>or</em> as a parameter in the <c>Initialize</c> request.<br/>
-    /// ⚠️ If a workspace <c>Uri</c> is not supplied, a server application should exit with an error code.
+    /// 👉 A server that is given none, or an empty one, is started on a scratch workspace of its own (<see cref="Workspace.ScratchWorkspace"/>).
     /// </remarks>
     public string WorkspaceUri { get; set; } = _defaultWorkspaceUri;
 
