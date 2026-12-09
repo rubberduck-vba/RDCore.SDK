@@ -40,8 +40,9 @@ public sealed class NamespaceExpressionsTests
     private static readonly VBStandardModuleSymbol OtherModule = new(LibraryRoot, StaticSymbol.GlobalUri, "Module");
     private static readonly VBStandardModuleSymbol Strings = new(LibraryRoot, StaticSymbol.GlobalUri, "Strings");
     private static readonly VBClassModuleSymbol LibraryClass = new(LibraryRoot, LibraryRoot, "Collection");
-    private static readonly VBLocalVariableSymbol Variable = new(Root, Scope, "counter", ScopeKind.Local, new SourceRange(0, 0, 0, 1), new SourceRange(0, 0, 0, 1));
-    private static readonly VBLocalVariableSymbol Count = new(LibraryRoot, Scope, "Count", ScopeKind.Local, new SourceRange(0, 0, 0, 1), new SourceRange(0, 0, 0, 1));
+    private static readonly SourceRange Range = new(0, 0, 0, 1);
+    private static readonly VBLocalVariableSymbol Variable = new(Root, Scope, "counter", ScopeKind.Local, Range, Range);
+    private static readonly VBLocalVariableSymbol Count = new(LibraryRoot, Scope, "Count", ScopeKind.Local, Range, Range);
 
     // the enclosing project, a referenced project of it with a module, a module that declares a member and a class; Counter is a local variable.
     private static ISymbolResolver Resolver()
