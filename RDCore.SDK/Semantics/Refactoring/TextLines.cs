@@ -220,8 +220,8 @@ public sealed partial class TextLines
     /// carriage return). A character that is not a line end here and is one elsewhere, as U+2028, is blanked like any other.
     /// </returns>
     /// <remarks>
-    /// <strong>MS-VBAL §3.4</strong>: conditional compilation is applied to the lines, before the syntax. The blanked lines of an excluded branch are no
-    /// code of the module, and the lines of its directives are none either, whereas every line, and so every position, stays where it is.
+    /// <strong>MS-VBAL §3.4</strong>: conditional compilation is applied to the lines, before the syntax. The blanked lines of an excluded branch are not
+    /// code of the module, nor are the lines of its directives, and every line, and so every position, stays where it is.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="ranges"/> is <see langword="null"/>.</exception>
     public static string Blank(string text, IEnumerable<SourceRange> ranges)

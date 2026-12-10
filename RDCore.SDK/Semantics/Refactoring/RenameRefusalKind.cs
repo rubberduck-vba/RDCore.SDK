@@ -109,7 +109,7 @@ public enum RenameRefusalKind
 
     /// <summary>
     /// A block of a module the refactoring reads or edits is split across a <c>#If</c> branch (MS-VBAL §3.4): the module is read from its live lines, and
-    /// the editor still reads every branch as one text until its next version, so the names the refactoring finds in that module could be the wrong ones.
+    /// the editor reads every branch as one text, so the names the refactoring finds in that module could be the wrong ones.
     /// </summary>
     SplitBlock,
 }

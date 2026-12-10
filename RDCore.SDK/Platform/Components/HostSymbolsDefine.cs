@@ -323,7 +323,7 @@ public record class DeadBranchesResult
 {
     /// <summary>
     /// Whether the host has composed the session the directives are evaluated in. A host that has not composed it has no constants to evaluate them with: it
-    /// answers <see langword="false"/>, which is no answer that every branch is live.
+    /// answers <see langword="false"/>, which does not say that every branch is live.
     /// </summary>
     public bool Composed { get; init; }
 
