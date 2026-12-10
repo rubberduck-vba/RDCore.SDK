@@ -68,7 +68,7 @@ public sealed class TextLinesTests
     public void Apply_RefusesEditsThatOverlap()
         => Assert.ThrowsExactly<ArgumentException>(() => TextLines.Apply(Text, [Edit(Range(1, 4, 1, 9), "a"), Edit(Range(1, 8, 1, 13), "b")]));
 
-    // MS-VBAL §3.4: the lines of an excluded branch are no code; every position of what is left stays where it was.
+    // MS-VBAL §3.4: the lines of an excluded branch are not code; every position of what is left stays where it is.
     [TestMethod]
     public void Blank_IsASpaceForEachCharacterOfARange_InsideALine()
         => Assert.AreEqual("a\r\n  d\r\ne", TextLines.Blank("a\r\nbcd\r\ne", [Range(1, 0, 1, 2)]));
