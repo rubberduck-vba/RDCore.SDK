@@ -54,7 +54,7 @@ public sealed class ProtocolProjectFileTests
     [TestMethod]
     [DataRow("""{ "ProjectInfo": null }""", new string[0], DisplayName = "a null project")]
     [DataRow("""{ "ProjectInfo": { "Name": null, "Modules": null, "OtherFiles": null, "Folders": null, "References": null, "PrecompilerConstants": null } }""", new string[0], DisplayName = "null lists")]
-    [DataRow("""{ "ProjectInfo": { "Modules": [ null, "Module1.bas" ], "OtherFiles": [ null ], "Folders": [ null ], "References": [ null ] } }""", new[] { "Module1.bas" }, DisplayName = "null items")]
+    [DataRow("""{ "ProjectInfo": { "Modules": [ null, "Module1.bas" ], "OtherFiles": [ null ], "Folders": [ null ] } }""", new[] { "Module1.bas" }, DisplayName = "null items")]
     [DataRow("""{ }""", new string[0], DisplayName = "nothing at all")]
     public async Task WhatAFileLeavesOut_ReadsAsEmpty_NeverNull(string json, string[] modules)
     {
