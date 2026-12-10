@@ -118,16 +118,16 @@ public sealed class ExecutionPolicyRulesTests
     }
 
     [TestMethod]
-    [DataRow("LibraryImports", "!VirtualAlloc", ExecutionPolicyIssueKind.BadKey)]
-    [DataRow("LibraryImports", "kernel32!", ExecutionPolicyIssueKind.BadKey)]
-    [DataRow("Automation", "Excel.", ExecutionPolicyIssueKind.BadKey)]
-    [DataRow("ProcessLaunch", "notepad", ExecutionPolicyIssueKind.NoTargets)]
-    [DataRow("FileIO", "kernel32", ExecutionPolicyIssueKind.NoTargets)]
-    public void ARuleWhoseKeyNamesNoTarget_IsReported_AndIgnored(string category, string key, ExecutionPolicyIssueKind kind)
+    [DataRow("LibraryImports", "!VirtualAlloc", "BadKey")]
+    [DataRow("LibraryImports", "kernel32!", "BadKey")]
+    [DataRow("Automation", "Excel.", "BadKey")]
+    [DataRow("ProcessLaunch", "notepad", "NoTargets")]
+    [DataRow("FileIO", "kernel32", "NoTargets")]
+    public void ARuleWhoseKeyNamesNoTarget_IsReported_AndIgnored(string category, string key, string kind)
     {
         var (policy, issues) = Bound($$"""{ "{{category}}": { "Rules": { "{{key}}": { "Mode": "Halt" } } } }""");
 
-        Assert.AreEqual(kind, issues.Single().Kind);
+        Assert.AreEqual(kind, issues.Single().Kind.ToString());
         Assert.IsTrue(policy.IsPassThrough, "nothing is kept of the rule");
     }
 

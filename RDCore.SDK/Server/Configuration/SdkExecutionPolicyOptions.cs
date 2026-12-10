@@ -77,7 +77,7 @@ public record class SdkExecutionPolicyOptions
     /// </para>
     /// <para>
     /// The rules are kept canonical (<see cref="ExecutionTarget"/>): two keys that name one library, such as <c>kernel32</c> and <c>kernel32.dll</c>, are
-    /// one rule, the stricter of the two, and the second is reported (<see cref="ExecutionPolicyIssueKind.SameTarget"/>).
+    /// one rule, the stricter of the two, and the second is reported as naming the same target.
     /// </para>
     /// </remarks>
     /// <param name="issues">The rules that are wrong, in the order of their categories; within a category, first those whose key or fields are wrong or
@@ -163,7 +163,7 @@ public record class SdkExecutionPolicyOptions
 
             if (named.FirstOrDefault(other => other.Target == target) is { Key: { } same })
             {
-                found.Add(new(name, key, ExecutionPolicyIssueKind.SameTarget, SameAs: same));
+                found.Add(new(name, key, ExecutionPolicyIssueKind.SameTarget, sameAs: same));
             }
 
             named.Add((key, target, child));
@@ -274,7 +274,7 @@ public record class SdkExecutionChildRuleOptions
 
     /// <summary>
     /// Rules under this one, which are not read: the rules of libraries and members are one level under their category. Bound only so that they are
-    /// reported (<see cref="ExecutionPolicyIssueKind.NestedRules"/>), rather than dropped with nothing said.
+    /// reported as nested rules, rather than dropped with nothing said.
     /// </summary>
     public Dictionary<string, SdkExecutionChildRuleOptions>? Rules { get; set; }
 }

@@ -1,58 +1,64 @@
 namespace RDCore.SDK.Runtime;
 
-/// <summary>
-/// What is wrong with a rule of a library or member in the execution policy's settings: each kind says what is done with the rule
-/// (<see cref="Server.Configuration.SdkExecutionPolicyOptions.ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/>).
-/// </summary>
-public enum ExecutionPolicyIssueKind
+// what is wrong with a rule of a library or member in the execution policy's settings; each kind says what is done with the rule.
+internal enum ExecutionPolicyIssueKind
 {
-    /// <summary>
-    /// The rule is less strict than the rule it is under, in its mode or in what the audit log records: the rule it is under applies.
-    /// </summary>
+    // less strict than the rule it is under, in its mode or in what the audit log records: the rule it is under applies.
     LessStrict,
 
-    /// <summary>
-    /// The key names no library, or an empty member.
-    /// </summary>
+    // the key names no library, or an empty member.
     BadKey,
 
-    /// <summary>
-    /// The rule is in a category whose calls name no library or member (any but <see cref="ExecutionCategory.LibraryImports"/> and
-    /// <see cref="ExecutionCategory.Automation"/>), or in <c>FileIO</c>.
-    /// </summary>
+    // in a category whose calls name no library or member (any but LibraryImports and Automation), or in FileIO.
     NoTargets,
 
-    /// <summary>
-    /// The rule has rules of its own, which are ignored: the rules of libraries and members are one level under their category. The rule itself applies.
-    /// </summary>
+    // the rule has rules of its own, which are ignored: the rules of libraries and members are one level under their category. The rule itself applies.
     NestedRules,
 
-    /// <summary>
-    /// The rule names the same library or member as another key (<c>kernel32</c> and <c>kernel32.dll</c>): the two are one rule, the stricter of the two.
-    /// </summary>
+    // the rule names the same library or member as another key (kernel32 and kernel32.dll): the two are one rule, the stricter of the two.
     SameTarget,
 
-    /// <summary>
-    /// The rule sets neither <c>Mode</c> nor <c>Audit</c>, and is ignored: a field misspelt, or a key holding a <c>:</c>, which the settings read as a
-    /// level, so that <c>C:\Windows\System32\kernel32.dll</c> is the key <c>C</c> with nothing set. A key cannot hold a drive-letter path.
-    /// </summary>
+    // the rule sets neither Mode nor Audit, and is ignored: a field misspelt, or a key holding a ':', which the settings read as a level, so that
+    // C:\Windows\System32\kernel32.dll is the key C with nothing set.
     NothingSet,
 }
 
 /// <summary>
 /// A rule of the execution policy's settings that is wrong, and what is done with it: what a component logs as a warning where it reads the settings.
 /// </summary>
-/// <param name="Category">The category's name as the settings write it (<c>LibraryImports</c>, <c>FileIO</c>).</param>
-/// <param name="Key">The rule's key, as the settings write it.</param>
-/// <param name="Kind">What is wrong with the rule.</param>
-/// <param name="Rule">The rule, with what it leaves out taken from the rule it is under, for <see cref="ExecutionPolicyIssueKind.LessStrict"/>.</param>
-/// <param name="Parent">The rule it is under, for <see cref="ExecutionPolicyIssueKind.LessStrict"/>.</param>
-/// <param name="ParentKey">The key of the rule it is under, or <see langword="null"/> for the category's own rule.</param>
-/// <param name="SameAs">The other key that names the same library or member, for <see cref="ExecutionPolicyIssueKind.SameTarget"/>.</param>
-public sealed record class ExecutionPolicyIssue(
-    string Category, string Key, ExecutionPolicyIssueKind Kind, ExecutionRule? Rule = null, ExecutionRule? Parent = null, string? ParentKey = null,
-    string? SameAs = null)
+public sealed class ExecutionPolicyIssue
 {
+    internal ExecutionPolicyIssue(string category, string key, ExecutionPolicyIssueKind kind, ExecutionRule? rule = null, ExecutionRule? parent = null,
+        string? parentKey = null, string? sameAs = null)
+    {
+        Category = category;
+        Key = key;
+        Kind = kind;
+        Rule = rule;
+        Parent = parent;
+        ParentKey = parentKey;
+        SameAs = sameAs;
+    }
+
+    // the category's name as the settings write it (LibraryImports, FileIO).
+    internal string Category { get; }
+
+    // the rule's key, as the settings write it.
+    internal string Key { get; }
+
+    internal ExecutionPolicyIssueKind Kind { get; }
+
+    // for LessStrict: the rule, with what it leaves out taken from the rule it is under, and the rule it is under.
+    internal ExecutionRule? Rule { get; }
+
+    internal ExecutionRule? Parent { get; }
+
+    // the key of the rule it is under, or null for the category's own rule.
+    internal string? ParentKey { get; }
+
+    // for SameTarget: the other key that names the same library or member.
+    internal string? SameAs { get; }
+
     /// <summary>
     /// The issue as one line of a log, in English: the warning a component logs, and a built program writes to its error output.
     /// </summary>
