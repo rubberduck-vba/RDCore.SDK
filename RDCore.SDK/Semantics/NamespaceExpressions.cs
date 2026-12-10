@@ -43,15 +43,37 @@ public static class NamespaceExpressions
                     ? named
                     : null;
 
-            case MemberAccessExpressionNode { Owner: { } owner } access when resolver.NamespaceOf(owner, scope) is { } parent:
-                return resolver.ResolveMember(parent, access.Member, scope).Symbol is { } member && IsNamespace(member)
-                    ? member
-                    : null;
+            case MemberAccessExpressionNode { Owner: { } owner } access:
+                return resolver.NamespaceOf(access, resolver.NamespaceOf(owner, scope), scope);
 
             default:
                 return null;
         }
     }
+
+    /// <summary>
+    /// The project or procedural module a member access names, given the namespace its owner names: one step of
+    /// <see cref="NamespaceOf(ISymbolResolver, ExpressionNode, Uri)"/>, for a caller that already has the owner's answer.
+    /// </summary>
+    /// <remarks>
+    /// <strong>MS-VBAL §5.6.12</strong>: the member of a project is a procedural module of it or, when the project is the
+    /// enclosing one, a referenced project as well, so <c>Enclosing.OtherProject.Module</c> is a chain of three namespaces
+    /// and its depth is not bounded by two. A caller that binds a chain from its root carries each owner's answer to the member
+    /// access written on it, and resolves one member per level; asking <see cref="NamespaceOf(ISymbolResolver, ExpressionNode, Uri)"/>
+    /// of every level resolves the whole chain below it again each time.
+    /// </remarks>
+    /// <param name="resolver">The resolver names are bound by.</param>
+    /// <param name="access">The member access to classify.</param>
+    /// <param name="ownerNamespace">What the owner of <paramref name="access"/> names, or <see langword="null"/> when it names none.</param>
+    /// <param name="scope">The <see cref="Uri"/> of the symbol the expression is written in.</param>
+    /// <returns>
+    /// The <see cref="VBProjectSymbol"/> or <see cref="VBStandardModuleSymbol"/> the member names, or <see langword="null"/>
+    /// when <paramref name="ownerNamespace"/> is <see langword="null"/> or the member is not a namespace.
+    /// </returns>
+    public static Symbol? NamespaceOf(this ISymbolResolver resolver, MemberAccessExpressionNode access, Symbol? ownerNamespace, Uri scope)
+        => ownerNamespace is not null && resolver.ResolveMember(ownerNamespace, access.Member, scope).Symbol is { } member && IsNamespace(member)
+            ? member
+            : null;
 
     /// <summary>
     /// Whether <paramref name="symbol"/> is a namespace: a project, or a procedural module.
