@@ -80,8 +80,9 @@ public record class SdkExecutionPolicyOptions
     /// one rule, the stricter of the two, and the second is reported (<see cref="ExecutionPolicyIssueKind.SameTarget"/>).
     /// </para>
     /// </remarks>
-    /// <param name="issues">The rules that are wrong, in the order of their categories; within a category, first those whose key or fields are wrong, in
-    /// the order of their keys, then those less strict than the rule they are under, shortest keys first. Empty when nothing is wrong.</param>
+    /// <param name="issues">The rules that are wrong, in the order of their categories; within a category, first those whose key or fields are wrong or
+    /// that name the same target as another key, in the ordinal order of their keys, then those less strict than the rule they are under, a library before
+    /// its members and a member before the ones under it. Empty when nothing is wrong.</param>
     /// <returns>The policy.</returns>
     public ExecutionPolicy ToPolicy(out IReadOnlyList<ExecutionPolicyIssue> issues)
     {
@@ -122,7 +123,8 @@ public record class SdkExecutionPolicyOptions
         };
     }
 
-    // the rules a category keeps for its libraries and members, shortest keys first, so that the rule a key is under is settled before it is checked.
+    // the rules a category keeps for its libraries and members, a library before its members and a member before the ones under it, so that the rule a
+    // key is under is settled before it is checked.
     private static ImmutableDictionary<string, ExecutionLibraryRules>? RulesOf(
         string name, ExecutionCategory? category, SdkExecutionRuleOptions options, List<ExecutionPolicyIssue> found)
     {

@@ -291,9 +291,8 @@ public sealed record class ExecutionPolicy
     /// <summary>
     /// The rule of a call of <paramref name="category"/>: the strictest (<see cref="ExecutionRule.Stricter"/>) of the category's rule and of every rule of
     /// its libraries and members (<see cref="Server.Configuration.SdkExecutionRuleOptions.Rules"/>) that matches the call's target or its other name: the
-    /// library's, and the member's. For
-    /// <see cref="ExecutionCategory.Automation"/>, a member is also matched by the rule of each of its parts before a <c>.</c>:
-    /// <c>application.16</c> by <c>application</c>.
+    /// library's, and the member's. For <see cref="ExecutionCategory.Automation"/>, a member is also matched by the rule of each of its parts before a
+    /// <c>.</c>: <c>application.16</c> by <c>application</c>.
     /// </summary>
     /// <param name="category">The call's category.</param>
     /// <param name="target">The call's target (<see cref="ExecutionTarget.Of(Abstract.Execution.ExternalCallRequest, out ExecutionTarget?)"/>), or
