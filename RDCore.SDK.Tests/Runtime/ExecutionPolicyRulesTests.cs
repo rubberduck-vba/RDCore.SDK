@@ -295,7 +295,7 @@ public sealed class ExecutionPolicyRulesTests
         Assert.AreEqual((creation, createdAlso), (call, calledAlso));
         policy.RuleFor(ExecutionCategory.Automation, creation, createdAlso, out var key);
         Assert.AreEqual("iwshruntimelibrary.wshshell", key);
-        Assert.IsNull(ExecutionTarget.Of(ExternalCallRequest.ForObject(new ExternalObjectRequest(ExternalObjectSource.Get, null, "book.xlsx")), out _),
+        Assert.IsNull(ExecutionTarget.Of(ExternalCallRequest.ForObject(new ExternalObjectRequest(ExternalObjectSource.File, null, "book.xlsx")), out _),
             "a GetObject by its path names no class");
     }
 
