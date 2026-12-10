@@ -8,7 +8,7 @@ namespace RDCore.Tests.Runtime;
 
 /// <summary>
 /// The directives the code that runs is executed under (<see cref="ICallStack.Directives"/>): its current frame's, unless the stack runs an activation
-/// without a frame; and the comparison mode of the session (<strong>MS-VBAL §5.2.1.1</strong>), read of them.
+/// without a frame; and the comparison mode of the session (<strong>MS-VBAL §5.2.1.1</strong>), read from them.
 /// </summary>
 [TestClass]
 public sealed class CallStackDirectivesTests
@@ -78,7 +78,7 @@ public sealed class CallStackDirectivesTests
     [TestMethod]
     [DataRow(OptionCompare.Binary, OptionCompare.Text)]
     [DataRow(OptionCompare.Text, OptionCompare.Binary)]
-    public void TheCompareMode_IsTheModesOfTheActivationTheStackRuns(OptionCompare framed, OptionCompare running)
+    public void TheCompareMode_IsTheModeOfTheActivationTheStackRuns(OptionCompare framed, OptionCompare running)
     {
         ICallStack stack = new RunningStack(new ModuleDirectives(Compare: running));
         _ = stack.TryPush(FrameIn(framed));
