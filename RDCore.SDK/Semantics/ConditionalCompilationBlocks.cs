@@ -1,3 +1,4 @@
+using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Source;
@@ -270,6 +271,59 @@ public sealed class ConditionalCompilationBlocks
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The ranges of the directives of a module (<strong>MS-VBAL §3.4</strong>): each conditional block's range outside the bodies of its branches (the
+    /// <c>#If</c>, <c>#ElseIf</c> and <c>#Else</c> lines and the <c>#End If</c>), and each <c>#Const</c>, nested blocks included. A stray directive has
+    /// no node and is in none of them. The text of a module with these ranges blanked is read as the compiler reads it once the branches that are not
+    /// live are blanked as well.
+    /// </summary>
+    /// <param name="precompilerTrivia">The module's <c>ModuleParseResult.PrecompilerTrivia</c>.</param>
+    /// <returns>The ranges, none when the module has no directive.</returns>
+    public static IReadOnlyList<SourceRange> DirectiveRangesOf(ImmutableArray<SyntaxNode> precompilerTrivia)
+    {
+        var ranges = new List<SourceRange>();
+        if (!precompilerTrivia.IsDefaultOrEmpty)
+        {
+            foreach (var node in precompilerTrivia)
+            {
+                DirectivesIn(node, ranges);
+            }
+        }
+
+        return ranges;
+    }
+
+    private static void DirectivesIn(SyntaxNode node, List<SourceRange> ranges)
+    {
+        switch (node)
+        {
+            case PrecompilerConstantDeclarationNode constant:
+                ranges.Add(constant.SourceLocation.Range);
+                break;
+            case PrecompilerIfBlockStatementNode block:
+                var at = block.SourceLocation.Range.Start;
+                foreach (var (_, body) in BranchBodies(block).OrderBy(each => each.Body.SourceLocation.Range.Start))
+                {
+                    ranges.Add(new SourceRange(at, body.SourceLocation.Range.Start));
+                    at = body.SourceLocation.Range.End;
+                    foreach (var child in body.Children)
+                    {
+                        DirectivesIn(child, ranges);
+                    }
+                }
+
+                ranges.Add(new SourceRange(at, block.SourceLocation.Range.End));
+                break;
+            case PrecompilerTriviaNode trivia:
+                foreach (var child in trivia.Children)
+                {
+                    DirectivesIn(child, ranges);
+                }
+
+                break;
+        }
     }
 
     // the branch that holds all of a location, in its file; none when no branch does.
