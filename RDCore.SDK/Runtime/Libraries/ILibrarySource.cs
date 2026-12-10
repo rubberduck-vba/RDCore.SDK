@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Abstractions;
 
 namespace RDCore.SDK.Runtime.Libraries;
@@ -115,6 +116,10 @@ public interface ILibrarySource
 /// stem of its file (<c>DAO.dao2535.json</c>): a library's name is an identifier, so the first <c>.</c> of a file's name ends it, and the qualifier only keeps
 /// the files apart. Which of them a reference means is what their content says they were made from (<see cref="LibraryOrigin"/>).
 /// </para>
+/// <para>
+/// A file is read and parsed the first time its library is asked for, and read again only when its last write time or its length has changed since: one
+/// instance serves every lookup of a library from that one reading, and a library regenerated while the platform runs is read again.
+/// </para>
 /// </remarks>
 /// <param name="fileSystem">The file system the folder is read from.</param>
 /// <param name="directory">The folder.</param>
@@ -165,18 +170,34 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
             ? []
             : [.. Files().Where(path => string.Equals(LibraryNameOf(path), name, StringComparison.OrdinalIgnoreCase)).Select(path => Read(path, name))];
 
+    // each file's description as last read, with the write time and length the file had then.
+    private readonly ConcurrentDictionary<string, (DateTime WrittenUtc, long Length, LibraryDescription Description)> _read = new(StringComparer.Ordinal);
+
     private IEnumerable<string> Files() => fileSystem.Directory.Exists(directory) ? fileSystem.Directory.EnumerateFiles(directory, "*" + Extension) : [];
 
     private LibraryDescription Read(string file, string name)
     {
+        // a description is read once, and again only when its file was written since (a library regenerated while the platform runs); a file that cannot
+        // be read is read again each time it is asked for.
+        var info = fileSystem.FileInfo.New(file);
+        var (writtenUtc, length) = (info.LastWriteTimeUtc, info.Length);
         LibraryDescription description;
-        try
+        if (_read.TryGetValue(file, out var read) && read.WrittenUtc == writtenUtc && read.Length == length)
         {
-            description = LibraryJson.Read(fileSystem.File.ReadAllText(file));
+            description = read.Description;
         }
-        catch (InvalidDataException exception)
+        else
         {
-            throw new InvalidDataException($"{fileSystem.Path.GetFileName(file)}: {exception.Message}", exception);
+            try
+            {
+                description = LibraryJson.Read(fileSystem.File.ReadAllText(file));
+            }
+            catch (InvalidDataException exception)
+            {
+                throw new InvalidDataException($"{fileSystem.Path.GetFileName(file)}: {exception.Message}", exception);
+            }
+
+            _read[file] = (writtenUtc, length, description);
         }
 
         // a file is the library its content says it is: one that is named for another is a copy that was not renamed, and is not either.
