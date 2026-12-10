@@ -117,7 +117,7 @@ public sealed class WorkspaceSettingsFolderTests
     // ---- the language a client names in the same initialize ----
 
     // a server learns its workspace and its language in one initialize request. Moving to the folder the client opened sets every setting a workspace may
-    // set to that folder's value, the language among them; the language the client named is still the workspace's, as it is when the folder does not move.
+    // set to that folder's value, the language among them; the language the client named is the workspace's, as it is when the folder does not move.
     [TestMethod]
     [DataRow(true, DisplayName = "the client opened another folder")]
     [DataRow(false, DisplayName = "the client opened the folder the server was started on")]
