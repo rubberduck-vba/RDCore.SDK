@@ -4,7 +4,7 @@
     <!-- the single version source of this repository: its package and assemblies; a release tag must equal v<VersionPrefix>[-suffix], the suffix passed as -p:VersionSuffix. -->
     <VersionPrefix>0.3.3</VersionPrefix>
     <!-- the RDCore.SDK.Protocols package the SDK depends on, a version of its own that is tagged first; a build may name another one, a local pack say. -->
-    <RDCoreSdkProtocolsVersion Condition="'$(RDCoreSdkProtocolsVersion)' == ''">0.3.1-alpha</RDCoreSdkProtocolsVersion>
+    <RDCoreSdkProtocolsVersion Condition="'$(RDCoreSdkProtocolsVersion)' == ''">0.3.2-alpha</RDCoreSdkProtocolsVersion>
   </PropertyGroup>
 
   <!-- what the package of this repository says about itself on nuget.org. -->
