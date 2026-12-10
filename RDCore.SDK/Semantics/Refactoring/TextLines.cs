@@ -206,6 +206,48 @@ public sealed partial class TextLines
         return new(result, [.. offsets.Select(offset => new SourceRange(written.PositionOf(offset.Start), written.PositionOf(offset.End)))]);
     }
 
+    /// <summary>
+    /// The text with the characters of some ranges blank: each character of a range that does not end a line is a space, and every line end stays as it is.
+    /// What is left of the text is where it was, so that a position of the text is the same position of the blanked text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="ranges">
+    /// The ranges to blank, in any order, and overlapping or not: a range that runs past the end of its line, or of the text, ends there. A position of a line
+    /// the text does not have is the end of the text.
+    /// </param>
+    /// <returns>
+    /// The text, as long as it was, with a space for each character of the ranges that is not a line end (a carriage return and a line feed, a line feed, or a
+    /// carriage return). A character that is not a line end here and is one elsewhere, as U+2028, is blanked like any other.
+    /// </returns>
+    /// <remarks>
+    /// <strong>MS-VBAL §3.4</strong>: conditional compilation is applied to the lines, before the syntax. The blanked lines of an excluded branch are no
+    /// code of the module, and the lines of its directives are none either, whereas every line, and so every position, stays where it is.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="ranges"/> is <see langword="null"/>.</exception>
+    public static string Blank(string text, IEnumerable<SourceRange> ranges)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(ranges);
+        var lines = Of(text);
+        var characters = text.ToCharArray();
+        foreach (var range in ranges)
+        {
+            for (var offset = lines.Clamped(range.Start); offset < lines.Clamped(range.End); offset++)
+            {
+                if (characters[offset] is not ('\r' or '\n'))
+                {
+                    characters[offset] = ' ';
+                }
+            }
+        }
+
+        return new string(characters);
+    }
+
+    // the offset of a position, kept within the text and its line: past the last line is the end of the text, past the end of a line is its end.
+    private int Clamped(SourcePosition position)
+        => position.Line >= Count ? _text.Length : _starts[position.Line] + Math.Min(position.Character, _lengths[position.Line]);
+
     // the text with edits made; where each edit's text is written goes to the offsets, when given.
     internal static string Edited(string text, IReadOnlyList<RefactorTextEdit> edits, (int Start, int End)[]? offsets = null)
     {

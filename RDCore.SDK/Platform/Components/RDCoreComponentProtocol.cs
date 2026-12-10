@@ -184,6 +184,13 @@ public static class RDCoreComponentProtocol
     public const string DefineSymbols = "rdcore/host/symbols/define";
 
     /// <summary>
+    /// Asks the environment host which branches of a module's conditional compilation are dead, as it evaluates the module's directives with the session's
+    /// constants: what the dead-range half of <see cref="DefineSymbols"/> says, asked before the module is defined. Part of the <c>DefineSymbols</c>
+    /// capability.
+    /// </summary>
+    public const string DeadBranches = "rdcore/host/symbols/dead-branches";
+
+    /// <summary>
     /// Asks the environment host for the semantic model of the code it holds: what the language server hands a diagnostics provider.
     /// </summary>
     public const string HostSemantics = "rdcore/host/semantics";

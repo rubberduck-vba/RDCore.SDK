@@ -46,6 +46,9 @@
   <data name="Rename_FileChangeNotUndoable" xml:space="preserve">
     <value>Renaming '{0}' replaces its form's .frx file, and this editor cannot undo a file change if the rename fails: the control is not renamed.</value>
   </data>
+  <data name="Rename_SplitBlock" xml:space="preserve">
+    <value>'{0}' is not changed: a block of a module it reads or edits is split across a #If branch, which the editor does not read as the program does yet.</value>
+  </data>
   <data name="Rename_ExternalProcedure" xml:space="preserve">
     <value>'{0}' is an external procedure, which its library names: it cannot be renamed.</value>
   </data>
