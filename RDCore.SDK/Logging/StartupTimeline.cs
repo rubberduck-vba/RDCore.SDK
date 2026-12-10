@@ -41,16 +41,12 @@ public static class StartupTimeline
     /// </summary>
     public const string Variable = "RDCORE_STARTUP_TIMELINE";
 
-    private static readonly string? _folder = Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } folder ? folder : null;
-    private static readonly Lock _gate = new();
-    private static StreamWriter? _writer;
-    private static long _processStart;
-    private static bool _failed;
+    private static readonly StartupTimelineFile? _file = Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } folder ? new(folder) : null;
 
     /// <summary>
     /// Whether the start of this process is measured: <see cref="Variable"/> names a folder.
     /// </summary>
-    public static bool IsEnabled => _folder is not null;
+    public static bool IsEnabled => _file is not null;
 
     /// <summary>
     /// Writes a milestone of this process's start, when the start is measured (<see cref="IsEnabled"/>).
@@ -60,18 +56,31 @@ public static class StartupTimeline
     /// measures.
     /// </remarks>
     /// <param name="milestone">What the process has reached, as the timeline shows it: <c>host built</c>, <c>child ParseServer: Ready</c>.</param>
-    public static void Mark(string milestone)
-    {
-        if (_folder is null)
-        {
-            return;
-        }
+    public static void Mark(string milestone) => _file?.Mark(milestone);
+}
 
-        Write(milestone, Stopwatch.GetTimestamp());
+// the file one process writes its milestones to, opened as the first one is marked.
+internal sealed class StartupTimelineFile(string folder) : IDisposable
+{
+    private readonly Lock _gate = new();
+    private StreamWriter? _writer;
+    private long _processStart;
+    private bool _failed;
+
+    /// <summary>
+    /// The file: <c>&lt;process name&gt;-&lt;process id&gt;.tsv</c> in the folder.
+    /// </summary>
+    public string FilePath { get; } = Path.Combine(folder, $"{ProcessName()}-{Environment.ProcessId}.tsv");
+
+    private static string ProcessName()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.ProcessName;
     }
 
-    private static void Write(string milestone, long now)
+    public void Mark(string milestone)
     {
+        var now = Stopwatch.GetTimestamp();
         lock (_gate)
         {
             if (_failed)
@@ -100,23 +109,34 @@ public static class StartupTimeline
         }
     }
 
-    private static StreamWriter Open(long now)
+    private StreamWriter Open(long now)
     {
         using var process = Process.GetCurrentProcess();
         // the two clocks are read back to back: the process start, on the wall clock, is as far before now on the monotonic clock.
         var sinceStart = DateTime.UtcNow - process.StartTime.ToUniversalTime();
         _processStart = now - (long)(sinceStart.TotalSeconds * Stopwatch.Frequency);
 
-        _ = Directory.CreateDirectory(_folder!);
-        var name = process.ProcessName;
-        var writer = new StreamWriter(Path.Combine(_folder!, $"{name}-{Environment.ProcessId}.tsv"), append: false) { AutoFlush = true };
+        _ = Directory.CreateDirectory(folder);
+        // shared for reading: a timeline is read while the platform that writes it is still running.
+        var stream = new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.Read | FileShare.Delete);
+        var writer = new StreamWriter(stream) { AutoFlush = true };
         writer.WriteLine(string.Join('\t',
             "#",
-            name,
+            process.ProcessName,
             Environment.ProcessId.ToString(CultureInfo.InvariantCulture),
             _processStart.ToString(CultureInfo.InvariantCulture),
             Stopwatch.Frequency.ToString(CultureInfo.InvariantCulture),
             Environment.CommandLine.Replace('\t', ' ')));
         return writer;
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _writer?.Dispose();
+            _writer = null;
+            _failed = true;
+        }
     }
 }
