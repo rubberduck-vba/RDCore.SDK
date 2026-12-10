@@ -95,21 +95,18 @@ public sealed class ProtocolProjectFileTests
     }
 
     // a project file's version is the version of its format, major.minor; what follows them is not compared. The first builds stamped 1.0.0, the next 0.1.x,
-    // and the format 1.0 came before 1.1, which adds the build section, 1.2, which adds KeepSystemTheme and the Make section, and 1.3, which adds the
-    // references to projects.
+    // and the format 1.0 came before 1.1, which adds the build section, 1.2, which adds KeepSystemTheme and the Make section, 1.3, which adds the
+    // references to projects, and 1.4, which adds the references written as objects.
     [TestMethod]
     [DataRow(null, ProjectFileSchemaMatch.Unstamped)]
     [DataRow("", ProjectFileSchemaMatch.Unstamped)]
-    [DataRow("1.3", ProjectFileSchemaMatch.Same)]
-    [DataRow("1.3.0-rc3", ProjectFileSchemaMatch.Same)]
+    [DataRow("1.3", ProjectFileSchemaMatch.Older, DisplayName = "1.3, the format before the references written as objects")]
     [DataRow("1.2", ProjectFileSchemaMatch.Older, DisplayName = "1.2, the format before the references to projects")]
     [DataRow("1.1", ProjectFileSchemaMatch.Older, DisplayName = "1.1, the format before KeepSystemTheme and the Make section")]
     [DataRow("1.0", ProjectFileSchemaMatch.Older, DisplayName = "1.0, the format before the build section")]
     [DataRow("1.0.0", ProjectFileSchemaMatch.Older, DisplayName = "1.0.0, as the first builds stamped it")]
     [DataRow("0.1.3", ProjectFileSchemaMatch.Older, DisplayName = "0.1.3, as the next builds stamped it")]
     [DataRow("0.87.2-rc3", ProjectFileSchemaMatch.Older)]
-    [DataRow("1.4", ProjectFileSchemaMatch.NewerMinor)]
-    [DataRow("1.4.0+abc", ProjectFileSchemaMatch.NewerMinor)]
     [DataRow("2.0", ProjectFileSchemaMatch.NewerMajor)]
     [DataRow("2", ProjectFileSchemaMatch.NewerMajor, DisplayName = "a lone number is a major")]
     [DataRow("v1.0", ProjectFileSchemaMatch.Unparseable)]
@@ -117,6 +114,25 @@ public sealed class ProtocolProjectFileTests
     [DataRow("99999999999.0", ProjectFileSchemaMatch.Unparseable, DisplayName = "a major no int holds")]
     public void AVersion_IsComparedWithThisPlatformsFormat_ByItsMajorAndMinor(string? version, ProjectFileSchemaMatch expected)
         => Assert.AreEqual(expected, ProjectFile.SchemaOf(version));
+
+    // the formats of the rows above came before this one, whichever it is: the platform's own format and the minors around it come from its constant, so the
+    // next format does not change what these say.
+    [TestMethod]
+    public void TheFormatOfThisPlatform_IsTheSameOne_WhateverFollowsItsMajorAndMinor()
+    {
+        Assert.AreEqual(ProjectFileSchemaMatch.Same, ProjectFile.SchemaOf(ProjectFile.SchemaVersion));
+        Assert.AreEqual(ProjectFileSchemaMatch.Same, ProjectFile.SchemaOf(ProjectFile.SchemaVersion + ".0-rc3"));
+        Assert.AreEqual(ProjectFileSchemaMatch.Older, ProjectFile.SchemaOf(MinorOfThisFormat(-1)));
+        Assert.AreEqual(ProjectFileSchemaMatch.NewerMinor, ProjectFile.SchemaOf(MinorOfThisFormat(1)));
+        Assert.AreEqual(ProjectFileSchemaMatch.NewerMinor, ProjectFile.SchemaOf(MinorOfThisFormat(1) + ".0+abc"));
+    }
+
+    // the version of the format this platform reads and writes, the given number of minors on.
+    private static string MinorOfThisFormat(int minors)
+    {
+        var parts = ProjectFile.SchemaVersion.Split('.');
+        return $"{parts[0]}.{int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) + minors}";
+    }
 
     // what a file says its version is is read whatever it is: it is never why a project file can't be read.
     [TestMethod]
@@ -134,9 +150,9 @@ public sealed class ProtocolProjectFileTests
     [TestMethod]
     public async Task AFileOfANewerMinor_KeepsWhatThisPlatformDoesNotKnow_AndItsStamp_WhenItIsWritten()
     {
-        const string json = """
+        var json = $$"""
             {
-              "Version": "1.3",
+              "Version": "{{MinorOfThisFormat(1)}}",
               "Theme": { "Accent": "teal" },
               "ProjectInfo": {
                 "Name": "Newer",
@@ -151,7 +167,7 @@ public sealed class ProtocolProjectFileTests
         var project = await ReadAsync(json);
         var written = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(project.WithSchemaVersion()))!;
 
-        Assert.AreEqual("1.3", written["Version"]!.GetValue<string>(), "the newer format's stamp is kept, since what it added is");
+        Assert.AreEqual(MinorOfThisFormat(1), written["Version"]!.GetValue<string>(), "the newer format's stamp is kept, since what it added is");
         Assert.AreEqual("""{"Accent":"teal"}""", written["Theme"]!.ToJsonString());
         var info = written["ProjectInfo"]!;
         Assert.AreEqual("Library", info["Kind"]!.GetValue<string>());
@@ -247,17 +263,26 @@ public sealed class ProtocolProjectFileTests
 
     // a file in an older format, or no format, is in this one once it is written: only a newer one keeps its stamp.
     [TestMethod]
-    [DataRow("1.2", "1.3")]
-    [DataRow("1.1", "1.3")]
-    [DataRow("1.0", "1.3")]
-    [DataRow("1.0.0", "1.3")]
-    [DataRow("0.1.3", "1.3")]
-    [DataRow("v1", "1.3")]
-    [DataRow("", "1.3")]
-    [DataRow("1.4", "1.4")]
-    [DataRow("3.0", "3.0")]
-    public void AWrittenFile_IsStampedWithThisPlatformsFormat_UnlessItIsInANewerOne(string version, string stamped)
-        => Assert.AreEqual(stamped, new ProjectFile().WithVersion(version).WithSchemaVersion().Version);
+    [DataRow("1.2")]
+    [DataRow("1.1")]
+    [DataRow("1.0")]
+    [DataRow("1.0.0")]
+    [DataRow("0.1.3")]
+    [DataRow("v1")]
+    [DataRow("")]
+    public void AWrittenFile_IsStampedWithThisPlatformsFormat_WhenItIsInAnOlderOne(string version)
+        => Assert.AreEqual(ProjectFile.SchemaVersion, new ProjectFile().WithVersion(version).WithSchemaVersion().Version);
+
+    // only a newer one keeps its stamp: the next minor of this format, and a newer major.
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(7)]
+    public void AWrittenFile_KeepsTheStampOfANewerMinor(int minors)
+        => Assert.AreEqual(MinorOfThisFormat(minors), new ProjectFile().WithVersion(MinorOfThisFormat(minors)).WithSchemaVersion().Version);
+
+    [TestMethod]
+    public void AWrittenFile_KeepsTheStampOfANewerMajor()
+        => Assert.AreEqual("3.0", new ProjectFile().WithVersion("3.0").WithSchemaVersion().Version);
 
     // KeepSystemTheme, as files have it: true is set, and anything else, or nothing, is not; a project file is never refused for it.
     [TestMethod]
