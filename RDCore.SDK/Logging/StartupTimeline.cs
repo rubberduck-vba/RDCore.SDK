@@ -10,8 +10,8 @@ namespace RDCore.SDK.Logging;
 /// <remarks>
 /// <para>
 /// A start is measured when the <see cref="Variable"/> environment variable names a folder. Each process then writes its milestones to a file of its own in
-/// that folder, <c>&lt;process name&gt;-&lt;process id&gt;.tsv</c>, and the processes it starts inherit the variable. With the variable unset,
-/// <see cref="Mark"/> writes nothing and costs one field read.
+/// that folder, <c>&lt;process name&gt;-&lt;process id&gt;.tsv</c>, and the processes it starts inherit the variable. With the variable unset or blank,
+/// <see cref="Mark"/> writes nothing.
 /// </para>
 /// <para>
 /// The file opens with one line that starts with <c>#</c> and names the process, its id, its command line, and when it started on the monotonic clock
@@ -31,7 +31,7 @@ namespace RDCore.SDK.Logging;
 /// </list>
 /// <para>
 /// The process start is read from the operating system (<see cref="Process.StartTime"/>), on the wall clock, and placed on the monotonic clock by the
-/// distance between the two clocks when the first milestone is marked.
+/// distance between the two clocks when the first milestone is marked. On Linux the operating system gives the start to about 10 milliseconds.
 /// </para>
 /// </remarks>
 public static class StartupTimeline
@@ -41,15 +41,10 @@ public static class StartupTimeline
     /// </summary>
     public const string Variable = "RDCORE_STARTUP_TIMELINE";
 
-    private static readonly StartupTimelineFile? _file = Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } folder ? new(folder) : null;
+    private static readonly StartupTimelineFile? _file = StartupTimelineFile.For(Environment.GetEnvironmentVariable(Variable));
 
     /// <summary>
-    /// Whether the start of this process is measured: <see cref="Variable"/> names a folder.
-    /// </summary>
-    public static bool IsEnabled => _file is not null;
-
-    /// <summary>
-    /// Writes a milestone of this process's start, when the start is measured (<see cref="IsEnabled"/>).
+    /// Writes a milestone of this process's start, when <see cref="Variable"/> names a folder.
     /// </summary>
     /// <remarks>
     /// Safe on any thread. A file that cannot be written ends the measurement of this process, and nothing is thrown: the measurement never stops what it
@@ -67,16 +62,11 @@ internal sealed class StartupTimelineFile(string folder) : IDisposable
     private long _processStart;
     private bool _failed;
 
-    /// <summary>
-    /// The file: <c>&lt;process name&gt;-&lt;process id&gt;.tsv</c> in the folder.
-    /// </summary>
-    public string FilePath { get; } = Path.Combine(folder, $"{ProcessName()}-{Environment.ProcessId}.tsv");
+    // the file of this process in the folder, or none when no folder is named.
+    public static StartupTimelineFile? For(string? folder) => string.IsNullOrWhiteSpace(folder) ? null : new(folder);
 
-    private static string ProcessName()
-    {
-        using var process = Process.GetCurrentProcess();
-        return process.ProcessName;
-    }
+    // the file, <process name>-<process id>.tsv in the folder, once the first milestone has opened it.
+    public string? FilePath { get; private set; }
 
     public void Mark(string milestone)
     {
@@ -102,7 +92,7 @@ internal sealed class StartupTimelineFile(string folder) : IDisposable
                     AppDomain.CurrentDomain.GetAssemblies().Length.ToString(CultureInfo.InvariantCulture),
                     Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture)));
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 _failed = true;
             }
@@ -117,6 +107,7 @@ internal sealed class StartupTimelineFile(string folder) : IDisposable
         _processStart = now - (long)(sinceStart.TotalSeconds * Stopwatch.Frequency);
 
         _ = Directory.CreateDirectory(folder);
+        FilePath = Path.Combine(folder, $"{process.ProcessName}-{Environment.ProcessId}.tsv");
         // shared for reading: a timeline is read while the platform that writes it is still running.
         var stream = new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.Read | FileShare.Delete);
         var writer = new StreamWriter(stream) { AutoFlush = true };

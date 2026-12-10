@@ -30,7 +30,7 @@ public sealed class StartupTimelineFileTests
             file.Mark("first");
             file.Mark("second\twith a tab");
             // read while the file is still open for writing, as a running platform's timeline is read.
-            using var reader = new StreamReader(new FileStream(file.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            using var reader = new StreamReader(new FileStream(file.FilePath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
             lines = reader.ReadToEnd().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         }
 
@@ -69,11 +69,22 @@ public sealed class StartupTimelineFileTests
             file.Mark("first");
             file.Mark("second");
 
-            Assert.IsFalse(File.Exists(file.FilePath));
+            // the file is named once the folder is made: none was opened.
+            Assert.IsNull(file.FilePath);
         }
         finally
         {
             File.Delete(_folder);
         }
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void For_NoFolderOrABlankOne_IsNoFile(string? folder)
+    {
+        // a blank folder is a valid path on Linux: taken as one, it would write the timeline into a folder named by spaces.
+        Assert.IsNull(StartupTimelineFile.For(folder));
     }
 }
