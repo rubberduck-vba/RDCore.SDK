@@ -478,7 +478,17 @@ public abstract class AppHost<TApp>() : IDisposable
             .AddSingleton<RuntimeEnvironmentProfile>(sp =>
             {
                 var appOptions = sp.GetRequiredService<IOptions<SdkAppOptions>>().Value;
-                return RuntimeEnvironmentProfile.From(appOptions.Environment, appOptions.Workspace.SupportedLanguage);
+                var profile = RuntimeEnvironmentProfile.From(appOptions.Environment, appOptions.Workspace.SupportedLanguage, out var issues);
+                // a rule of the execution policy the settings give that is ignored: once for the process, where the profile is first asked for.
+                if (issues.Count > 0 && sp.GetService<ILogger<ExecutionPolicy>>() is { } logger)
+                {
+                    foreach (var issue in issues)
+                    {
+                        logger.LogWarning("⚠️ {Issue}", issue);
+                    }
+                }
+
+                return profile;
             })
             .AddSingleton<TApp>()
             // stateful: owns the lifecycle state and the process/shutdown token sources. The server app,

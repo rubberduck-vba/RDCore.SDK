@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Text.Json.Serialization;
+
 namespace RDCore.SDK.Runtime;
 
 /// <summary>
@@ -162,6 +165,12 @@ public readonly record struct ExecutionRule(ExecutionPolicyMode Mode = Execution
 /// statement and member refuses with that mode. Where it and the rule of <see cref="ExecutionCategory.FileSystemRead"/> or
 /// <see cref="ExecutionCategory.FileSystemWrite"/> both decide a call, the stricter mode applies.
 /// </para>
+/// <para>
+/// <see cref="ExecutionCategory.LibraryImports"/> and <see cref="ExecutionCategory.Automation"/>, whose calls name a target, can have rules of their own
+/// for a library, or a member of one, which the platform's settings give (<see cref="Server.Configuration.SdkExecutionRuleOptions.Rules"/>), each at
+/// least as strict as the rule it is under. A call's rule is the strictest of every rule that matches it
+/// (<see cref="RuleFor(ExecutionCategory, ExecutionTarget?, ExecutionTarget?)"/>).
+/// </para>
 /// </remarks>
 public sealed record class ExecutionPolicy
 {
@@ -235,11 +244,130 @@ public sealed record class ExecutionPolicy
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, null),
     };
 
+    // the rules of the libraries and members of a category, by the category, then by the canonical library: only categories that have some, and only rules
+    // at least as strict as the rule they are under, as ToPolicy checks them, the one way they are made. The keys are canonical and compared ordinally, so
+    // the rules are found the same once a built program's image is read back; internal, and serialized all the same.
+    [JsonInclude]
+    internal ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>> Rules { get; init; }
+        = ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>>.Empty;
+
     /// <summary>
-    /// Whether every rule, <see cref="FileIO"/>'s included, makes every call and records none: the policy then needs nothing done for any call.
+    /// Whether every rule, <see cref="FileIO"/>'s included, makes every call and records none, and no category has rules for its libraries or members
+    /// (<see cref="HasRules"/>): the policy then needs nothing done for any call.
     /// </summary>
     public bool IsPassThrough => LibraryImports.IsPassThrough && Automation.IsPassThrough && ProcessLaunch.IsPassThrough && Keystrokes.IsPassThrough
-        && FileSystemWrite.IsPassThrough && FileSystemRead.IsPassThrough && Registry.IsPassThrough && Environment.IsPassThrough && FileIO.IsPassThrough;
+        && FileSystemWrite.IsPassThrough && FileSystemRead.IsPassThrough && Registry.IsPassThrough && Environment.IsPassThrough && FileIO.IsPassThrough
+        && Rules.IsEmpty;
+
+    /// <summary>
+    /// Whether <paramref name="category"/> has rules for its libraries or members: when it has none, its own rule decides every call of it, and a call's
+    /// target need not be known.
+    /// </summary>
+    /// <param name="category">The category.</param>
+    public bool HasRules(ExecutionCategory category) => Rules.ContainsKey(category);
+
+    /// <summary>
+    /// The strictest mode of <paramref name="category"/>'s rule and of its rules for libraries and members: whether some call of it may be halted.
+    /// </summary>
+    /// <param name="category">The category.</param>
+    public ExecutionPolicyMode StrictestMode(ExecutionCategory category)
+    {
+        var mode = this[category].Mode;
+        if (Rules.TryGetValue(category, out var libraries))
+        {
+            foreach (var library in libraries.Values)
+            {
+                mode = library.Rule is { Mode: var own } && own > mode ? own : mode;
+                foreach (var member in library.Members.Values)
+                {
+                    mode = member.Mode > mode ? member.Mode : mode;
+                }
+            }
+        }
+
+        return mode;
+    }
+
+    /// <summary>
+    /// The rule of a call of <paramref name="category"/>: the strictest (<see cref="ExecutionRule.Stricter"/>) of the category's rule and of every rule of
+    /// its libraries and members (<see cref="Server.Configuration.SdkExecutionRuleOptions.Rules"/>) that matches the call's target or its other name: the
+    /// library's, and the member's. For <see cref="ExecutionCategory.Automation"/>, a member is also matched by the rule of each of its parts before a
+    /// <c>.</c>: <c>application.16</c> by <c>application</c>.
+    /// </summary>
+    /// <param name="category">The call's category.</param>
+    /// <param name="target">The call's target (<see cref="ExecutionTarget.Of(Abstract.Execution.ExternalCallRequest, out ExecutionTarget?)"/>), or
+    /// <see langword="null"/> for a call that has none, which the category's rule decides.</param>
+    /// <param name="also">The other name of the call's target, or <see langword="null"/>.</param>
+    /// <returns>The rule.</returns>
+    public ExecutionRule RuleFor(ExecutionCategory category, ExecutionTarget? target, ExecutionTarget? also = null)
+        => Decide(category, target, also, out _, out _);
+
+    /// <summary>
+    /// The rule of a call of <paramref name="category"/>, as <see cref="RuleFor(ExecutionCategory, ExecutionTarget?, ExecutionTarget?)"/> gives it, and
+    /// the key of the rule that sets its mode: among the matching rules with the strictest mode, the most specific, the call's own target before its other
+    /// name; <see langword="null"/> where no rule of a library or member is stricter than the category's.
+    /// </summary>
+    /// <param name="category">The call's category.</param>
+    /// <param name="target">The call's target, or <see langword="null"/>.</param>
+    /// <param name="also">The other name of the call's target, or <see langword="null"/>.</param>
+    /// <param name="key">The key, canonical, as the settings write it: <c>kernel32!virtualalloc</c>, <c>excel.application</c>.</param>
+    /// <returns>The rule.</returns>
+    public ExecutionRule RuleFor(ExecutionCategory category, ExecutionTarget? target, ExecutionTarget? also, out string? key)
+    {
+        var rule = Decide(category, target, also, out var library, out var member);
+        key = library is null ? null : new ExecutionTarget(library, member).KeyIn(category);
+        return rule;
+    }
+
+    // the strictest of every matching rule, and the library and member of the one that sets its mode. The rules are visited most specific first, the
+    // target's before its other name's, and a later one replaces the one kept only with a stricter mode, so a tie keeps the first.
+    private ExecutionRule Decide(ExecutionCategory category, ExecutionTarget? target, ExecutionTarget? also, out string? library, out string? member)
+    {
+        var rule = this[category];
+        var mode = rule.Mode;
+        (string? keptLibrary, string? keptMember) = (null, null);
+        (library, member) = (null, null);
+        if (!Rules.TryGetValue(category, out var libraries))
+        {
+            return rule;
+        }
+
+        foreach (var named in (ReadOnlySpan<ExecutionTarget?>)[target, also])
+        {
+            if (named is not { } each || !libraries.TryGetValue(each.Library, out var rules))
+            {
+                continue;
+            }
+
+            for (var part = each.Member; part is not null; part = category is ExecutionCategory.Automation ? ParentOf(part) : null)
+            {
+                if (rules.Members.TryGetValue(part, out var matched))
+                {
+                    Keep(matched, each.Library, part);
+                }
+            }
+
+            if (rules.Rule is { } own)
+            {
+                Keep(own, each.Library, null);
+            }
+        }
+
+        (library, member) = (keptLibrary, keptMember);
+        return rule;
+
+        void Keep(ExecutionRule matched, string matchedLibrary, string? matchedMember)
+        {
+            rule = rule.Stricter(matched);
+            if (matched.Mode > mode)
+            {
+                (mode, keptLibrary, keptMember) = (matched.Mode, matchedLibrary, matchedMember);
+            }
+        }
+    }
+
+    // a member of an object's library without its last part after a '.': application.16 is under application, which is under its library.
+    internal static string? ParentOf(string member) => member.LastIndexOf('.') is > 0 and var dot ? member[..dot] : null;
 
     /// <summary>
     /// This policy, where a switch that refuses library imports or automation makes the rule of its category at least <see cref="ExecutionPolicyMode.Block"/>:
@@ -279,6 +407,37 @@ public sealed record class ExecutionPolicy
             Registry = Registry.Stricter(other.Registry),
             Environment = Environment.Stricter(other.Environment),
             FileIO = FileIO.Stricter(other.FileIO),
+            Rules = Merged(Rules, other.Rules),
         };
+    }
+
+    // the rules of both policies: every library and member either has, and the stricter of the two where both have one; one side's own rules, the
+    // same instance, when the other has none, so that a policy made no stricter is equal to itself.
+    private static ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>> Merged(
+        ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>> rules,
+        ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>> others)
+    {
+        if (rules.IsEmpty || others.IsEmpty)
+        {
+            return rules.IsEmpty ? others : rules;
+        }
+
+        foreach (var (category, libraries) in others)
+        {
+            if (!rules.TryGetValue(category, out var own))
+            {
+                rules = rules.SetItem(category, libraries);
+                continue;
+            }
+
+            foreach (var (library, other) in libraries)
+            {
+                own = own.SetItem(library, own.TryGetValue(library, out var mine) ? mine.Stricter(other) : other);
+            }
+
+            rules = rules.SetItem(category, own);
+        }
+
+        return rules;
     }
 }

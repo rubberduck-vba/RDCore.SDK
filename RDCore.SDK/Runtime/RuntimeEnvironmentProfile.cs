@@ -177,10 +177,16 @@ public sealed record class RuntimeEnvironmentProfile(
     /// <param name="options">The <c>Environment</c> settings of the platform.</param>
     /// <param name="language">The language the code is written in; RD-VBA when <see langword="null"/>.</param>
     public static RuntimeEnvironmentProfile From(Server.Configuration.SdkEnvironmentOptions options, Workspace.SupportedLanguage? language = null)
+        => From(options, language, out _);
+
+    // the profile, and what is wrong with the rules of the execution policy's settings, which AppHost logs once for the process.
+    internal static RuntimeEnvironmentProfile From(
+        Server.Configuration.SdkEnvironmentOptions options, Workspace.SupportedLanguage? language, out IReadOnlyList<ExecutionPolicyIssue> issues)
         => new(options.Is64Bit, options.Lcid, options.AnsiCodePage, options.SupportsOptionCompareDatabase, options.DatabaseCompare,
             options.ErlLineNumbering, options.AllowDllImports, language, options.AllowAutomation,
             options.LegacyRegistrySettings, options.Regional.ToSettings(), options.ExecutionEngine, options.Configuration,
-            options.ReleaseDropsDebugStatements, options.ErlAfterErrClear, Running, options.Win64OnlySetOnWindows, options.ExecutionPolicy.ToPolicy());
+            options.ReleaseDropsDebugStatements, options.ErlAfterErrClear, Running, options.Win64OnlySetOnWindows,
+            options.ExecutionPolicy.ToPolicy(out issues));
 
     /// <summary>
     /// The <see cref="CultureInfo"/> of <see cref="Lcid"/>: what <c>Option Compare Text</c>, <c>Like</c>, case conversion and <c>Format$</c> given a format
