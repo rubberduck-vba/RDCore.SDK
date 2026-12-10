@@ -49,8 +49,8 @@ public static class RuntimeSessionExtensions
 
     /// <summary>
     /// The mode the relational operators compare <c>String</c> values in, at the point of the session's execution
-    /// (<strong>MS-VBAL §5.2.1.1</strong>): the comparison mode of the module declaring the procedure of the current call frame,
-    /// <see cref="OptionCompare.Binary"/> if nothing is executing.
+    /// (<strong>MS-VBAL §5.2.1.1</strong>): the comparison mode of the module declaring the procedure of the innermost activation
+    /// (<see cref="ICallStack.Directives"/>), <see cref="OptionCompare.Binary"/> if nothing is executing.
     /// </summary>
     /// <remarks>
     /// 👉 Never <see cref="OptionCompare.Database"/>: a module that declares <c>Option Compare Database</c> compares as the platform
@@ -58,7 +58,7 @@ public static class RuntimeSessionExtensions
     /// </remarks>
     /// <param name="session">The session the code is executing in.</param>
     public static OptionCompare CurrentCompareMode(this IRuntimeSession session)
-        => Resolve(session, session.CallStack.Current?.Directives.Compare ?? OptionCompare.Binary);
+        => Resolve(session, session.CallStack.Directives?.Compare ?? OptionCompare.Binary);
 
     /// <summary>
     /// How the relational operators compare <c>String</c> values at the point of the session's execution (<strong>MS-VBAL §5.6.9.5</strong>):
