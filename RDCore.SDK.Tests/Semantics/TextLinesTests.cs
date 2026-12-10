@@ -68,6 +68,28 @@ public sealed class TextLinesTests
     public void Apply_RefusesEditsThatOverlap()
         => Assert.ThrowsExactly<ArgumentException>(() => TextLines.Apply(Text, [Edit(Range(1, 4, 1, 9), "a"), Edit(Range(1, 8, 1, 13), "b")]));
 
+    // MS-VBAL §3.4: the lines of an excluded branch are not code; every position of what is left stays where it is.
+    [TestMethod]
+    public void Blank_IsASpaceForEachCharacterOfARange_InsideALine()
+        => Assert.AreEqual("a\r\n  d\r\ne", TextLines.Blank("a\r\nbcd\r\ne", [Range(1, 0, 1, 2)]));
+
+    [TestMethod]
+    public void Blank_KeepsEveryLineEndOfARangeAcrossLines()
+        => Assert.AreEqual("  \r\n  \r\nef", TextLines.Blank("ab\r\ncd\r\nef", [Range(0, 0, 1, 2)]));
+
+    [TestMethod]
+    public void Blank_KeepsALoneCarriageReturnAndALoneLineFeed_ForTheyEndALineEach()
+        => Assert.AreEqual("a\r \n ", TextLines.Blank("a\rb\nc", [Range(1, 0, 2, 1)]));
+
+    // the character ends no line of the text's lines (as in the parser's positions), so it is blanked like any other, and no position moves.
+    [TestMethod]
+    public void Blank_BlanksALineSeparatorThatEndsNoLine()
+        => Assert.AreEqual("a  \r\nc", TextLines.Blank("a" + (char)0x2028 + "b\r\nc", [Range(0, 1, 0, 3)]));
+
+    [TestMethod]
+    public void Blank_EndsARangeThatRunsPastItsLineOrTheText_ThereAndTakesRangesInAnyOrder()
+        => Assert.AreEqual("a \r\n  ", TextLines.Blank("a1\r\n23", [Range(0, 1, 0, 9), Range(1, 0, 5, 0), Range(0, 1, 0, 2)]));
+
     [TestMethod]
     public void PositionOf_IsTheOffsetsLineAndCharacter()
     {

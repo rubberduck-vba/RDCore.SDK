@@ -284,3 +284,52 @@ public record class DefineSymbolsResult
     /// </remarks>
     public IReadOnlyList<SourceLocation> DeadBranches { get; init; } = [];
 }
+
+/// <summary>
+/// Request for <c>rdcore/host/symbols/dead-branches</c>: which branches of a module's conditional compilation are dead, as the environment host evaluates the
+/// module's directives with the session's constants (<strong>MS-VBAL §3.4</strong>), asked before anything is derived from the module's parse.
+/// </summary>
+/// <remarks>
+/// It is the dead-range half of <see cref="DefineSymbolsParams"/>, which it precedes: conditional compilation is applied to the lines before the syntax is
+/// read, so a block that a branch splits is read from the lines that are live (<see cref="RDCore.SDK.Model.AST.ModuleParseResult.First"/>), and only the host
+/// knows which are. A host that provides the <c>DefineSymbols</c> capability answers it.
+/// <para>
+/// Part of the component protocol (<see cref="RDCoreComponentProtocol"/>), outside the SDK's compatibility promise.
+/// </para>
+/// </remarks>
+[Method(RDCoreComponentProtocol.DeadBranches, Direction.ClientToServer)]
+public record class DeadBranchesParams : IRequest, IRequest<DeadBranchesResult>
+{
+    /// <summary>
+    /// The workspace root of the project the module is a module of, as <see cref="DefineSymbolsParams.WorkspaceRoot"/> says it: the host evaluates the
+    /// directives with the constants of the project's own session. <see langword="null"/> for a module of the project the host runs.
+    /// </summary>
+    public Uri? WorkspaceRoot { get; init; }
+
+    /// <summary>
+    /// The <see cref="PlatformJson"/> representation of the module's directives (<see cref="RDCore.SDK.Model.AST.ModuleParseResult.PrecompilerTrivia"/>), as
+    /// <see cref="DefineSymbolsParams.PrecompilerTriviaJsonOf"/> gives it.
+    /// </summary>
+    public string PrecompilerTriviaJson { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Result of an <c>rdcore/host/symbols/dead-branches</c> request.
+/// </summary>
+/// <remarks>
+/// Part of the component protocol (<see cref="RDCoreComponentProtocol"/>), outside the SDK's compatibility promise.
+/// </remarks>
+public record class DeadBranchesResult
+{
+    /// <summary>
+    /// Whether the host has composed the session the directives are evaluated in. A host that has not composed it has no constants to evaluate them with: it
+    /// answers <see langword="false"/>, which does not say that every branch is live.
+    /// </summary>
+    public bool Composed { get; init; }
+
+    /// <summary>
+    /// Where the bodies of the dead branches are, one location for each that holds something, in the file it is written in: what
+    /// <see cref="DefineSymbolsResult.DeadBranches"/> says of the same directives. Empty when every branch is live. Meaningful when <see cref="Composed"/>.
+    /// </summary>
+    public IReadOnlyList<SourceLocation> DeadBranches { get; init; } = [];
+}

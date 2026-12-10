@@ -198,6 +198,29 @@ public sealed class RDCoreDocumentTests
         Assert.IsNull(new RDCoreDocument(File, withABlock).ParseOf(new Uri("file:///c:/ws/Other.vbs")));
     }
 
+    // the parse of the text as written travels with the module's parse (MS-VBAL §3.4): each module has the part of it that is its own, by the rule that gives
+    // it its own trivia and errors, and the parse of a file without blocks is its own, First included.
+    [TestMethod]
+    public void EachModulesParse_HasTheParseOfTheTextAsWritten_CutByTheSameRule()
+    {
+        var logger = RDCoreDocument.BlockUri(File, "Logger");
+        var written = ModuleParseResult.Success(Module(File, File, 0, 9)) with
+        {
+            SyntaxErrors = [Error(4, 4), Error(6, 0)],
+            BlockModules = [new BlockModule("Logger", ModuleType.ClassModule, logger, new SourceRange(2, 0, 5, 9), Module(logger, File, 3, 4))],
+        };
+        var live = written with { SyntaxErrors = [], First = written };
+        var document = new RDCoreDocument(File, live);
+
+        Assert.IsNull(new RDCoreDocument(File, written).ParseOf(File)!.First);
+        CollectionAssert.AreEqual(new[] { written.SyntaxErrors[1] }, document.ParseOf(File)!.First!.SyntaxErrors.ToArray());
+        CollectionAssert.AreEqual(new[] { written.SyntaxErrors[0] }, document.ParseOf(logger)!.First!.SyntaxErrors.ToArray());
+
+        var withoutBlocks = ModuleParseResult.Success(Module(File, File, 0, 3));
+        var split = withoutBlocks with { First = withoutBlocks };
+        Assert.AreSame(split, new RDCoreDocument(File, split).ParseOf(File));
+    }
+
     [TestMethod]
     public void EachModule_IsNamedAsRDVBANamesIt_TheFilesOwnByItsVBNameOrItsFile_AndABlocksByItsHeader()
     {

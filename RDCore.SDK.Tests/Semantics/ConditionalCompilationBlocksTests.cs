@@ -1,4 +1,5 @@
 using RDCore.SDK.Model.AST.Abstract;
+using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Semantics;
@@ -51,6 +52,24 @@ public sealed class ConditionalCompilationBlocksTests
     ]);
 
     private static bool All(SourceLocation _) => true;
+
+    // MS-VBAL §3.4: the directives are the lines of a block outside its branch bodies, and each #Const; what a body holds is not one, a block nested in it is.
+    [TestMethod]
+    public void TheDirectiveRanges_AreEachBlocksOutsideItsBodies_AndEachConst()
+    {
+        var nested = new PrecompilerIfBlockStatementNode(Id(), At(8, 11), [new PrecompilerInlineIfStatementNode(Id(), At(8, 8), []), Body(9, 10)]);
+        var block = new PrecompilerIfBlockStatementNode(Id(), At(1, 12), [
+            new PrecompilerInlineIfStatementNode(Id(), At(1, 1), []),
+            Body(2, 3),
+            new PrecompilerElseBlockStatementNode(Id(), At(4, 4), [Body(5, 11, nested)]),
+        ]);
+        var constant = new PrecompilerConstantDeclarationNode(Id(), Line(0), default, []);
+
+        var ranges = ConditionalCompilationBlocks.DirectiveRangesOf([new PrecompilerTriviaNode(Id(), At(0, 99), [constant, block], string.Empty)]);
+
+        CollectionAssert.AreEquivalent(
+            new[] { Line(0).Range, At(1, 2).Range, At(3, 5).Range, At(8, 9).Range, At(10, 11).Range, At(11, 12).Range }, ranges.ToArray());
+    }
 
     [TestMethod]
     public void ABlockWithAnElse_HasOne()

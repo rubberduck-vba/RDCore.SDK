@@ -80,5 +80,18 @@ public record class ModuleParseResult
     /// </summary>
     public ImmutableArray<Source.SourceRange> BlockLines { get; init; } = [];
 
+    /// <summary>
+    /// The parse of the module as written, every branch of its conditional compilation read, when this parse is of its live lines instead: a block that opens
+    /// in one branch and closes after the <c>#End If</c> is a block of the live lines, and of no others (<strong>MS-VBAL §3.4</strong>: conditional
+    /// compilation is applied to the lines, before the syntax). <see langword="null"/> for a parse of the text as written, which is every parse of a module
+    /// with no such block.
+    /// </summary>
+    /// <remarks>
+    /// This parse has nothing of the lines of an excluded branch: they are blank, and every position is what it is in the text. What those branches declare
+    /// and write is in the tree of <see cref="First"/>. The two trees number their nodes from the start, so a node of one is never the node of the other: a
+    /// node is told from its position. <see cref="PrecompilerTrivia"/> is the one of the text as written.
+    /// </remarks>
+    public ModuleParseResult? First { get; init; }
+
     public bool IsSuccess => SyntaxTree is not null && SyntaxErrors.Length == 0;
 }

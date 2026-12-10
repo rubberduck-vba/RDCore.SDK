@@ -106,4 +106,10 @@ public enum RenameRefusalKind
     /// new name, and the file by its old one.
     /// </summary>
     FileChangeNotUndoable,
+
+    /// <summary>
+    /// A block of a module the refactoring reads or edits is split across a <c>#If</c> branch (MS-VBAL §3.4): the module is read from its live lines, and
+    /// the editor reads every branch as one text, so the names the refactoring finds in that module could be the wrong ones.
+    /// </summary>
+    SplitBlock,
 }
