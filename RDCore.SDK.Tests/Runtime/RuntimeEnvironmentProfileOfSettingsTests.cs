@@ -6,9 +6,11 @@ using RDCore.SDK;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
 using RDCore.SDK.Runtime;
+using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Server;
 using RDCore.SDK.Server.Configuration;
 using RDCore.SDK.Workspace;
+using System.IO.Abstractions.TestingHelpers;
 using System.Text;
 
 namespace RDCore.Tests.Runtime;
@@ -41,43 +43,41 @@ public sealed class RuntimeEnvironmentProfileOfSettingsTests
     [TestMethod]
     public async Task TheComponentsProjectFileLoader_ReadsAVbpInTheCodePageTheSettingsSayWhenItIsRead()
     {
-        var folder = Directory.CreateTempSubdirectory("rdcore-vbp-code-page-").FullName;
-        try
-        {
-            var inCyrillic = CodePagesEncodingProvider.Instance.GetEncoding(1251)!.GetBytes("Name=\"Флот\"\r\n");
-            await File.WriteAllBytesAsync(Path.Combine(folder, "Flotte.vbp"), inCyrillic);
-            LoadingApp.Folder = folder;
+        var root = Path.Combine(Path.GetTempPath(), "rdcore-vbp-code-page");
+        var fileSystem = new MockFileSystem();
+        var inCyrillic = CodePagesEncodingProvider.Instance.GetEncoding(1251)!.GetBytes("Name=\"Флот\"\r\n");
+        fileSystem.AddFile(Path.Combine(root, "Flotte.vbp"), new MockFileData(inCyrillic));
+        using var services = new Registrations().Of(fileSystem);
+        var loader = services.GetRequiredService<IProjectFileLoader>();
+        var options = services.GetRequiredService<IOptions<SdkAppOptions>>().Value;
+        Assert.AreNotEqual(1251, options.Environment.AnsiCodePage, "the component is to start in another code page");
 
-            Assert.AreEqual(0, await new LoadingAppHost().RunAsync([]));
+        options.Environment.AnsiCodePage = 1251;
 
-            Assert.AreNotEqual(1251, LoadingApp.CodePageWhenMade, "the component is to start in another code page");
-            Assert.AreEqual("Флот", LoadingApp.Name);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.AreEqual("Флот", (await loader.LoadOrSynthesizeAsync(root, SupportedLanguages.VB6)).ProjectInfo.Name);
     }
 
-    private sealed class LoadingAppHost : AppHost<LoadingApp>
+    // the services a component's host registers, as it registers them when it runs, with no host built and nothing started; its files in memory, and no
+    // library to describe.
+    private sealed class Registrations : AppHost<NoApp>
     {
+        public ServiceProvider Of(MockFileSystem fileSystem)
+        {
+            var services = new ServiceCollection();
+            ConfigureExternalServices(services, new ConfigurationManager());
+            return services.AddSingleton<System.IO.Abstractions.IFileSystem>(fileSystem).BuildServiceProvider();
+        }
+
         protected override void Configure(IConfigurationBuilder configuration, IServiceCollection services, string[] args) { }
+
+        protected override ILibrarySource LibrarySource(IServiceProvider provider, ILibrarySource symbols) => new CompositeLibrarySource();
     }
 
-    internal sealed class LoadingApp(IOptions<SdkAppOptions> options, IProjectFileLoader loader) : IRDCoreApp
+    internal sealed class NoApp : IRDCoreApp
     {
-        public static string Folder { get; set; } = string.Empty;
-        public static int CodePageWhenMade { get; private set; }
-        public static string? Name { get; private set; }
-
         public CoreServerComponent PlatformComponent => CoreServerComponent.LanguageServer;
 
-        public async Task RunAsync(IServiceProvider provider, string[] args)
-        {
-            CodePageWhenMade = options.Value.Environment.AnsiCodePage;
-            options.Value.Environment.AnsiCodePage = 1251;
-            Name = (await loader.LoadOrSynthesizeAsync(Folder, SupportedLanguages.VB6)).ProjectInfo.Name;
-        }
+        public Task RunAsync(IServiceProvider provider, string[] args) => Task.CompletedTask;
 
         public void LogIfEnabled(LogLevel logLevel, string message) { }
 
