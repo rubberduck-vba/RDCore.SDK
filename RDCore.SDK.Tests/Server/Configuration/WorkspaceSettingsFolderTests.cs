@@ -1,4 +1,9 @@
 using Microsoft.Extensions.Configuration;
+using Newtonsoft.Json.Linq;
+using OmniSharp.Extensions.LanguageServer.Protocol;
+using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Server;
 using RDCore.SDK.Server.Configuration;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -107,5 +112,30 @@ public sealed class WorkspaceSettingsFolderTests
 
         Assert.IsFalse(_options.Formatting.IndentCase, "what the client said, with nothing above it");
         Assert.AreEqual("false", _live.Said["Formatting:IndentCase"]);
+    }
+
+    // ---- the language a client names in the same initialize ----
+
+    // a server learns its workspace and its language in one initialize request. Moving to the folder the client opened sets every setting a workspace may
+    // set to that folder's value, the language among them; the language the client named is still the workspace's, as it is when the folder does not move.
+    [TestMethod]
+    [DataRow(true, DisplayName = "the client opened another folder")]
+    [DataRow(false, DisplayName = "the client opened the folder the server was started on")]
+    public void TheLanguageTheClientNames_IsTheWorkspaces_WhetherItsFolderMovesOrNot(bool moves)
+    {
+        var folder = StartedOn(Parent);
+        Assert.AreNotEqual("vb6", _options.Workspace.Language, "the server is to start in another language than the one the client names");
+        var request = new InitializeParams
+        {
+            RootUri = DocumentUri.From(new Uri(moves ? Project : Parent).AbsoluteUri),
+            InitializationOptions = JToken.FromObject(new RDCoreInitializationOptions { Language = "vb6" }),
+        };
+        var root = WorkspaceRootChoice.Of(request, Parent);
+        Assert.AreEqual(moves, root.Differs);
+
+        RDCoreServerApp.SettleWorkspace(root, request, _options.Workspace, folder, (_, _) => { });
+
+        Assert.AreEqual("vb6", _options.Workspace.Language);
+        Assert.IsTrue(RDCore.SDK.Workspace.WorkspacePaths.Same(moves ? Project : Parent, folder.Folder!), folder.Folder);
     }
 }

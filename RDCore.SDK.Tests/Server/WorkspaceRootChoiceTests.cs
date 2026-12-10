@@ -118,9 +118,10 @@ public sealed class WorkspaceRootChoiceTests
     {
         var workspace = new SdkWorkspaceOptions { WorkspaceUri = Project };
 
-        var said = RDCoreServerApp.TakeWorkspaceRoot(WorkspaceRootChoice.Of(Request(UriOf(Parent)), workspace.WorkspaceUri), workspace, settings: null);
+        var root = WorkspaceRootChoice.Of(Request(UriOf(Parent)), workspace.WorkspaceUri);
 
-        Assert.IsNotNull(said, "the user is told");
+        Assert.IsTrue(RDCoreServerApp.TakeWorkspaceRoot(root, workspace, settings: null));
+        Assert.IsNotNull(root.Message, "the user is told");
         // a quoted run is one argument: the folder has spaces in its name.
         var arguments = System.Text.RegularExpressions.Regex.Matches(
             RDCoreServerProcess.ServerArguments(1, "pipe", workspace.WorkspaceUri, LogLevel.Trace, verbose: false), "\"[^\"]*\"|\\S+")
@@ -135,9 +136,10 @@ public sealed class WorkspaceRootChoiceTests
         var started = Project + Path.DirectorySeparatorChar;
         var workspace = new SdkWorkspaceOptions { WorkspaceUri = started };
 
-        var said = RDCoreServerApp.TakeWorkspaceRoot(WorkspaceRootChoice.Of(Request(UriOf(Project)), started), workspace, settings: null);
+        var root = WorkspaceRootChoice.Of(Request(UriOf(Project)), started);
 
-        Assert.IsNull(said);
+        Assert.IsFalse(RDCoreServerApp.TakeWorkspaceRoot(root, workspace, settings: null));
+        Assert.IsNull(root.Message);
         Assert.AreEqual(started, workspace.WorkspaceUri);
     }
 }
