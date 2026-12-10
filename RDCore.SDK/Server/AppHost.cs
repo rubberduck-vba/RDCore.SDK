@@ -477,8 +477,7 @@ public abstract class AppHost<TApp>() : IDisposable
         services
             .AddSingleton<RuntimeEnvironmentProfile>(sp =>
             {
-                var appOptions = sp.GetRequiredService<IOptions<SdkAppOptions>>().Value;
-                var profile = RuntimeEnvironmentProfile.From(appOptions.Environment, appOptions.Workspace.SupportedLanguage, out var issues);
+                var profile = RuntimeEnvironmentProfile.Of(sp.GetRequiredService<IOptions<SdkAppOptions>>().Value, language: null, out var issues);
                 // a rule of the execution policy the settings give that is ignored: once for the process, where the profile is first asked for.
                 if (issues.Count > 0 && sp.GetService<ILogger<ExecutionPolicy>>() is { } logger)
                 {
@@ -499,9 +498,10 @@ public abstract class AppHost<TApp>() : IDisposable
             .AddTransient<ILanguageServerProtocolTransportLayer, RDCorePlatformDefaultTransportLayer>()
             .AddSingleton<IChildConnectionFactory, ChildConnectionFactory>()
             .AddSingleton<IFileSystem, FileSystem>()
+            // the code page of a project file is the workspace's, read when the file is: the component may have moved to the folder its client opened.
             .AddSingleton<IProjectFileLoader>(provider => new ProjectFileLoader(provider.GetRequiredService<IFileSystem>(),
                 provider.GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>(),
-                provider.GetRequiredService<RuntimeEnvironmentProfile>().AnsiCodePage))
+                () => provider.GetRequiredService<IOptions<SdkAppOptions>>().Value.Environment.AnsiCodePage))
             .AddSingleton<IProjectFileWriter, ProjectFileWriter>()
             .AddSingleton<IPlatformEnvironment, PlatformEnvironment>()
             // the calls the execution policy decides are recorded where the platform's Audit settings say, from every component alike.
