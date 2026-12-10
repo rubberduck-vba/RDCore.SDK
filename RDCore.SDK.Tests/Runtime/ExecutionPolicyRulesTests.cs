@@ -146,9 +146,9 @@ public sealed class ExecutionPolicyRulesTests
         Assert.IsTrue(policy.IsPassThrough, "nothing is kept of the rule");
     }
 
-    // rules nested in a rule are not read, and said so; the rule they are in still applies.
+    // rules nested in a rule are not read, and said so; the rule they are in applies.
     [TestMethod]
-    public void RulesNestedInARule_AreReported_AndTheRuleStillApplies()
+    public void RulesNestedInARule_AreReported_AndTheRuleApplies()
     {
         var (policy, issues) = Bound("""
             { "LibraryImports": { "Rules": { "kernel32": { "Mode": "Block", "Rules": { "VirtualAlloc": { "Mode": "Allow" } } } } } }
@@ -301,7 +301,7 @@ public sealed class ExecutionPolicyRulesTests
 
     // with no rules, nothing more: the category's rule decides, and a call's target is never needed.
     [TestMethod]
-    public void APolicyWithNoRules_IsDecidedByItsCategories_AsBefore()
+    public void APolicyWithNoRules_IsDecidedByItsCategories()
     {
         var (policy, issues) = Bound("""{ "ProcessLaunch": { "Mode": "Block" } }""");
 
