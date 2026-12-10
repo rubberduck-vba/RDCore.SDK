@@ -283,7 +283,7 @@ public sealed class ExecutionPolicyRulesTests
               "classes": [ { "name": "WshShell", "isCreatable": true, "progId": "WScript.Shell", "members": [ { "name": "Run" } ] } ] }
             """)]);
         var shell = classes.OfType<VBClassModuleSymbol>().Single();
-        var run = classes.OfType<VBTypeMemberSymbol>().Single(member => member.Name == "Run");
+        var run = shell.Members.Single(member => member.Name == "Run");
         var (policy, _) = Bound("""
             { "Automation": { "Rules": { "WScript.Shell": { "Mode": "Halt" }, "IWshRuntimeLibrary.WshShell": { "Mode": "Halt" } } } }
             """);
