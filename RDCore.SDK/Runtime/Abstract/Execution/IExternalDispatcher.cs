@@ -99,12 +99,7 @@ public sealed record class ExternalCallRequest(
     /// <summary>
     /// The library a <c>Declare</c> named, or <see langword="null"/> for a call that is not one.
     /// </summary>
-    public string? Library => Member switch
-    {
-        VBExternalFunctionMemberSymbol function => function.Lib,
-        VBExternalSubMemberSymbol procedure => procedure.Lib,
-        _ => null,
-    };
+    public string? Library => ExecutionTarget.LibraryOf(Member);
 
     /// <summary>
     /// The call as one line, arguments included: what an interceptor logs, and what the verbose half of a

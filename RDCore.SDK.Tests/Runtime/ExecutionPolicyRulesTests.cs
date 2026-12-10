@@ -7,6 +7,7 @@ using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types.Intrinsic;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Libraries;
@@ -130,6 +131,21 @@ public sealed class ExecutionPolicyRulesTests
         Assert.IsTrue(policy.IsPassThrough, "nothing is kept of the rule");
     }
 
+    // a rule the settings bind with nothing set is said so, not dropped unseen: a misspelt field, or a drive-letter path, which the settings split at its ':'
+    // into the key C. Its Halt is lost either way, and the warning is the one place the administrator learns it.
+    [TestMethod]
+    [DataRow("""{ "kernel32": { "Mod": "Halt" } }""", "kernel32", DisplayName = "a misspelt field")]
+    [DataRow("""{ "C:\\Windows\\System32\\kernel32.dll": { "Mode": "Halt" } }""", "C", DisplayName = "a drive-letter path as the key")]
+    public void ARuleThatSetsNothing_IsReported_NamingTheKeyTheSettingsRead(string rules, string key)
+    {
+        var (policy, issues) = Bound($$"""{ "LibraryImports": { "Rules": {{rules}} } }""");
+
+        var issue = issues.Single();
+        Assert.AreEqual((ExecutionPolicyIssueKind.NothingSet, key), (issue.Kind, issue.Key));
+        StringAssert.Contains(issue.ToString(), "drive-letter path");
+        Assert.IsTrue(policy.IsPassThrough, "nothing is kept of the rule");
+    }
+
     // rules nested in a rule are not read, and said so; the rule they are in still applies.
     [TestMethod]
     public void RulesNestedInARule_AreReported_AndTheRuleStillApplies()
@@ -242,17 +258,18 @@ public sealed class ExecutionPolicyRulesTests
         Assert.AreEqual(ExecutionPolicyMode.Block, blocking.Stricter(ExecutionPolicy.Default).RuleFor(ExecutionCategory.LibraryImports, call).Mode);
     }
 
-    // a built program keeps its policy in its image: the rules are found the same once it is read back.
+    // a built program keeps its policy in its image, written and read with the platform's JSON: the rules, internal, are found the same once it is read back.
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void ThePoliciesRules_AreFoundTheSame_AfterTheyAreSerialized(bool caseInsensitive)
+    [DataRow(false, DisplayName = "the platform's JSON, which a built program's image is written with")]
+    [DataRow(true, DisplayName = "System.Text.Json's defaults")]
+    public void ThePoliciesRules_AreFoundTheSame_AfterTheyAreSerialized(bool defaults)
     {
         var (policy, _) = Bound("""{ "Automation": { "Rules": { "Excel.Application": { "Mode": "Halt" } } } }""");
 
-        var read = JsonSerializer.Deserialize<ExecutionPolicy>(JsonSerializer.Serialize(policy),
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = caseInsensitive })!;
+        var read = defaults ? JsonSerializer.Deserialize<ExecutionPolicy>(JsonSerializer.Serialize(policy))!
+            : PlatformJson.Deserialize<ExecutionPolicy>(PlatformJson.Serialize(policy));
 
+        Assert.IsTrue(read.HasRules(ExecutionCategory.Automation));
         Assert.AreEqual(ExecutionPolicyMode.Halt, read.RuleFor(ExecutionCategory.Automation, Created("Excel.Application.16")).Mode);
         Assert.IsTrue(JsonSerializer.Deserialize<ExecutionPolicy>("{}")!.Rules.IsEmpty, "an image written before rules existed has none");
     }

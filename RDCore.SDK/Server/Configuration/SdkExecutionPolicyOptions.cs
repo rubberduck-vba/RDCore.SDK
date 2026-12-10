@@ -72,15 +72,16 @@ public record class SdkExecutionPolicyOptions
     /// A rule is checked against the nearest rule it is under that is kept: a member's against its library's, or for an object, against the rule of each
     /// of its parts before a <c>.</c> (<c>Excel.Application</c> for <c>Excel.Application.16</c>); a library's against its category's. Each of its fields it
     /// writes is to be at least that rule's, and one it leaves out is that rule's. A rule that is less strict, or whose key names no library, or that is in a
-    /// category whose calls name none, is reported and left out, and the rule it is under applies. A rule that says what the rule it is under says is left
-    /// out with nothing reported, since it changes nothing.
+    /// category whose calls name none, or that sets neither field, is reported and left out, and the rule it is under applies. A rule that says what the
+    /// rule it is under says is left out with nothing reported, since it changes nothing.
     /// </para>
     /// <para>
     /// The rules are kept canonical (<see cref="ExecutionTarget"/>): two keys that name one library, such as <c>kernel32</c> and <c>kernel32.dll</c>, are
     /// one rule, the stricter of the two, and the second is reported (<see cref="ExecutionPolicyIssueKind.SameTarget"/>).
     /// </para>
     /// </remarks>
-    /// <param name="issues">The rules ignored, in the order of their categories, then of their keys; empty when nothing is wrong.</param>
+    /// <param name="issues">The rules that are wrong, in the order of their categories; within a category, first those whose key or fields are wrong, in
+    /// the order of their keys, then those less strict than the rule they are under, shortest keys first. Empty when nothing is wrong.</param>
     /// <returns>The policy.</returns>
     public ExecutionPolicy ToPolicy(out IReadOnlyList<ExecutionPolicyIssue> issues)
     {
@@ -142,6 +143,14 @@ public record class SdkExecutionPolicyOptions
             if (ExecutionTarget.OfKey(known, key) is not { } target)
             {
                 found.Add(new(name, key, ExecutionPolicyIssueKind.BadKey));
+                continue;
+            }
+
+            // what the settings bind with no field set: a misspelt field, or the first part of a key a ':' split (C:\...\kernel32.dll binds as C). A rule
+            // with only rules of its own is reported as nested, once.
+            if (child is null or { Mode: null, Audit: null, Rules: null or { Count: 0 } })
+            {
+                found.Add(new(name, key, ExecutionPolicyIssueKind.NothingSet));
                 continue;
             }
 
@@ -234,7 +243,8 @@ public record class SdkExecutionRuleOptions
     /// <see cref="ExecutionCategory.LibraryImports"/>, a ProgID or a library and class (<c>Excel</c>, <c>Excel.Application</c>) for
     /// <see cref="ExecutionCategory.Automation"/>, each at least as strict as the rule it is under
     /// (<see cref="SdkExecutionPolicyOptions.ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/>).
-    /// Empty by default; another category has none.
+    /// Set in the platform's settings file only. A key cannot hold a drive-letter path: the settings read each <c>:</c> as a level, so name a library by
+    /// its file. Empty by default; another category has none.
     /// </summary>
     public Dictionary<string, SdkExecutionChildRuleOptions> Rules { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

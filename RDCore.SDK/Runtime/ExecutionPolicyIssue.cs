@@ -17,7 +17,8 @@ public enum ExecutionPolicyIssueKind
     BadKey,
 
     /// <summary>
-    /// The rule is in a category whose calls name no library or member (<see cref="ExecutionTarget.HasTargets"/>), or in <c>FileIO</c>.
+    /// The rule is in a category whose calls name no library or member (any but <see cref="ExecutionCategory.LibraryImports"/> and
+    /// <see cref="ExecutionCategory.Automation"/>), or in <c>FileIO</c>.
     /// </summary>
     NoTargets,
 
@@ -30,6 +31,12 @@ public enum ExecutionPolicyIssueKind
     /// The rule names the same library or member as another key (<c>kernel32</c> and <c>kernel32.dll</c>): the two are one rule, the stricter of the two.
     /// </summary>
     SameTarget,
+
+    /// <summary>
+    /// The rule sets neither <c>Mode</c> nor <c>Audit</c>, and is ignored: a field misspelt, or a key holding a <c>:</c>, which the settings read as a
+    /// level, so that <c>C:\Windows\System32\kernel32.dll</c> is the key <c>C</c> with nothing set. A key cannot hold a drive-letter path.
+    /// </summary>
+    NothingSet,
 }
 
 /// <summary>
@@ -62,6 +69,9 @@ public sealed record class ExecutionPolicyIssue(
                 => $"execution policy: {Category} has no rules for libraries or members, so the rule '{Key}' is ignored, and {Category} applies",
             ExecutionPolicyIssueKind.SameTarget
                 => $"execution policy: the rules '{SameAs}' and '{Key}' of {Category} name the same target: they are one rule, the stricter of the two",
+            ExecutionPolicyIssueKind.NothingSet
+                => $"execution policy: the rule '{Key}' of {Category} sets neither Mode nor Audit: it is ignored, and the rule it is under applies. "
+                + "A field may be misspelt, or a ':' in the key split it (a key cannot hold a drive-letter path)",
             _ => $"execution policy: the rule '{Key}' of {Category} has rules of its own, which are ignored: rules go one level under a category",
         };
 

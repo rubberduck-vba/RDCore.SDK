@@ -174,6 +174,38 @@ public class AppHostRegistrationTests
         Assert.IsNotNull(provider.GetService<RDCore.SDK.Server.Auditing.IAuditLog>(), "the component has an audit log for a policy that audits");
     }
 
+    // a rule of the policy the settings give that is ignored reaches the log once, as a warning that names it: the one place an administrator learns it.
+    [TestMethod]
+    public void ARuleThePolicyIgnores_IsLoggedOnce_AsAWarningNamingIt()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Configuration:Environment:ExecutionPolicy:LibraryImports:Mode"] = "Block",
+            ["Configuration:Environment:ExecutionPolicy:LibraryImports:Rules:kernel32:Mode"] = "Allow",
+        }).Build();
+        services.AddSingleton<IConfiguration>(configuration);
+        var logged = Substitute.For<ILogger>();
+        logged.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
+        var everything = Substitute.For<ILoggerProvider>();
+        everything.CreateLogger(Arg.Any<string>()).Returns(logged);
+        services.AddLogging(builder => builder.AddProvider(everything));
+        new TestAppHost().Configure(services, configuration);
+        using var provider = services.BuildServiceProvider();
+
+        _ = provider.GetRequiredService<RDCore.SDK.Runtime.RuntimeEnvironmentProfile>();
+        _ = provider.GetRequiredService<RDCore.SDK.Runtime.RuntimeEnvironmentProfile>();
+
+        var warnings = logged.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == nameof(ILogger.Log) && call.GetArguments()[0] is LogLevel.Warning)
+            .Select(call => call.GetArguments()[2]?.ToString() ?? string.Empty)
+            .Where(text => text.Contains("execution policy:", StringComparison.Ordinal))
+            .ToList();
+        Assert.HasCount(1, warnings);
+        StringAssert.Contains(warnings[0], "'kernel32' of LibraryImports");
+        StringAssert.Contains(warnings[0], "less strict");
+    }
+
     // exposes AppHost's protected external-service registration for assertions.
     private sealed class TestAppHost(string? logFileName = null,
         Func<RDCore.SDK.Runtime.Libraries.ILibrarySource, RDCore.SDK.Runtime.Libraries.ILibrarySource>? libraries = null) : AppHost<TestAppHost.FakeApp>

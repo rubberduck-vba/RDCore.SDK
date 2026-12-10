@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Runtime;
 
@@ -165,8 +166,9 @@ public readonly record struct ExecutionRule(ExecutionPolicyMode Mode = Execution
 /// <see cref="ExecutionCategory.FileSystemWrite"/> both decide a call, the stricter mode applies.
 /// </para>
 /// <para>
-/// A category whose calls name a target (<see cref="ExecutionTarget.HasTargets"/>) can have rules of its own for a library, or a member of one
-/// (<see cref="Rules"/>), each at least as strict as the rule it is under. A call's rule is the strictest of every rule that matches it
+/// <see cref="ExecutionCategory.LibraryImports"/> and <see cref="ExecutionCategory.Automation"/>, whose calls name a target, can have rules of their own
+/// for a library, or a member of one, which the platform's settings give (<see cref="Server.Configuration.SdkExecutionRuleOptions.Rules"/>), each at
+/// least as strict as the rule it is under. A call's rule is the strictest of every rule that matches it
 /// (<see cref="RuleFor(ExecutionCategory, ExecutionTarget?, ExecutionTarget?)"/>).
 /// </para>
 /// </remarks>
@@ -242,20 +244,16 @@ public sealed record class ExecutionPolicy
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, null),
     };
 
-    /// <summary>
-    /// The rules of the libraries and members of a category, by the category, then by the library (<see cref="ExecutionTarget.Library"/>, canonical): only
-    /// categories that have some, and only rules at least as strict as the rule they are under, as the settings check them
-    /// (<see cref="Server.Configuration.SdkExecutionPolicyOptions.ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/>). Empty unless the settings give some.
-    /// </summary>
-    /// <remarks>
-    /// The keys are canonical and compared ordinally, so the rules are found the same after the policy is serialized and read back.
-    /// </remarks>
-    public ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>> Rules { get; init; }
+    // the rules of the libraries and members of a category, by the category, then by the canonical library: only categories that have some, and only rules
+    // at least as strict as the rule they are under, as ToPolicy checks them, the one way they are made. The keys are canonical and compared ordinally, so
+    // the rules are found the same once a built program's image is read back; internal, and serialized all the same.
+    [JsonInclude]
+    internal ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>> Rules { get; init; }
         = ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>>.Empty;
 
     /// <summary>
-    /// Whether every rule, <see cref="FileIO"/>'s included, makes every call and records none, and no category has rules of its own
-    /// (<see cref="Rules"/>): the policy then needs nothing done for any call.
+    /// Whether every rule, <see cref="FileIO"/>'s included, makes every call and records none, and no category has rules for its libraries or members
+    /// (<see cref="HasRules"/>): the policy then needs nothing done for any call.
     /// </summary>
     public bool IsPassThrough => LibraryImports.IsPassThrough && Automation.IsPassThrough && ProcessLaunch.IsPassThrough && Keystrokes.IsPassThrough
         && FileSystemWrite.IsPassThrough && FileSystemRead.IsPassThrough && Registry.IsPassThrough && Environment.IsPassThrough && FileIO.IsPassThrough
@@ -292,7 +290,8 @@ public sealed record class ExecutionPolicy
 
     /// <summary>
     /// The rule of a call of <paramref name="category"/>: the strictest (<see cref="ExecutionRule.Stricter"/>) of the category's rule and of every rule of
-    /// <see cref="Rules"/> that matches the call's target or its other name: the library's, and the member's. For
+    /// its libraries and members (<see cref="Server.Configuration.SdkExecutionRuleOptions.Rules"/>) that matches the call's target or its other name: the
+    /// library's, and the member's. For
     /// <see cref="ExecutionCategory.Automation"/>, a member is also matched by the rule of each of its parts before a <c>.</c>:
     /// <c>application.16</c> by <c>application</c>.
     /// </summary>
@@ -312,7 +311,7 @@ public sealed record class ExecutionPolicy
     /// <param name="category">The call's category.</param>
     /// <param name="target">The call's target, or <see langword="null"/>.</param>
     /// <param name="also">The other name of the call's target, or <see langword="null"/>.</param>
-    /// <param name="key">The key, canonical, as the settings write it (<see cref="ExecutionTarget.KeyIn"/>).</param>
+    /// <param name="key">The key, canonical, as the settings write it: <c>kernel32!virtualalloc</c>, <c>excel.application</c>.</param>
     /// <returns>The rule.</returns>
     public ExecutionRule RuleFor(ExecutionCategory category, ExecutionTarget? target, ExecutionTarget? also, out string? key)
     {
