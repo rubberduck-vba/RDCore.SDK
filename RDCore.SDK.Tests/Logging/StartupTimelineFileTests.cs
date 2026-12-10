@@ -29,7 +29,7 @@ public sealed class StartupTimelineFileTests
         {
             file.Mark("first");
             file.Mark("second\twith a tab");
-            // read while the file is still open for writing, as a running platform's timeline is read.
+            // read while the file is open for writing, as a running platform's timeline is read.
             using var reader = new StreamReader(new FileStream(file.FilePath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
             lines = reader.ReadToEnd().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         }
