@@ -36,7 +36,10 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     /// <param name="handle">The binding of the record.</param>
     /// <param name="typeInfo">The type of the record.</param>
     public VBUserDefinedTypeValue(IBindingHandle handle, VBUserDefinedType typeInfo)
-        : this(handle, typeInfo, fieldDefaults: null) { }
+        : this(handle, new ValueBlock(RecordShape.Of(typeInfo)))
+    {
+        Start(defaults: null);
+    }
 
     /// <summary>
     /// A record of <paramref name="typeInfo"/> whose fields each start as <paramref name="fieldDefaults"/> says a variable declared as the field
@@ -53,8 +56,19 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     public VBUserDefinedTypeValue(VBUserDefinedType typeInfo, IVariableDefaults fieldDefaults)
         : this(new ValueBindingHandle(new VBRuntimeReference(MemoryAddress.Zero)), typeInfo, fieldDefaults) { }
 
-    // without defaults, each field starts as its type's default.
-    private VBUserDefinedTypeValue(IBindingHandle handle, VBUserDefinedType typeInfo, IVariableDefaults? fieldDefaults)
+    /// <summary>
+    /// A record of <paramref name="typeInfo"/> bound to <paramref name="handle"/>, whose fields each start as <paramref name="fieldDefaults"/> says a
+    /// variable declared as the field is starts.
+    /// </summary>
+    /// <remarks>
+    /// The fields start as <see cref="VBUserDefinedTypeValue(VBUserDefinedType, IVariableDefaults)"/> says. That constructor binds the record to a
+    /// <see cref="ValueBindingHandle"/> of its own, made with a <see cref="VBRuntimeReference"/> to no address: a runtime that holds the record in a
+    /// binding it makes for the record gives that binding here, and makes neither.
+    /// </remarks>
+    /// <param name="handle">The binding of the record.</param>
+    /// <param name="typeInfo">The type of the record.</param>
+    /// <param name="fieldDefaults">What each field, a typed symbol, starts as.</param>
+    public VBUserDefinedTypeValue(IBindingHandle handle, VBUserDefinedType typeInfo, IVariableDefaults fieldDefaults)
         : this(handle, new ValueBlock(RecordShape.Of(typeInfo)))
     {
         Start(fieldDefaults);
