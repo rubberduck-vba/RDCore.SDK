@@ -4,8 +4,6 @@ using Microsoft.Extensions.Logging;
 using RDCore.SDK.Server.Configuration;
 using RDCore.SDK.Server.Services;
 using RDCore.SDK.Server.Services.States;
-using RDCore.SDK.Workspace;
-using System.IO.Abstractions;
 
 namespace RDCore.SDK.Server;
 
@@ -44,13 +42,10 @@ public class RDCorePlatformServerHost<TApp>() : AppHost<TApp>()
     /// </summary>
     protected override string? LogFileName => $"{Info.Name}.log";
 
-    // the workspace this server made for itself when it was given none; deleted when the host is disposed of.
-    private ScratchWorkspace? _scratch;
-
     /// <summary>
     /// Reads the server's command line into its configuration. A server is started on a pipe (<c>--pipe-name</c>); one that is given no workspace
     /// (<c>--workspace</c>), or an empty one, as a language server whose client opens no folder is, is started on a scratch workspace of its own
-    /// (<see cref="ScratchWorkspace"/>), which it deletes when the host is disposed of (<see cref="AppHost{TApp}.RunMainAsync(string[])"/>).
+    /// (<see cref="AppHost{TApp}.WorkspaceOrScratch(string?)"/>), which it deletes when the host is disposed of.
     /// </summary>
     /// <param name="configuration">The configuration of the application host being built, which the command line's settings are added to.</param>
     /// <param name="services">The services of the application host being built.</param>
@@ -66,23 +61,7 @@ public class RDCorePlatformServerHost<TApp>() : AppHost<TApp>()
         _ = parsed.PipeName ?? throw new ArgumentNullException(nameof(SdkAppCommandLineArgs.PipeName));
 
         // nor without a workspace, which every component reads from a folder: the servers it starts are told this one.
-        if (string.IsNullOrEmpty(parsed.WorkspaceUri))
-        {
-            _scratch ??= ScratchWorkspace.Create(new FileSystem());
-            parsed = parsed with { WorkspaceUri = _scratch.Root };
-        }
-
+        parsed = parsed with { WorkspaceUri = WorkspaceOrScratch(parsed.WorkspaceUri) };
         configuration.AddInMemoryCollection(parsed.ToConfigurationOverrides());
-    }
-
-    /// <inheritdoc/>
-    protected override void Dispose(bool disposing)
-    {
-        base.Dispose(disposing);
-        if (disposing)
-        {
-            _scratch?.Dispose();
-            _scratch = null;
-        }
     }
 }
