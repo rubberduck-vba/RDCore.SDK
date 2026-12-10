@@ -106,8 +106,8 @@ public interface IProjectFileLoader
 /// The descriptions of the libraries a <c>.vbp</c> references, which its import resolves them against.
 /// </param>
 /// <param name="ansiCodePage">
-/// The ANSI code page a <c>.vbp</c> without a byte order mark is written in: the environment's (<c>Environment.AnsiCodePage</c>), read each time a project
-/// file is.
+/// The ANSI code page a <c>.vbp</c> without a byte order mark is written in: the environment's (<c>Environment.AnsiCodePage</c>), asked for each time a
+/// project file is read.
 /// </param>
 public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource libraries, Func<int> ansiCodePage) : IProjectFileLoader
 {
