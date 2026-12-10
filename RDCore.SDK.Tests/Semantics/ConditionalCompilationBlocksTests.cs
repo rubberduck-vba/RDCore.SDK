@@ -1,5 +1,5 @@
-using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Abstract;
+using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Semantics;
@@ -70,7 +70,6 @@ public sealed class ConditionalCompilationBlocksTests
         CollectionAssert.AreEquivalent(
             new[] { Line(0).Range, At(1, 2).Range, At(3, 5).Range, At(8, 9).Range, At(10, 11).Range, At(11, 12).Range }, ranges.ToArray());
     }
-
 
     [TestMethod]
     public void ABlockWithAnElse_HasOne()
