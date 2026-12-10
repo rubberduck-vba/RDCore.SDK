@@ -40,6 +40,18 @@ public sealed record class ChildConnectionRequest
     public required Action OnPeerExited { get; init; }
 
     /// <summary>
+    /// What the <c>initialize</c> request the child is sent depends on, waited for once the child is started and connected; <see langword="null"/> when
+    /// it depends on nothing more.
+    /// </summary>
+    /// <remarks>
+    /// It is awaited while the connection is <see cref="ConnectionStateValue.Initializing"/>, before the language client that sends the request is made
+    /// (<see cref="ConfigureClient"/>), so the request is made from what it waited for. A child that exits while it waits fails the connection at once;
+    /// so does a wait that throws, or that the connection's token cancels (a shutdown, or a first connect given up), and the child the attempt started is
+    /// shut down. A restart awaits it again.
+    /// </remarks>
+    public Func<CancellationToken, Task>? BeforeInitialize { get; init; }
+
+    /// <summary>
     /// The mode the child is launched in when it is <c>rdc.exe</c> (<see cref="RDCoreServerProcess.HostMode"/>, <see cref="RDCoreServerProcess.ExternalMode"/>);
     /// <see langword="null"/> for any other server.
     /// </summary>
@@ -148,9 +160,14 @@ public sealed class ChildConnection(
 
     /// <summary>
     /// Drives the connection from <see cref="ConnectionStateValue.NotStarted"/> to
-    /// <see cref="ConnectionStateValue.Ready"/>. Initial failures are not retried: the state becomes
-    /// <see cref="ConnectionStateValue.Faulted"/> and the exception is rethrown.
+    /// <see cref="ConnectionStateValue.Ready"/>. Initial failures are not retried: the child process the attempt started is shut down, the state becomes
+    /// <see cref="ConnectionStateValue.Faulted"/>, then <see cref="ConnectionStateValue.Exited"/>, and the exception is rethrown.
     /// </summary>
+    /// <remarks>
+    /// An attempt that <see cref="ShutdownAsync"/> cuts short did not fail: the shutdown takes the connection to <see cref="ConnectionStateValue.Exited"/>,
+    /// and the attempt's exception is rethrown. So is an attempt <paramref name="token"/> cancels, as when the owner stops while the connection waits to
+    /// initialize the child.
+    /// </remarks>
     /// <param name="request">The connection inputs.</param>
     /// <param name="token">Cancels the connection attempt.</param>
     public async Task ConnectAsync(ChildConnectionRequest request, CancellationToken token)
@@ -165,8 +182,20 @@ public sealed class ChildConnection(
         }
         catch (Exception exception)
         {
-            Fault(exception.Message);
+            // what the first attempt started is not left running: a connection given up while it waited to initialize the child would leave it to its
+            // parent-process check.
+            if (!_shuttingDown)
+            {
+                Fault(exception.Message);
+            }
+
+            if (!serverProcess.HasExited)
+            {
+                serverProcess.Shutdown();
+            }
+
             _ready.TrySetException(exception);
+            ToTerminal();
             throw;
         }
     }
@@ -286,17 +315,31 @@ public sealed class ChildConnection(
         ToTerminal();
     }
 
+    // the connection's end, from whatever state it is in, once: a shutdown and a failed first attempt can both reach it, on threads of their own.
     private void ToTerminal()
     {
-        if (State.IsTerminal)
+        ConnectionState? faulted = null;
+        ConnectionState exited;
+        TaskCompletionSource ready;
+        lock (_gate)
         {
-            return;
+            if (State.IsTerminal)
+            {
+                return;
+            }
+            if (State.Value is not ConnectionStateValue.ShuttingDown and not ConnectionStateValue.Faulted)
+            {
+                State = faulted = State.AdvanceTo(ConnectionState.Faulted("connection closed"));
+            }
+            State = exited = State.AdvanceTo(ConnectionState.Exited);
+            ready = _ready;
         }
-        if (State.Value is not ConnectionStateValue.ShuttingDown and not ConnectionStateValue.Faulted)
+
+        if (faulted is not null)
         {
-            Transition(ConnectionState.Faulted("connection closed"));
+            Raise(faulted, ready);
         }
-        Transition(ConnectionState.Exited);
+        Raise(exited, ready);
     }
 
     /// <summary>
@@ -396,6 +439,17 @@ public sealed class ChildConnection(
 
         Transition(ConnectionState.Initializing);
         _client?.Dispose();
+
+        // what the initialize request depends on is waited for before the client that makes it is: a client's request is made as the client is.
+        if (_request.BeforeInitialize is { } settled)
+        {
+            await BeforeTheChildExitsAsync(async token =>
+            {
+                await settled(token);
+                return true;
+            }, "it was initialized", ct);
+        }
+
         var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
@@ -605,6 +659,12 @@ public sealed class ChildConnection(
             State = state = State.AdvanceTo(target);
             ready = _ready;
         }
+        Raise(state, ready);
+    }
+
+    // what a state the connection has reached tells its waiters and its owner, outside the lock it was reached under.
+    private void Raise(ConnectionState state, TaskCompletionSource ready)
+    {
         logger.LogInformation("Connection state -> {State}", state.Value);
         if (state.IsUsable)
         {
@@ -623,7 +683,8 @@ public sealed class ChildConnection(
         ConnectionState state;
         lock (_gate)
         {
-            if (State.Value is ConnectionStateValue.Faulted)
+            // a connection that has already faulted, or ended, has nothing more to say of the failure.
+            if (State.Value is ConnectionStateValue.Faulted || State.IsTerminal)
             {
                 return;
             }

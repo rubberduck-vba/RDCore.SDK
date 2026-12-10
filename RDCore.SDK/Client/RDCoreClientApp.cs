@@ -364,6 +364,7 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
             RestartBackoffMaxMs = server.RestartBackoffMaxMs,
             ShutdownTimeoutSeconds = server.ShutdownTimeoutSeconds,
             ConfigureClient = ConfigureClient,
+            BeforeInitialize = BeforeInitializeAsync,
             OnPeerExited = OnConnectionTerminated,
         }, startupToken);
     }
@@ -440,17 +441,25 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
 
     /// <summary>
     /// What this client says of itself in the <c>initializationOptions</c> of the <c>initialize</c> request: the language the workspace is
-    /// written in, which the server needs to know before it builds anything, when the user gave one (a setting, an argument or an environment variable),
-    /// and none otherwise, so that the server takes the language of the project file (a project imported from a <c>.vbp</c> is Visual Basic 6.0) or its
-    /// own setting; whether it runs unattended, as it says in the platform handshake that follows (<see cref="RDCoreInitializationOptions.Unattended"/>);
-    /// and whether it answers what the server asks before that (<see cref="AnswersDuringInitialize"/>).
+    /// written in, which the server needs to know before it builds anything; whether it runs unattended, as it says in the platform handshake that follows
+    /// (<see cref="RDCoreInitializationOptions.Unattended"/>); and whether it answers what the server asks before that (<see cref="AnswersDuringInitialize"/>).
     /// </summary>
+    /// <remarks>
+    /// The platform's client app (<see cref="CoreServerComponent.ClientApp"/>) names the language only when the user gave one (a setting, an argument or an
+    /// environment variable), so that the language server takes the language of the project file (a project imported from a <c>.vbp</c> is Visual Basic
+    /// 6.0) or its own setting. A component that starts another names the language its own workspace is written in, whichever way it was settled: its
+    /// child serves the same workspace.
+    /// </remarks>
     protected virtual RDCoreInitializationOptions CreateInitializationOptions()
         => InitializationOptionsOf(
-            GivenLanguage(_hostServices?.GetService<IConfiguration>(), _options.Value.Workspace),
+            LanguageToName(PlatformComponent, _hostServices?.GetService<IConfiguration>(), _options.Value.Workspace),
             Thread.CurrentThread.CurrentUICulture,
             GetExpectedCapabilities(),
             AnswersDuringInitialize);
+
+    // the language a client names: the one the user gave, for the platform's client app; the workspace's, for a component that starts another.
+    internal static string? LanguageToName(CoreServerComponent component, IConfiguration? configuration, SdkWorkspaceOptions workspace)
+        => component is CoreServerComponent.ClientApp ? GivenLanguage(configuration, workspace) : workspace.Language;
 
     // the key of the language in the configuration (SdkWorkspaceOptions.Language).
     private const string LanguageKey = $"{SettingsSchema.Root}:Workspace:{nameof(SdkWorkspaceOptions.Language)}";
@@ -580,6 +589,19 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
         => LogIfEnabled(LogLevel.Information, TraceMessages.LanguageClientStarted_HandlerCompleted);
 
     /// <summary>
+    /// Waits for what the <c>initialize</c> request this client sends its child depends on, before the request is made: the child process is started and
+    /// connected first, and waits with it (<see cref="ChildConnectionRequest.BeforeInitialize"/>).
+    /// </summary>
+    /// <param name="token">Cancels the wait: the connection is shut down, or its first connect is given up.</param>
+    /// <returns>A task that completes when the request can be made; one that faults or is cancelled fails the connection.</returns>
+    /// <remarks>
+    /// 🧩 The base implementation waits for nothing. A component that starts its children before its own workspace and language are settled overrides
+    /// this with what settles them: the request (<see cref="CreateInitializationParams"/>) is made once it completes, so its root and
+    /// <c>initializationOptions</c> are the settled ones.
+    /// </remarks>
+    protected virtual Task BeforeInitializeAsync(CancellationToken token) => Task.CompletedTask;
+
+    /// <summary>
     /// Signals the completion of the <c>Initialize</c> request handler.
     /// <br/>👉 <em>Gives your class or handler an opportunity to interact with the <see cref="InitializeParams" /> before it is sent to the server</em>.
     /// </summary>
@@ -587,8 +609,8 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
     /// <param name="request">The <c>Initialize</c> request payload.</param>
     /// <param name="token">A <see cref="CancellationToken"/> for cooperative cancellation.</param>
     /// <remarks>
-    /// 🧩 This method is invoked at the end of the <em>initialization handshake</em>;
-    /// the base implementation logs handler completion at <c>Trace</c> level.
+    /// 🧩 This method is invoked as the request is about to be sent, before the server answers it;
+    /// the base implementation logs handler completion at <c>Information</c> level.
     /// </remarks>
     protected async virtual Task OnLanguageClientInitializeAsync(ILanguageClient client, InitializeParams request, CancellationToken token)
         => LogIfEnabled(LogLevel.Information, TraceMessages.LanguageClientInitialize_HandlerCompleted);
