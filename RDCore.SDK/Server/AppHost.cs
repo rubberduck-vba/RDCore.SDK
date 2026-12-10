@@ -7,6 +7,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Client;
 using RDCore.SDK.Client.Connection;
 using RDCore.SDK.Extensibility;
+using RDCore.SDK.Logging;
 using RDCore.SDK.Platform;
 using RDCore.SDK.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
@@ -194,8 +195,11 @@ public abstract class AppHost<TApp>() : IDisposable
     /// </remarks>
     protected virtual async Task BuildAndRunAsync(HostApplicationBuilder builder, string[] args)
     {
+        StartupTimeline.Mark("host: building");
         _host = builder.Build();
+        StartupTimeline.Mark("host: built");
         _app = _host.Services.GetRequiredService<TApp>();
+        StartupTimeline.Mark("host: app resolved");
         FollowLiveLogLevel(_host.Services);
         LogIfEnabled(LogLevel.Information, "Application resolved successfully. Starting application host...");
 
@@ -213,6 +217,7 @@ public abstract class AppHost<TApp>() : IDisposable
             _hostTask = _host.StartAsync(ProcessTokenSource.Token);
             LogIfEnabled(LogLevel.Information, "Host started; starting application...");
 
+            StartupTimeline.Mark("host: app running");
             await _app.RunAsync(_host.Services, args);
             await AfterAppRunAsync(_host.Services);
             await _hostTask;
@@ -306,6 +311,7 @@ public abstract class AppHost<TApp>() : IDisposable
     /// </returns>
     public async Task<int> RunAsync(string[] args)
     {
+        StartupTimeline.Mark("host: run");
         // UTF-8 for console output: correct for a terminal and for a redirected pipe alike
         // (UTF-16 corrupts both). Guarded because setting it can throw on some redirected handles.
         try
@@ -333,6 +339,7 @@ public abstract class AppHost<TApp>() : IDisposable
 
             // the language of the user interface comes first: everything the application writes is in it, the help a command line asks for included.
             _language = UserInterfaceLanguage.Apply(builder.Configuration);
+            StartupTimeline.Mark("host: builder created");
         }
         catch (Exception exception)
         {
@@ -370,6 +377,7 @@ public abstract class AppHost<TApp>() : IDisposable
 
             ConfigureExternalServices(builder.Services, configuration);
             ConfigureAdditionalExternalServices(builder.Services, configuration);
+            StartupTimeline.Mark("host: services configured");
 
             await BuildAndRunAsync(builder, args);
         }

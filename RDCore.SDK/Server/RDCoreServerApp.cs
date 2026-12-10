@@ -170,10 +170,13 @@ public abstract class RDCoreServerApp(
         try
         {
             _namedPipe = await CreateServerPipeAsync();
+            StartupTimeline.Mark("server: pipe listening");
             await _namedPipe.WaitForConnectionAsync(token);
+            StartupTimeline.Mark("server: connected");
             LogIfEnabled(LogLevel.Information, TraceMessages.LanguageServerConnected);
 
             Server = await OmniSharpLanguageServer.From(ConfigureServer, externalServiceProvider, token);
+            StartupTimeline.Mark("server: language server running");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -315,6 +318,7 @@ public abstract class RDCoreServerApp(
 
     private void ConfigureServer(LanguageServerOptions serverOptions)
     {
+        StartupTimeline.Mark("server: configuring language server");
         serverOptions
             // OmniSharp completes both as it handles exit, under the loops that read and write them: the input then ends, and a message still being
             // written is no longer cancelled through the writer that was completed. Neither disposes the pipe, which this app does as it is disposed.
@@ -412,6 +416,7 @@ public abstract class RDCoreServerApp(
         }
 
         LogIfEnabled(LogLevel.Information, TraceMessages.LanguageServerConfigurationCompleted);
+        StartupTimeline.Mark("server: language server configured");
     }
 
     /// <summary>
@@ -468,6 +473,7 @@ public abstract class RDCoreServerApp(
 
     private async Task HandleLanguageServerStartedAsync(ILanguageServer server, CancellationToken token)
     {
+        StartupTimeline.Mark("server: started");
         FollowClientConfiguration(server);
         OnLanguageServerStarted(server);
     }
@@ -505,6 +511,7 @@ public abstract class RDCoreServerApp(
 
     private async Task HandleLanguageServerInitializeAsync(ILanguageServer server, InitializeParams request, CancellationToken token)
     {
+        StartupTimeline.Mark("server: initialize received");
         LogIfEnabled(LogLevel.Information, "Received LSP/Initialize request.");
         ServerStateProvider.OnInitialize();
 
@@ -554,6 +561,7 @@ public abstract class RDCoreServerApp(
 
         await OnLanguageServerInitializeAsync(server, request, token);
         LogIfEnabled(LogLevel.Information, TraceMessages.LanguageServerInitialize_HandlerCompleted);
+        StartupTimeline.Mark("server: initialize handled");
     }
 
     /// <summary>
@@ -713,6 +721,7 @@ public abstract class RDCoreServerApp(
         }
 
         await OnLanguageServerInitializedAsync(server, request, response, cancellationToken);
+        StartupTimeline.Mark("server: initialize answered");
     }
     /// <summary>
     /// Gives your class or handler an opportunity to interact with the <see cref="InitializeParams" /> and <see cref="InitializeResult" /> after it is processed by the server but before it is sent to the client

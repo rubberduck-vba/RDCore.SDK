@@ -5,6 +5,7 @@ using OmniSharp.Extensions.LanguageServer.Client;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client;
 using OmniSharp.Extensions.LanguageServer.Protocol.General;
 using OmniSharp.Extensions.JsonRpc.Server;
+using RDCore.SDK.Logging;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Server;
 using System.IO.Pipelines;
@@ -400,6 +401,7 @@ public sealed class ChildConnection(
         try
         {
             var client = LanguageClient.Create(ConfigureClientOptions);
+            StartupTimeline.Mark($"child {_request.ExpectedComponent}: client created");
             try
             {
                 await BeforeTheChildExitsAsync(async token =>
@@ -421,6 +423,8 @@ public sealed class ChildConnection(
                 _lost = lost;
                 _channel = channel = new OmniSharpPlatformChannel(client, logger, _request.ExpectedComponent.ToString(), lost.Task);
             }
+
+            StartupTimeline.Mark($"child {_request.ExpectedComponent}: initialized");
 
             // non-LSP platform handshake: the child's advertised capabilities become "provided" ones.
             PlatformInfo = await BeforeTheChildExitsAsync(
@@ -606,6 +610,7 @@ public sealed class ChildConnection(
             ready = _ready;
         }
         logger.LogInformation("Connection state -> {State}", state.Value);
+        StartupTimeline.Mark($"child {_request?.ExpectedComponent}: {state.Value}");
         if (state.IsUsable)
         {
             ready.TrySetResult();
