@@ -43,7 +43,7 @@ public record class VBUserDefinedTypeValue : VBTypedValue
 
     /// <summary>
     /// A record of <paramref name="typeInfo"/> whose fields each start as <paramref name="fieldDefaults"/> says a variable declared as the field
-    /// is starts.
+    /// starts.
     /// </summary>
     /// <remarks>
     /// A field is declared as a variable is (<strong>MS-VBAL §5.2.3.3</strong>), and a fixed-size array field is as big as its declaration's
@@ -58,7 +58,7 @@ public record class VBUserDefinedTypeValue : VBTypedValue
 
     /// <summary>
     /// A record of <paramref name="typeInfo"/> bound to <paramref name="handle"/>, whose fields each start as <paramref name="fieldDefaults"/> says a
-    /// variable declared as the field is starts.
+    /// variable declared as the field starts.
     /// </summary>
     /// <remarks>
     /// The fields start as <see cref="VBUserDefinedTypeValue(VBUserDefinedType, IVariableDefaults)"/> says. That constructor binds the record to a
