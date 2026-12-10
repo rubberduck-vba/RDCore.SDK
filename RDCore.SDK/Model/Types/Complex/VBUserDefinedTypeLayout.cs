@@ -404,9 +404,11 @@ public sealed class VBUserDefinedTypeLayout
     private static (int Width, int Alignment, int UnpaddedWidth) MeasureArray(
         VBFixedSizeArrayType array, VBArrayValue? held, int pointerWidth, HashSet<VBUserDefinedType> nesting)
     {
-        // the elements are measured by their type: an element that is a record is as wide as any other of its type.
-        var (elementWidth, elementAlignment, unpaddedElementWidth) = MeasureOf(array.ItemType, held: null, pointerWidth, nesting);
+        // the elements are measured by their type: an element that is a record is as wide as any other of its type, whose own arrays have the same
+        // lengths as the first element's (the bounds are the declaration's), which a record that holds arrays is measured from.
         var count = held?.Length ?? 0;
+        var first = count > 0 ? held!.ElementAt(0) : null;
+        var (elementWidth, elementAlignment, unpaddedElementWidth) = MeasureOf(array.ItemType, first, pointerWidth, nesting);
         return (elementWidth * count, elementAlignment, unpaddedElementWidth * count);
     }
 
