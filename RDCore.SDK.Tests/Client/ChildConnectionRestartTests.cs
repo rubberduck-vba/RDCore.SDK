@@ -462,7 +462,7 @@ public sealed class ChildConnectionRestartTests
     }
 
     // the owner stops while the client waits: the language server stopped during its own initialize. The child it started is shut down, and the connection
-    // has ended, without a fault of its own.
+    // ends with the attempt's exception, not one of its own.
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
     [DataRow(false, DisplayName = "the owner cancels the connect")]
