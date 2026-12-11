@@ -169,6 +169,23 @@ public sealed class CallChannel : IDisposable
     }
 
     /// <summary>
+    /// Creates a channel over one connected duplex stream, which it both reads and writes. Nothing is read until <see cref="Start"/>.
+    /// </summary>
+    /// <param name="stream">A duplex stream that is connected to the other end.</param>
+    /// <remarks>
+    /// ⚠️ On Windows, a duplex pipe opened for synchronous I/O deadlocks the channel: a write waits behind the read that waits on the same handle for the
+    /// other end, whose own write waits the same way. A duplex pipe works only when it is opened with <see cref="PipeOptions.Asynchronous"/>, and then
+    /// every read and write waits on a completion of the thread pool. <see cref="ListenAsync"/> and <see cref="Connect"/> open two one-way pipes instead,
+    /// which can deadlock no channel and need no pool thread.
+    /// </remarks>
+    [Obsolete("Use CallChannel.ListenAsync and CallChannel.Connect, or CallChannel(Stream input, Stream output): on Windows, one duplex pipe opened for "
+        + "synchronous I/O deadlocks a channel.")]
+    public CallChannel(Stream stream)
+        : this(stream, stream)
+    {
+    }
+
+    /// <summary>
     /// Creates a channel over two connected one-way streams: what the other end writes is read from <paramref name="input"/>, and what this end writes
     /// goes to <paramref name="output"/>. Nothing is read until <see cref="Start"/>.
     /// </summary>

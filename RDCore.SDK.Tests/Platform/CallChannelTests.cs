@@ -279,6 +279,32 @@ public sealed class CallChannelTests
         await ends.Calling.Closed.WaitAsync(Patience);
     }
 
+    // the obsolete one-stream constructor, kept for one release: over a duplex pipe opened for asynchronous I/O, as its users open it, a call is answered
+    // and closing one end closes the other.
+    [TestMethod]
+    [Timeout(5_000)]
+    public async Task OverOneDuplexPipe_ACallIsAnswered_AndClosingOneEndClosesTheOther()
+    {
+        var name = "rdc-duplex-" + Guid.NewGuid().ToString("N")[..12];
+        var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var accepted = server.WaitForConnectionAsync();
+        await client.ConnectAsync((int)Patience.TotalMilliseconds);
+        await accepted.WaitAsync(Patience);
+#pragma warning disable CS0618 // the obsolete constructor is what this test is about
+        using var serving = new CallChannel(server);
+        using var calling = new CallChannel(client);
+#pragma warning restore CS0618
+        serving.Handle<int, int>("square", value => value * value);
+        serving.Start();
+        calling.Start();
+
+        Assert.AreEqual(9, await OnAThreadOfItsOwn(() => calling.Call<int, int>("square", 3)).WaitAsync(Patience));
+
+        calling.Dispose();
+        await serving.Closed.WaitAsync(Patience);
+    }
+
     // both ends write at once: each write goes to a pipe of its own, which the other end's reader drains, so neither waits on the other.
     [TestMethod]
     [Timeout(5_000)]
