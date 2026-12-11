@@ -23,15 +23,15 @@ namespace RDCore.SDK.Logging;
 /// <item><term>timestamp</term><description>The monotonic clock, in ticks of <see cref="Stopwatch.Frequency"/>.</description></item>
 /// <item><term>ms</term><description>Milliseconds since the process started.</description></item>
 /// <item><term>milestone</term><description>What <see cref="Mark"/> was given.</description></item>
-/// <item><term>jitMethods</term><description>Methods the process has compiled just in time (<see cref="System.Runtime.JitInfo.GetCompiledMethodCount"/>).</description></item>
-/// <item><term>jitMs</term><description>Milliseconds the process has spent compiling them (<see cref="System.Runtime.JitInfo.GetCompilationTime"/>).</description></item>
+/// <item><term>jitMethods</term><description>Methods the process has compiled just in time (<see cref="JitInfo.GetCompiledMethodCount"/>).</description></item>
+/// <item><term>jitMs</term><description>Milliseconds the process has spent compiling them (<see cref="JitInfo.GetCompilationTime"/>).</description></item>
 /// <item><term>allocatedKB</term><description>Kilobytes the process has allocated (<see cref="GC.GetTotalAllocatedBytes"/>).</description></item>
 /// <item><term>assemblies</term><description>Assemblies loaded in the process.</description></item>
 /// <item><term>thread</term><description>The managed id of the thread that marked it.</description></item>
 /// </list>
 /// <para>
 /// The process start is read from the operating system (<see cref="Process.StartTime"/>), on the wall clock, and placed on the monotonic clock by the
-/// distance between the two clocks when the first milestone is marked. On Linux the operating system gives the start to about 10 milliseconds.
+/// distance between the two clocks when the first milestone is marked. On Linux the operating system gives the start to within about 10 milliseconds.
 /// </para>
 /// </remarks>
 public static class StartupTimeline
@@ -50,7 +50,7 @@ public static class StartupTimeline
     /// Safe on any thread. A file that cannot be written ends the measurement of this process, and nothing is thrown: the measurement never stops what it
     /// measures.
     /// </remarks>
-    /// <param name="milestone">What the process has reached, as the timeline shows it: <c>host built</c>, <c>child ParseServer: Ready</c>.</param>
+    /// <param name="milestone">What the process has reached, as the timeline shows it: <c>host: built</c>, <c>child ParseServer: Ready</c>.</param>
     public static void Mark(string milestone) => _file?.Mark(milestone);
 }
 
@@ -102,13 +102,13 @@ internal sealed class StartupTimelineFile(string folder) : IDisposable
     private StreamWriter Open(long now)
     {
         using var process = Process.GetCurrentProcess();
-        // the two clocks are read back to back: the process start, on the wall clock, is as far before now on the monotonic clock.
+        // the two clocks are read back to back: the process started as long before now on the monotonic clock as it did on the wall clock.
         var sinceStart = DateTime.UtcNow - process.StartTime.ToUniversalTime();
         _processStart = now - (long)(sinceStart.TotalSeconds * Stopwatch.Frequency);
 
         _ = Directory.CreateDirectory(folder);
         FilePath = Path.Combine(folder, $"{process.ProcessName}-{Environment.ProcessId}.tsv");
-        // shared for reading: a timeline is read while the platform that writes it is still running.
+        // shared for reading: a timeline is read while the platform that writes it runs.
         var stream = new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.Read | FileShare.Delete);
         var writer = new StreamWriter(stream) { AutoFlush = true };
         writer.WriteLine(string.Join('\t',
