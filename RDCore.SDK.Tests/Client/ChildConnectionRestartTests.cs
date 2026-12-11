@@ -29,6 +29,9 @@ public sealed class ChildConnectionRestartTests
 {
     private const string Held = "test/held";
 
+    // the first restart's delay, in milliseconds: what the held clock tells a restart's timer by.
+    private const int RestartBackoffBaseMs = 1;
+
     // not a timing: a request that is never answered fails the test here instead of hanging the run.
     private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(30);
 
@@ -338,13 +341,17 @@ public sealed class ChildConnectionRestartTests
     {
         private readonly TaskCompletionSource<HeldTimer> _timerMade = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        // the first timer made.
+        // the first timer made for the first restart's delay, which the request sets (RestartBackoffBaseMs); not the one that keeps a child's silence after
+        // initialize.
         public Task<HeldTimer> TimerMade => _timerMade.Task;
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var timer = new HeldTimer(callback, state);
-            _timerMade.TrySetResult(timer);
+            if (dueTime == TimeSpan.FromMilliseconds(RestartBackoffBaseMs))
+            {
+                _timerMade.TrySetResult(timer);
+            }
             return timer;
         }
     }
@@ -641,7 +648,7 @@ public sealed class ChildConnectionRestartTests
             ConfigureClient = configureClient,
             OnPeerExited = () => Interlocked.Increment(ref _peerExitsTold),
             MaxRestartAttempts = 1,
-            RestartBackoffBaseMs = 1,
+            RestartBackoffBaseMs = RestartBackoffBaseMs,
         };
 
         public async Task StartAsync(string relativePath, string pipeName, CancellationTokenSource tokenSource, string? mode = null)

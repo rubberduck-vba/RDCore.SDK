@@ -25,6 +25,9 @@
   <data name="Server_ConnectTimeoutSeconds" xml:space="preserve">
     <value>How many seconds a client waits for a server to connect before it gives up.</value>
   </data>
+  <data name="Server_InitializeTimeoutSeconds" xml:space="preserve">
+    <value>How many seconds a client waits for a server it started to answer initialize while the server keeps silent, before it shuts it down: the time the client spends answering the server meanwhile does not count. 0 is the default.</value>
+  </data>
   <data name="Server_HealthCheckIntervalSeconds" xml:space="preserve">
     <value>How many seconds pass between health checks: how long a server outlives a client that stopped answering.</value>
   </data>

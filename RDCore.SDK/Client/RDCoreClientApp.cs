@@ -359,6 +359,7 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
             ExpectedComponent = child,
             ExpectedCapabilities = GetExpectedCapabilities(),
             ConnectTimeoutSeconds = server.ConnectTimeoutSeconds,
+            InitializeTimeoutSeconds = server.InitializeTimeoutSeconds,
             MaxRestartAttempts = server.MaxRestartAttempts,
             RestartBackoffBaseMs = server.RestartBackoffBaseMs,
             RestartBackoffMaxMs = server.RestartBackoffMaxMs,
