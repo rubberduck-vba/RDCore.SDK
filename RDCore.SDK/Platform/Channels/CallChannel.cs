@@ -84,8 +84,8 @@ public sealed class CallChannel : IDisposable
     /// </summary>
     /// <param name="pipeName">The name the two pipes are named after: <c>&lt;pipeName&gt;.In</c>, which this end reads, and <c>&lt;pipeName&gt;.Out</c>,
     /// which it writes.</param>
-    /// <returns>Completes with this end's channel, not started, once the other end has connected to both pipes; faults with the
-    /// <see cref="IOException"/> that failed the connection.</returns>
+    /// <returns>Completes with this end's channel, not started, once the other end has connected to both pipes; faults with what failed the wait (an
+    /// <see cref="IOException"/>, by and large), the pipes closed.</returns>
     /// <remarks>
     /// <para>
     /// Both pipes exist when this method returns, before the task completes: a process that says it is up after calling it can be connected to at once.
@@ -98,10 +98,7 @@ public sealed class CallChannel : IDisposable
     /// </remarks>
     public static Task<CallChannel> ListenAsync(string pipeName)
     {
-        var input = new NamedPipeServerStream(
-            pipeName + InSuffix, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, PipeBuffer, 0);
-        var output = new NamedPipeServerStream(
-            pipeName + OutSuffix, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, 0, PipeBuffer);
+        var (input, output) = OpenListeningPipes(pipeName);
         var accepted = new TaskCompletionSource<CallChannel>(TaskCreationOptions.RunContinuationsAsynchronously);
         new Thread(() =>
         {
@@ -112,7 +109,9 @@ public sealed class CallChannel : IDisposable
                 output.WaitForConnection();
                 accepted.SetResult(new CallChannel(input, output));
             }
-            catch (IOException failure)
+            // whatever fails the wait - a broken pipe, a socket error, a connection from another user - faults the task: an exception left on this thread
+            // would end the process.
+            catch (Exception failure)
             {
                 output.Dispose();
                 input.Dispose();
@@ -120,6 +119,23 @@ public sealed class CallChannel : IDisposable
             }
         }) { IsBackground = true, Name = "RDCore call channel listener" }.Start();
         return accepted.Task;
+    }
+
+    // the listening end's two pipes; the first is closed if the second fails to open.
+    private static (NamedPipeServerStream Input, NamedPipeServerStream Output) OpenListeningPipes(string pipeName)
+    {
+        var input = new NamedPipeServerStream(
+            pipeName + InSuffix, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, PipeBuffer, 0);
+        try
+        {
+            return (input, new NamedPipeServerStream(
+                pipeName + OutSuffix, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, 0, PipeBuffer));
+        }
+        catch
+        {
+            input.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -386,7 +402,8 @@ public sealed class CallChannel : IDisposable
         var header = new byte[4];
         try
         {
-            while (true)
+            // a closed channel reads nothing more, not even what its buffer already holds: a call there would be answered after Dispose returned.
+            while (!_closed.Task.IsCompleted)
             {
                 ReadExactly(header);
                 var frame = new byte[BinaryPrimitives.ReadInt32LittleEndian(header)];
@@ -399,6 +416,8 @@ public sealed class CallChannel : IDisposable
 
                 switch (kind)
                 {
+                    case CallFrame when _closed.Task.IsCompleted:
+                        return null;
                     case CallFrame:
                         Read();
                         return (number, Encoding.UTF8.GetString(frame, 11, name), payload);
@@ -410,6 +429,8 @@ public sealed class CallChannel : IDisposable
                         break;
                 }
             }
+
+            return null;
         }
         catch (Exception exception) when (exception is IOException or EndOfStreamException or ObjectDisposedException or OperationCanceledException)
         {
@@ -482,8 +503,9 @@ public sealed class CallChannel : IDisposable
     // A read or a write of a pipe opened for synchronous I/O does not end when the pipe is disposed while the other end is alive but hung: the handle stays
     // open until the call returns, which is when the other end writes, reads, closes or goes. On Windows, the I/O that waits on the channel's own pipes is
     // cancelled, again until no thread of the channel waits there, for a second at most - past that, a thread that still waits is left to the other end's
-    // going. A read or a write that starts after the pipes are disposed fails at once, so only one that had started can wait. On Linux and macOS, a pipe is a
-    // socket, and disposing it ends what waits on it.
+    // going. A read of a pipe or a write that starts after the pipes are disposed fails at once, and the reader reads nothing more once the channel is
+    // closed, not even what its buffer holds: only a read or a write that had started can wait. On Linux and macOS, a pipe is a socket, and disposing it
+    // ends what waits on it.
     private void EndWhatWaits(SafePipeHandle? output, SafePipeHandle? input)
     {
         try

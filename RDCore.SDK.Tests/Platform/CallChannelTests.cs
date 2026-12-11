@@ -220,21 +220,31 @@ public sealed class CallChannelTests
     {
         using var ends = await Ends.ConnectAsync();
         using var answering = new ManualResetEventSlim();
+
+        // the handler stalls until the test ends, rather than hold its thread for the rest of the run.
+        var ended = new TaskCompletionSource();
         ends.Serving.Handle<int, int>("stall", value =>
         {
             answering.Set();
-            Thread.Sleep(Timeout.Infinite);
+            ended.Task.Wait();
             return value;
         });
         ends.Start();
 
-        var stalled = ends.Calling.CallAsync<int, int>("stall", 1);
-        Assert.IsTrue(answering.Wait(Patience));
-        ends.Serving.Dispose();
+        try
+        {
+            var stalled = ends.Calling.CallAsync<int, int>("stall", 1);
+            Assert.IsTrue(answering.Wait(Patience));
+            ends.Serving.Dispose();
 
-        await Assert.ThrowsExactlyAsync<CallChannelException>(() => stalled.WaitAsync(Patience));
-        await ends.Calling.Closed.WaitAsync(Patience);
-        Assert.ThrowsExactly<CallChannelException>(() => ends.Calling.Call<int, int>("stall", 2));
+            await Assert.ThrowsExactlyAsync<CallChannelException>(() => stalled.WaitAsync(Patience));
+            await ends.Calling.Closed.WaitAsync(Patience);
+            Assert.ThrowsExactly<CallChannelException>(() => ends.Calling.Call<int, int>("stall", 2));
+        }
+        finally
+        {
+            ended.SetResult();
+        }
     }
 
     // the answer of a whole column of a worksheet is 115 MB, more than a busy system can lock for one write to a pipe: a frame is written in pieces a
