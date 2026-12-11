@@ -131,6 +131,41 @@ public static partial class FormDesigner
     public static FormDesignerReference? CompanionOf(string? source)
         => ReadSource(source) is { } designer ? CompanionOf(designer) : null;
 
+    /// <summary>
+    /// The designer that wrote the form module <paramref name="source"/>, from the class its header names, or <c>null</c> when the module
+    /// names no designer.
+    /// </summary>
+    /// <remarks>
+    /// A header that names no class identifier is a Visual Basic 6.0 form's (<c>Begin VB.Form Form1</c>). The Microsoft Forms 2.0
+    /// designer's class identifier, <see cref="MSFormsClassId"/>, is a VBA UserForm's. Any other class identifier is another ActiveX
+    /// designer's. Only the header is read, not the controls' companion file.
+    /// </remarks>
+    /// <example>
+    /// A <c>.frm</c> module of a Visual Basic 6.0 form is <see cref="FormDesignerKind.VisualBasic6"/>:
+    /// <code>
+    /// VERSION 5.00
+    /// Begin VB.Form Form1
+    ///    Caption         =   "Form1"
+    /// End
+    /// </code>
+    /// A <c>.frm</c> module of a UserForm is <see cref="FormDesignerKind.MSForms"/>:
+    /// <code>
+    /// VERSION 5.00
+    /// Begin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} UserForm1
+    ///    OleObjectBlob   =   "UserForm1.frx":0000
+    /// End
+    /// </code>
+    /// </example>
+    /// <param name="source">The module's source.</param>
+    /// <returns>
+    /// <see cref="FormDesignerKind.VisualBasic6"/> when the header names no class identifier; <see cref="FormDesignerKind.MSForms"/> when
+    /// it names <see cref="MSFormsClassId"/>; <see cref="FormDesignerKind.Other"/> for another class identifier; <c>null</c> when
+    /// <paramref name="source"/> is <c>null</c> or has no designer header.
+    /// </returns>
+    /// <exception cref="FormDesignerFormatException">The designer block is not terminated.</exception>
+    public static FormDesignerKind? KindOf(string? source)
+        => ReadSource(source) is { } designer ? KindOf(designer.Root.Class) : null;
+
     private static FormDesignerReference? CompanionOf(DesignerSource designer)
     {
         if (KindOf(designer.Root.Class) == FormDesignerKind.VisualBasic6)
