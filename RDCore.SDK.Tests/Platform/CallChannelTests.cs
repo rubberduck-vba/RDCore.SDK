@@ -6,42 +6,54 @@ namespace RDCore.Tests.Platform;
 /// <summary>
 /// A channel of calls between two processes of the platform: each end calls methods of the other by name, waits for the answer, and is told when there is none.
 /// </summary>
+// one at a time: each test blocks threads on pipes opened for synchronous I/O, and each runs on a thread of its own under its timeout. A dozen alongside
+// each other starve the thread pool that their own waits complete on, and time out; one at a time, each takes milliseconds.
 [TestClass]
 [TestCategory("Platform channels")]
+[DoNotParallelize]
 public sealed class CallChannelTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
-    // two ends of a pipe, each with a channel over it: the methods are registered before the channels start.
-    private sealed class Ends : IDisposable
+    // two ends of a channel, each with a pipe it reads and a pipe it writes: the methods are registered before the channels start.
+    private sealed class Ends(CallChannel serving, CallChannel calling) : IDisposable
     {
-        private readonly NamedPipeServerStream _server;
-        private readonly NamedPipeClientStream _client;
+        public CallChannel Serving { get; } = serving;
 
-        private Ends(NamedPipeServerStream server, NamedPipeClientStream client, Func<Stream, Stream> serving)
+        public CallChannel Calling { get; } = calling;
+
+        // the pipes of CallChannel.ListenAsync and CallChannel.Connect.
+        public static async Task<Ends> ConnectAsync()
         {
-            _server = server;
-            _client = client;
-            Serving = new CallChannel(serving(server));
-            Calling = new CallChannel(client);
+            var name = NewPipeName();
+            var listening = CallChannel.ListenAsync(name);
+            var calling = CallChannel.Connect(name, Patience);
+            return new Ends(await listening, calling);
         }
 
-        public CallChannel Serving { get; }
-
-        public CallChannel Calling { get; }
-
-        // the serving end's channel goes over what `serving` makes of its end of the pipe.
-        public static async Task<Ends> ConnectAsync(Func<Stream, Stream>? serving = null)
+        // pipes of the test's own, where the serving end writes through what `output` makes of its pipe.
+        public static async Task<Ends> ConnectAsync(Func<Stream, Stream> output)
         {
-            // macOS: a pipe is a socket under $TMPDIR, and a socket path is at most 104 characters.
-            var name = "rdc-channel-" + Guid.NewGuid().ToString("N")[..12];
-            var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            var accepted = server.WaitForConnectionAsync();
-            await client.ConnectAsync(10_000);
-            await accepted;
-            return new Ends(server, client, serving ?? (pipe => pipe));
+            var name = NewPipeName();
+            var servingInput = new NamedPipeServerStream(name + ".in", PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
+            var servingOutput = new NamedPipeServerStream(name + ".out", PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
+            var callingOutput = new NamedPipeClientStream(".", name + ".in", PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            var callingInput = new NamedPipeClientStream(".", name + ".out", PipeDirection.In, PipeOptions.CurrentUserOnly);
+            // the serving end waits for its connections on a thread of its own, as CallChannel.ListenAsync does: pipes opened for synchronous I/O block it.
+            var accepted = OnAThreadOfItsOwn(() =>
+            {
+                servingInput.WaitForConnection();
+                servingOutput.WaitForConnection();
+                return true;
+            });
+            callingOutput.Connect(Patience);
+            callingInput.Connect(Patience);
+            await accepted.WaitAsync(Patience);
+            return new Ends(new CallChannel(servingInput, output(servingOutput)), new CallChannel(callingInput, callingOutput));
         }
+
+        // macOS: a pipe is a socket under $TMPDIR, and a socket path is at most 104 characters.
+        private static string NewPipeName() => "rdc-channel-" + Guid.NewGuid().ToString("N")[..12];
 
         public void Start()
         {
@@ -49,12 +61,11 @@ public sealed class CallChannelTests
             Calling.Start();
         }
 
+        // a channel closes its streams with it.
         public void Dispose()
         {
             Calling.Dispose();
             Serving.Dispose();
-            _client.Dispose();
-            _server.Dispose();
         }
     }
 
@@ -138,6 +149,7 @@ public sealed class CallChannelTests
     }
 
     [TestMethod]
+    [Timeout(5_000)]
     public async Task ACall_IsAnsweredWithWhatItsHandlerReturns()
     {
         using var ends = await Ends.ConnectAsync();
@@ -149,6 +161,7 @@ public sealed class CallChannelTests
     }
 
     [TestMethod]
+    [Timeout(5_000)]
     public async Task WhatAHandlerThrows_IsTheCallersFailure()
     {
         using var ends = await Ends.ConnectAsync();
@@ -162,6 +175,7 @@ public sealed class CallChannelTests
     }
 
     [TestMethod]
+    [Timeout(5_000)]
     public async Task AMethodTheOtherEndHasNot_IsAFailureThatSaysWhich()
     {
         using var ends = await Ends.ConnectAsync();
@@ -174,6 +188,7 @@ public sealed class CallChannelTests
 
     // what an event of a server is: a call is being answered, and its handler calls the end that made it - which answers while it waits for its own answer.
     [TestMethod]
+    [Timeout(5_000)]
     public async Task AHandlerThatCallsTheOtherEnd_IsAnsweredWhileTheCallItAnswersWaits()
     {
         using var ends = await Ends.ConnectAsync();
@@ -187,6 +202,7 @@ public sealed class CallChannelTests
     }
 
     [TestMethod]
+    [Timeout(5_000)]
     public async Task CallsMadeAtOnce_EachGetTheirOwnAnswer()
     {
         using var ends = await Ends.ConnectAsync();
@@ -199,6 +215,7 @@ public sealed class CallChannelTests
     }
 
     [TestMethod]
+    [Timeout(5_000)]
     public async Task WhenTheOtherEndGoesAway_ACallThatWaitsFails_AndTheChannelIsClosed()
     {
         using var ends = await Ends.ConnectAsync();
@@ -223,9 +240,10 @@ public sealed class CallChannelTests
     // the answer of a whole column of a worksheet is 115 MB, more than a busy system can lock for one write to a pipe: a frame is written in pieces a
     // pipe takes.
     [TestMethod]
+    [Timeout(5_000)]
     public async Task AnAnswerLongerThanAPipeTakesAtOnce_GoesInWritesItTakes()
     {
-        using var ends = await Ends.ConnectAsync(pipe => new Narrow(pipe, most: 1024 * 1024));
+        using var ends = await Ends.ConnectAsync(output => new Narrow(output, most: 1024 * 1024));
         ends.Serving.Handle<int, string>("column", rows => new string('1', rows));
         ends.Start();
 
@@ -237,9 +255,10 @@ public sealed class CallChannelTests
     // a frame that a failed write cut short leaves the other end waiting for the rest of it: the end that failed to write it closes the pipe, and the call
     // that waits for the answer fails.
     [TestMethod]
+    [Timeout(5_000)]
     public async Task AnAnswerCutShort_FailsTheCall_AndClosesBothEnds()
     {
-        using var ends = await Ends.ConnectAsync(pipe => new Narrow(pipe, most: int.MaxValue, breaksAfter: 1000));
+        using var ends = await Ends.ConnectAsync(output => new Narrow(output, most: int.MaxValue, breaksAfter: 1000));
         ends.Serving.Handle<int, string>("column", rows => new string('1', rows));
         ends.Start();
 
@@ -248,5 +267,77 @@ public sealed class CallChannelTests
         await Assert.ThrowsExactlyAsync<CallChannelException>(() => call.WaitAsync(Patience));
         await ends.Serving.Closed.WaitAsync(Patience);
         await ends.Calling.Closed.WaitAsync(Patience);
+    }
+
+    // both ends write at once: each write goes to a pipe of its own, which the other end's reader drains, so neither waits on the other.
+    [TestMethod]
+    [Timeout(5_000)]
+    public async Task CallsBothWaysAtOnce_EachGetTheirOwnAnswer()
+    {
+        using var ends = await Ends.ConnectAsync();
+        ends.Serving.Handle<int, int>("square", value => value * value);
+        ends.Calling.Handle<int, int>("negate", value => -value);
+        ends.Start();
+
+        var calls = Enumerable.Range(1, 20).Select(value => OnAThreadOfItsOwn(() => ends.Calling.Call<int, int>("square", value)))
+            .Concat(Enumerable.Range(1, 20).Select(value => OnAThreadOfItsOwn(() => ends.Serving.Call<int, int>("negate", value))));
+        var answers = await Task.WhenAll(calls).WaitAsync(Patience);
+
+        CollectionAssert.AreEqual(
+            Enumerable.Range(1, 20).Select(value => value * value).Concat(Enumerable.Range(1, 20).Select(value => -value)).ToArray(), answers);
+    }
+
+    // an end that closes while its reader waits: the output closes first, which tells the other end there is no more, and that end closes too.
+    [TestMethod]
+    [Timeout(5_000)]
+    public async Task ClosingAnEndWhileItsReaderWaits_ClosesTheOtherEnd()
+    {
+        using var ends = await Ends.ConnectAsync();
+        ends.Serving.Handle<int, int>("square", value => value * value);
+        ends.Start();
+        Assert.AreEqual(9, await OnAThreadOfItsOwn(() => ends.Calling.Call<int, int>("square", 3)).WaitAsync(Patience), "both ends read before one closes");
+
+        await OnAThreadOfItsOwn(() =>
+        {
+            ends.Calling.Dispose();
+            return true;
+        }).WaitAsync(Patience);
+
+        await ends.Calling.Closed.WaitAsync(Patience);
+        await ends.Serving.Closed.WaitAsync(Patience);
+    }
+
+    // the other end is connected but hung: it never writes, and never closes. A read of a pipe opened for synchronous I/O does not end when the pipe is
+    // disposed - the channel ends it when it closes, rather than leave its thread blocked until the other end goes.
+    [TestMethod]
+    [Timeout(5_000)]
+    public async Task ClosingAgainstAnEndThatNeverWrites_EndsTheReadThatWaits()
+    {
+        using var ends = await Ends.ConnectAsync();
+        ends.Calling.Start();
+        Assert.IsTrue(SpinWait.SpinUntil(() => ends.Calling.IsReading, Patience), "the channel waits in a read of its input");
+
+        ends.Calling.Dispose();
+
+        await ends.Calling.Stopped.WaitAsync(Patience);
+        Assert.IsFalse(ends.Calling.IsReading);
+    }
+
+    // the other end is connected but hung: it never reads, and never closes. A call whose frame is more than the pipe takes waits in its write, and the
+    // channel ends the write when it closes: the call fails, rather than wait until the other end goes.
+    [TestMethod]
+    [Timeout(5_000)]
+    public async Task ClosingAgainstAnEndThatNeverReads_EndsTheWriteThatWaits_AndFailsItsCall()
+    {
+        using var ends = await Ends.ConnectAsync();
+        ends.Calling.Start();
+        var call = OnAThreadOfItsOwn(() => ends.Calling.Call<string, int>("count", new string('1', 1024 * 1024)));
+        Assert.IsTrue(SpinWait.SpinUntil(() => ends.Calling.IsWriting, Patience), "the call waits in a write of its output");
+
+        ends.Calling.Dispose();
+
+        await Assert.ThrowsExactlyAsync<CallChannelException>(() => call.WaitAsync(Patience));
+        await ends.Calling.Stopped.WaitAsync(Patience);
+        Assert.IsFalse(ends.Calling.IsWriting);
     }
 }
