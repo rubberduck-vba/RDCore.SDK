@@ -22,7 +22,15 @@
     <comment>{0} is the encoding's name.</comment>
   </data>
   <data name="ResourceOperation" xml:space="preserve">
-    <value>Creating a file is not supported; the edit is not applied.</value>
+    <value>The edit has a change that is neither a text edit nor the creating, renaming or deleting of a file; the edit is not applied.</value>
+  </data>
+  <data name="CreateExists" xml:space="preserve">
+    <value>'{0}' exists already: the edit does not create it over, and is not applied.</value>
+    <comment>{0} is the path of the file the edit creates.</comment>
+  </data>
+  <data name="NotCreated" xml:space="preserve">
+    <value>'{0}' could not be created: {1}</value>
+    <comment>{0} is the file's path, {1} why.</comment>
   </data>
   <data name="Folder" xml:space="preserve">
     <value>'{0}' is a folder: deleting a folder is not supported; the edit is not applied.</value>
