@@ -328,7 +328,7 @@ public class RDCoreServerProcess(
 
     // dynamic PGO recompiles a process's hot code at tier 1, instrumented first, on the runtime's own threads. That buys speed for code that runs long, but a
     // server of the platform spends its first seconds starting, and there the recompilation of its start-up code is the largest CPU cost: on two cores, first
-    // diagnostics came seconds later with it on. So a server (no mode) starts with it off, and so do the servers it starts. The environment host and the
+    // diagnostics arrive seconds later with it on. So a server (no mode) starts with it off, and so do the servers it starts. The environment host and the
     // external host run a program's code for as long as it runs, and keep it on: they drop the platform's value they would inherit. A value the user set is
     // kept as it is.
     internal static void DynamicPgoFor(IDictionary<string, string?> environment, string? mode)
