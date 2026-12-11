@@ -46,7 +46,8 @@ public sealed record class WorkspaceEditFilesResult(bool Applied, string? Failur
 /// </para>
 /// <para>
 /// A file the edit creates is empty, and a later text edit of it (<strong>LSP 3.17</strong> §CreateFile) fills it, in UTF-8 without a byte order mark;
-/// a create over a file that exists replaces it only with <c>overwrite</c>, is skipped with <c>ignoreIfExists</c>, and otherwise refuses the edit.
+/// a create over a file that exists replaces it only with <c>overwrite</c>, is skipped with <c>ignoreIfExists</c>, and otherwise refuses the edit;
+/// a create over a folder refuses it.
 /// A text edit follows the file where an earlier rename of the same edit put it. A file the edit deletes, or renames or creates another over
 /// (<c>overwrite</c>), is set beside itself under another name, and deleted for good only once every change was made, so undoing the edit never
 /// loses it. Deleting a folder is refused. The client sends <c>workspace/didCreateFiles</c> itself, if it tells servers of the files it creates.
@@ -65,8 +66,8 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
     /// <summary>
     /// What a client that applies workspace edits with <see cref="WorkspaceEditFiles"/> says it takes (<c>workspace.workspaceEdit</c>): document changes, the
     /// creating, the renaming and the deleting of files, and an edit that a failure undoes whole. It does not say <c>workspace.fileOperations</c>:
-    /// a client that tells servers of the files created
-    /// (<see cref="RDCore.SDK.Server.ProtocolExtensions.WorkspaceEditExtensions.TakesFileCreation"/>) adds <c>didCreate</c> itself.
+    /// a client that tells servers of the files it creates adds <c>didCreate</c> itself, which
+    /// <see cref="RDCore.SDK.Server.ProtocolExtensions.WorkspaceEditExtensions.TakesFileCreation"/> asks for.
     /// </summary>
     public static WorkspaceEditCapability Capability => new()
     {

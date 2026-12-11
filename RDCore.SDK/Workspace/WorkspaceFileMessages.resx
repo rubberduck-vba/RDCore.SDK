@@ -25,7 +25,7 @@
     <value>The edit has a change that is neither a text edit nor the creating, renaming or deleting of a file; the edit is not applied.</value>
   </data>
   <data name="CreateExists" xml:space="preserve">
-    <value>'{0}' exists already: the edit does not create it over, and is not applied.</value>
+    <value>'{0}' exists already: the edit does not create a file over it, and is not applied.</value>
     <comment>{0} is the path of the file the edit creates.</comment>
   </data>
   <data name="NotCreated" xml:space="preserve">
