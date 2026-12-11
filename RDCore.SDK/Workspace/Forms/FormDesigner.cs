@@ -138,7 +138,7 @@ public static partial class FormDesigner
     /// <remarks>
     /// A header that names no class identifier is a Visual Basic 6.0 form's (<c>Begin VB.Form Form1</c>). The Microsoft Forms 2.0
     /// designer's class identifier, <see cref="MSFormsClassId"/>, is a VBA UserForm's. Any other class identifier is another ActiveX
-    /// designer's. Only the designer's first line, the <c>Begin</c> line, is read: a malformed block below it, such as one with no
+    /// designer's. The kind comes from the designer's <c>Begin</c> line alone: a malformed block below it, such as one with no
     /// <c>End</c>, does not throw.
     /// </remarks>
     /// <example>
