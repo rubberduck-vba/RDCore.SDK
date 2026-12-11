@@ -535,6 +535,16 @@ public record class SdkServerOptions
     [Setting(SettingReach.NextStart), Range(0, int.MaxValue)]
     public int ConnectTimeoutSeconds { get; set; }
     /// <summary>
+    /// The <strong>number of seconds</strong> a client waits for a server it started to answer <c>initialize</c>, while the server keeps silent, before it
+    /// gives up and shuts the server down; <see cref="RDCore.SDK.Client.Connection.ChildConnection.DefaultInitializeTimeoutSeconds"/> when it is <c>0</c>.
+    /// </summary>
+    /// <remarks>
+    /// 👉 The time the client spends answering what the server asks it meanwhile does not count
+    /// (<see cref="RDCore.SDK.Client.Connection.ChildConnectionRequest.InitializeTimeoutSeconds"/>).
+    /// </remarks>
+    [Setting(SettingReach.NextStart), Range(0, int.MaxValue)]
+    public int InitializeTimeoutSeconds { get; set; }
+    /// <summary>
     /// The <strong>number of seconds</strong> between health check pings.
     /// </summary>
     /// <remarks>
