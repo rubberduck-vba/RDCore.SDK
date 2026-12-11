@@ -65,7 +65,8 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
     /// <summary>
     /// What a client that applies workspace edits with <see cref="WorkspaceEditFiles"/> says it takes (<c>workspace.workspaceEdit</c>): document changes, the
     /// creating, the renaming and the deleting of files, and an edit that a failure undoes whole. It does not say <c>workspace.fileOperations</c>:
-    /// a client that tells servers of the files created (<c>WorkspaceEditExtensions.TakesFileCreation</c>) adds <c>didCreate</c> itself.
+    /// a client that tells servers of the files created
+    /// (<see cref="RDCore.SDK.Server.ProtocolExtensions.WorkspaceEditExtensions.TakesFileCreation"/>) adds <c>didCreate</c> itself.
     /// </summary>
     public static WorkspaceEditCapability Capability => new()
     {
