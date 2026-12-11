@@ -23,7 +23,7 @@
     <value>La modification contient un changement qui n'est ni une modification de texte ni la création, le changement de nom ou la suppression d'un fichier; elle n'est pas appliquée.</value>
   </data>
   <data name="CreateExists" xml:space="preserve">
-    <value>« {0} » existe déjà : la modification ne le crée pas par-dessus, et n'est pas appliquée.</value>
+    <value>« {0} » existe déjà : la modification ne crée pas de fichier par-dessus, et n'est pas appliquée.</value>
   </data>
   <data name="NotCreated" xml:space="preserve">
     <value>« {0} » n'a pas pu être créé : {1}</value>
