@@ -171,6 +171,26 @@ public sealed record class RuntimeEnvironmentProfile(
         SupportsOptionCompareDatabase: false);
 
     /// <summary>
+    /// Builds a profile from a component's settings as they stand: its <c>Environment</c> settings, for code written in <paramref name="language"/>, or else
+    /// in the language its workspace is written in (<see cref="Server.Configuration.SdkWorkspaceOptions.SupportedLanguage"/>), on the operating system this
+    /// process runs on (<see cref="Running"/>).
+    /// </summary>
+    /// <param name="options">The component's settings.</param>
+    /// <param name="language">The language the code is written in; the workspace's when <see langword="null"/>.</param>
+    /// <remarks>
+    /// A workspace's settings file can set the <c>Environment</c> settings and the language, and a component takes the settings of the folder its client
+    /// opens when that is not the one it was started on. A profile built when the component starts is that of the folder it was started on; one built when
+    /// its client has named the workspace is that workspace's.
+    /// </remarks>
+    public static RuntimeEnvironmentProfile Of(Server.Configuration.SdkAppOptions options, Workspace.SupportedLanguage? language = null)
+        => Of(options, language, out _);
+
+    // the profile of a component's settings, and what is wrong with the rules of the execution policy's settings, which AppHost logs once for the process.
+    internal static RuntimeEnvironmentProfile Of(
+        Server.Configuration.SdkAppOptions options, Workspace.SupportedLanguage? language, out IReadOnlyList<ExecutionPolicyIssue> issues)
+        => From(options.Environment, language ?? options.Workspace.SupportedLanguage, out issues);
+
+    /// <summary>
     /// Builds a profile from bound <c>appsettings.json</c> options, for code written in <paramref name="language"/>, on the operating system this process
     /// runs on (<see cref="Running"/>).
     /// </summary>

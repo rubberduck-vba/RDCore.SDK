@@ -105,9 +105,23 @@ public interface IProjectFileLoader
 /// <param name="libraries">
 /// The descriptions of the libraries a <c>.vbp</c> references, which its import resolves them against.
 /// </param>
-/// <param name="ansiCodePage">The ANSI code page a <c>.vbp</c> without a byte order mark is written in: the environment's (<c>Environment.AnsiCodePage</c>).</param>
-public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource libraries, int ansiCodePage) : IProjectFileLoader
+/// <param name="ansiCodePage">
+/// The ANSI code page a <c>.vbp</c> without a byte order mark is written in: the environment's (<c>Environment.AnsiCodePage</c>), read each time a project
+/// file is.
+/// </param>
+public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource libraries, Func<int> ansiCodePage) : IProjectFileLoader
 {
+    /// <summary>
+    /// A loader whose project files are written in one ANSI code page.
+    /// </summary>
+    /// <param name="fileSystem">The file system the project is read from.</param>
+    /// <param name="libraries">The descriptions of the libraries a <c>.vbp</c> references, which its import resolves them against.</param>
+    /// <param name="ansiCodePage">The ANSI code page a <c>.vbp</c> without a byte order mark is written in.</param>
+    public ProjectFileLoader(IFileSystem fileSystem, ILibrarySource libraries, int ansiCodePage)
+        : this(fileSystem, libraries, () => ansiCodePage)
+    {
+    }
+
     /// <inheritdoc/>
     public bool TryLocate(string workspaceRoot, out string projectFilePath)
     {
@@ -173,7 +187,7 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
         if (VbpOf(workspaceRoot) is { } vbp)
         {
             // what the folder's one .vbp lists, as VB6 and `rdc import` read it; the .vbp lists a file outside its folder as the project's, wherever it is.
-            var text = ModuleFileText.Decode(await fileSystem.File.ReadAllBytesAsync(vbp, token), ansiCodePage).Text;
+            var text = ModuleFileText.Decode(await fileSystem.File.ReadAllBytesAsync(vbp, token), ansiCodePage()).Text;
             var import = VbpProjectImporter.Import(text, fileSystem.Path.GetFileName(vbp), libraries, workspaceRoot);
             return import.Into(null, workspaceRoot) with { IsSynthesized = true };
         }
