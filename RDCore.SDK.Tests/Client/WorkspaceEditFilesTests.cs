@@ -255,7 +255,9 @@ public sealed class WorkspaceEditFilesTests
 
         Assert.IsFalse(result.Applied);
         Assert.AreEqual(1, result.FailedChange);
-        Assert.AreEqual($"'{OnDisk(Ansi)}' exists already: the edit does not create it over, and is not applied.", result.FailureReason);
+        var messages = new System.Resources.ResourceManager("RDCore.SDK.Workspace.WorkspaceFileMessages", typeof(WorkspaceEditFiles).Assembly);
+        var expected = string.Format(CultureInfo.CurrentUICulture, messages.GetString("CreateExists", CultureInfo.CurrentUICulture)!, OnDisk(Ansi));
+        Assert.AreEqual(expected, result.FailureReason);
         CollectionAssert.AreEqual(new[] { "Class1.cls", "Module1.bas" }, FilesIn(files));
     }
 
