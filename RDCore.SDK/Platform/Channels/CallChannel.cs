@@ -109,7 +109,7 @@ public sealed class CallChannel : IDisposable
                 output.WaitForConnection();
                 accepted.SetResult(new CallChannel(input, output));
             }
-            // whatever fails the wait - a broken pipe, a socket error, a connection from another user - faults the task: an exception left on this thread
+            // whatever fails the wait (a broken pipe, a socket error, a connection from another user) faults the task: an exception left on this thread
             // would end the process.
             catch (Exception failure)
             {
@@ -502,7 +502,7 @@ public sealed class CallChannel : IDisposable
 
     // A read or a write of a pipe opened for synchronous I/O does not end when the pipe is disposed while the other end is alive but hung: the handle stays
     // open until the call returns, which is when the other end writes, reads, closes or goes. On Windows, the I/O that waits on the channel's own pipes is
-    // cancelled, again until no thread of the channel waits there, for a second at most - past that, a thread that still waits is left to the other end's
+    // cancelled repeatedly until no thread of the channel waits there, for a second at most; past that, a thread that still waits is left to the other end's
     // going. A read of a pipe or a write that starts after the pipes are disposed fails at once, and the reader reads nothing more once the channel is
     // closed, not even what its buffer holds: only a read or a write that had started can wait. On Linux and macOS, a pipe is a socket, and disposing it
     // ends what waits on it.
@@ -583,7 +583,7 @@ public sealed class CallChannel : IDisposable
 
     /// <summary>
     /// Closes the channel, and the streams it reads and writes: the output first, then the input. On Windows, a read or a write of a pipe that waits on
-    /// an other end that is alive but hung is cancelled, which can take up to a second.
+    /// the other end while it is alive but hung is cancelled, which can take up to a second.
     /// </summary>
     public void Dispose()
     {
