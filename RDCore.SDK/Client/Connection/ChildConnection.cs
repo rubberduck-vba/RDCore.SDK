@@ -112,8 +112,8 @@ public sealed record class ChildConnectionRequest
 /// <param name="transportLayer">Makes the pipe the connection meets the child on.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="clock">
-/// The clock the delay before a restart, the waits between two attempts to meet the child's pipe, the connect timeout and the time the child takes to
-/// answer <c>initialize</c> are kept by; the system's when <see langword="null"/>.
+/// The clock that keeps the connection's times: the delay before a restart, the waits between two attempts to meet the child's pipe, the connect timeout,
+/// and the time the child takes to answer <c>initialize</c>. The system's when <see langword="null"/>.
 /// </param>
 public sealed class ChildConnection(
     IRDCoreServerProcess serverProcess,
