@@ -153,8 +153,13 @@ public static partial class FormDesigner
     /// <param name="source">The form module's source, which an RDForms form's path does not depend on.</param>
     /// <returns>
     /// The path, whether or not the file is there; <see langword="null"/> when the module names no companion file, or its designer block is not
-    /// terminated.
+    /// terminated, or the name it cites leads out of the module's folder.
     /// </returns>
+    /// <remarks>
+    /// A companion is beside its module, so a cited name is refused, as if the module named none, when it is rooted (<c>C:\x.frx</c>, <c>\x.frx</c>,
+    /// <c>/x.frx</c>), has a drive or stream colon, contains a NUL, or has a <c>..</c> segment. A module's text is not trusted: a program that reads or
+    /// deletes the companion at the returned path must not be led to a file elsewhere. <see cref="ReadCompanion"/> applies the same rule.
+    /// </remarks>
     public static string? CompanionPathOf(string modulePath, string? source)
     {
         if (ProjectModuleKinds.IsRDFormsModule(modulePath))
@@ -164,13 +169,22 @@ public static partial class FormDesigner
 
         try
         {
-            return CompanionOf(source) is { } reference ? Path.Combine(Path.GetDirectoryName(modulePath) ?? string.Empty, reference.FileName) : null;
+            return CompanionOf(source) is { } reference && IsBesideModule(reference.FileName)
+                ? Path.Combine(Path.GetDirectoryName(modulePath) ?? string.Empty, reference.FileName)
+                : null;
         }
         catch (FormDesignerFormatException)
         {
             return null;
         }
     }
+
+    private static bool IsBesideModule(string fileName)
+        => fileName.Length > 0
+            && fileName.IndexOfAny(['\0', ':']) < 0
+            && fileName[0] is not ('/' or '\\')
+            && !Path.IsPathRooted(fileName)
+            && !fileName.Split('/', '\\').Contains("..");
 
     /// <summary>
     /// Reads the companion file of the form module at <paramref name="modulePath"/>: the file its source names (<see cref="CompanionOf(string)"/>), which is
@@ -213,6 +227,7 @@ public static partial class FormDesigner
                 problem = new FormDesignerFormatException(FormDesignerFormatProblem.MissingDocument);
             }
             else if (CompanionOf(source) is { } reference
+                && IsBesideModule(reference.FileName)
                 && fileSystem.Path.Combine(fileSystem.Path.GetDirectoryName(modulePath) ?? string.Empty, reference.FileName) is var path
                 && fileSystem.File.Exists(path))
             {
