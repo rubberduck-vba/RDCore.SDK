@@ -48,7 +48,8 @@ public sealed class CallChannel : IDisposable
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private readonly Stream _stream;
+    private readonly Stream _input;
+    private readonly Stream _output;
     private readonly BufferedStream _reading;
     private readonly object _writing = new();
     private readonly ConcurrentDictionary<long, Waiter> _pending = new();
@@ -65,11 +66,27 @@ public sealed class CallChannel : IDisposable
     /// </summary>
     /// <param name="stream">A duplex stream that is connected to the other end - a named pipe, by and large.</param>
     public CallChannel(Stream stream)
+        : this(stream, stream)
     {
-        _stream = stream;
+    }
+
+    /// <summary>
+    /// Creates a channel over two connected one-way streams: what the other end writes is read from <paramref name="input"/>, and what this end writes
+    /// goes to <paramref name="output"/>. Nothing is read until <see cref="Start"/>.
+    /// </summary>
+    /// <param name="input">The stream the other end's calls and answers arrive on.</param>
+    /// <param name="output">The stream this end's calls and answers are written to.</param>
+    /// <remarks>
+    /// Each stream is only read or only written, so both can be opened for synchronous I/O: a thread that waits on one of them is woken by the system
+    /// itself, where a synchronous read or write of a stream opened for asynchronous I/O waits on a completion that another thread receives first.
+    /// </remarks>
+    public CallChannel(Stream input, Stream output)
+    {
+        _input = input;
+        _output = output;
 
         // a frame is read as one read of what has arrived, rather than one for its length and another for the rest: each read of a pipe costs a wait of its own.
-        _reading = new BufferedStream(stream, 64 * 1024);
+        _reading = new BufferedStream(input, 64 * 1024);
     }
 
     /// <summary>
@@ -185,10 +202,10 @@ public sealed class CallChannel : IDisposable
         {
             for (var written = 0; written < frame.Length; written += Slice)
             {
-                _stream.Write(frame, written, Math.Min(Slice, frame.Length - written));
+                _output.Write(frame, written, Math.Min(Slice, frame.Length - written));
             }
 
-            _stream.Flush();
+            _output.Flush();
         }
     }
 
@@ -328,8 +345,10 @@ public sealed class CallChannel : IDisposable
         _ = _followers.Release(Math.Max(1, Volatile.Read(ref _idle)));
 
         // the other end reads what this one writes: a frame that a failed write cut short would keep it waiting for the rest, and its caller for an answer
-        // that never comes. The stream closes with the channel, which tells the other end there is no more.
-        _stream.Dispose();
+        // that never comes. The stream closes with the channel, which tells the other end there is no more. The output closes first: the other end, told
+        // there is no more, closes its own, which ends a read of the input that is still waiting.
+        _output.Dispose();
+        _input.Dispose();
     }
 
     /// <summary>
