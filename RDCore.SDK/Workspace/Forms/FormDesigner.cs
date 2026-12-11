@@ -156,7 +156,7 @@ public static partial class FormDesigner
     /// terminated, or the name it cites leads out of the module's folder.
     /// </returns>
     /// <remarks>
-    /// A companion is beside its module, so a cited name is refused, as if the module named none, when it is rooted (<c>C:\x.frx</c>, <c>\x.frx</c>,
+    /// A companion is in its module's folder, so a cited name is refused, as if the module named none, when it is rooted (<c>C:\x.frx</c>, <c>\x.frx</c>,
     /// <c>/x.frx</c>), has a drive or stream colon, contains a NUL, or has a <c>..</c> segment. A module's text is not trusted: a program that reads or
     /// deletes the companion at the returned path must not be led to a file elsewhere. <see cref="ReadCompanion"/> applies the same rule.
     /// </remarks>
@@ -208,8 +208,9 @@ public static partial class FormDesigner
     /// <see cref="IOException"/> when the file cannot be read. <c>null</c> when it was read, and when there is none to read.
     /// </param>
     /// <returns>
-    /// The content of the companion file. Empty, with no problem, when the module names no companion file or the file is not there; empty, with the problem,
-    /// when the designer block or the file cannot be read, and when an RDForms form's document is not there.
+    /// The content of the companion file. Empty, with no problem, when the module names no companion file, the name it cites leads out of the module's
+    /// folder (<see cref="CompanionPathOf"/>) or the file is not there; empty, with the problem, when the designer block or the file cannot be read, and
+    /// when an RDForms form's document is not there.
     /// </returns>
     public static ReadOnlyMemory<byte> ReadCompanion(System.IO.Abstractions.IFileSystem fileSystem, string modulePath, string? source, out Exception? problem)
     {
