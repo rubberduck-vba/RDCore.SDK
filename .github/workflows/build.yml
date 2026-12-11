@@ -52,18 +52,37 @@ jobs:
    - name: Build (Debug)
      run: dotnet build RDCore.SDK.slnx --configuration Debug
 
+   # the tests of the Slow category, those over about 200 ms (the in-process client and server tests of a child connection), are left out here and run
+   # on main only, in their own step below.
    - name: Test (Debug) + coverage
      run: |
        dotnet tool install --global dotnet-coverage
        dotnet-coverage collect \
-         "dotnet test RDCore.SDK.slnx --configuration Debug --no-build --verbosity normal" \
+         "dotnet test RDCore.SDK.slnx --configuration Debug --no-build --verbosity normal --filter TestCategory!=Slow \
+           --logger trx --results-directory TestResults/Debug" \
          --output-format cobertura --output coverage.cobertura.xml
 
    - name: Build (Release)
      run: dotnet build RDCore.SDK.slnx --configuration Release
 
    - name: Test (Release)
-     run: dotnet test RDCore.SDK.slnx --configuration Release --no-build --verbosity normal
+     run: >-
+       dotnet test RDCore.SDK.slnx --configuration Release --no-build --verbosity normal --filter "TestCategory!=Slow"
+       --logger trx --results-directory TestResults/Release
+
+   # a report, never a failure: a warning for each test outside the Slow category that takes over a second in both runs, and the job summary lists those
+   # over 200 ms in both (the script says why).
+   - name: Test durations
+     shell: pwsh
+     run: ./tools/ci/Test-TestDurations.ps1 -DebugResults TestResults/Debug -ReleaseResults TestResults/Release
+
+   # the Slow category, on main: in Debug, with coverage, so that the badge counts what these tests cover.
+   - name: Test (Debug, Slow) + coverage
+     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+     run: |
+       dotnet-coverage collect \
+         "dotnet test RDCore.SDK.slnx --configuration Debug --no-build --verbosity normal --filter TestCategory=Slow" \
+         --output-format cobertura --output coverage.slow.cobertura.xml
 
    - name: Coverage badge
      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -71,7 +90,7 @@ jobs:
        dotnet tool install --global dotnet-reportgenerator-globaltool
        # product code only: our own assemblies (not the tests, not the third-party ones that dotnet-coverage also
        # instruments), and none of the code generated at build time (resx designers, regex generators).
-       reportgenerator -reports:coverage.cobertura.xml -targetdir:coverage-report \
+       reportgenerator "-reports:coverage.cobertura.xml;coverage.slow.cobertura.xml" -targetdir:coverage-report \
          -reporttypes:JsonSummary \
          "-assemblyfilters:+RDCore.SDK" \
          "-filefilters:-*/obj/*;-*\\obj\\*"
@@ -130,13 +149,18 @@ jobs:
      run: dotnet build RDCore.SDK.slnx --configuration Debug
 
    - name: Test (Debug)
-     run: dotnet test RDCore.SDK.slnx --configuration Debug --no-build --verbosity normal
+     run: dotnet test RDCore.SDK.slnx --configuration Debug --no-build --verbosity normal --filter "TestCategory!=Slow"
 
    - name: Build (Release)
      run: dotnet build RDCore.SDK.slnx --configuration Release
 
    - name: Test (Release)
-     run: dotnet test RDCore.SDK.slnx --configuration Release --no-build --verbosity normal
+     run: dotnet test RDCore.SDK.slnx --configuration Release --no-build --verbosity normal --filter "TestCategory!=Slow"
+
+   # the Slow category on main, where these systems' pipes and processes are tested too.
+   - name: Test (Release, Slow)
+     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+     run: dotnet test RDCore.SDK.slnx --configuration Release --no-build --verbosity normal --filter "TestCategory=Slow"
 
  # the only job that can write to the repo: it runs none of the repo's code, just pushes the badge files built above
  badge:
