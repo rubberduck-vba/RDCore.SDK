@@ -3,11 +3,11 @@ using MediatR;
 namespace RDCore.SDK.Client.Connection;
 
 /// <summary>
-/// How long a child has kept silent since it was sent a request it must answer: the time the client spends handling what the child sent it meanwhile
-/// does not count, since a child that asks (a <c>window/showMessageRequest</c> waiting for its user) waits for the client, and is not silent.
+/// How long a child has gone without answering a request it was sent: the time the client spends handling what the child sent it meanwhile does not
+/// count, since a child that asks (a <c>window/showMessageRequest</c> waiting for its user) waits for the client. Only the answer ends it.
 /// </summary>
-/// <param name="clock">The clock the silence is kept by.</param>
-/// <param name="cap">How long the child may keep silent before <see cref="Expired"/> completes.</param>
+/// <param name="clock">The clock the time is kept by.</param>
+/// <param name="cap">How long the child may go without answering before <see cref="Expired"/> completes.</param>
 internal sealed class ChildSilence(TimeProvider clock, TimeSpan cap) : IDisposable
 {
     // the longest a timer waits at once: one that waits longer is set again when it fires, and the silence is checked then.
@@ -23,12 +23,12 @@ internal sealed class ChildSilence(TimeProvider clock, TimeSpan cap) : IDisposab
     private long _since;
 
     /// <summary>
-    /// Completes once the child has kept silent for the cap.
+    /// Completes once the child has gone the cap without answering.
     /// </summary>
     public Task Expired => _expired.Task;
 
     /// <summary>
-    /// The child's silence counts from now: it was sent what it must answer.
+    /// The time counts from now: the child was sent what it must answer.
     /// </summary>
     public void Start()
     {
@@ -41,7 +41,7 @@ internal sealed class ChildSilence(TimeProvider clock, TimeSpan cap) : IDisposab
     }
 
     /// <summary>
-    /// The client handles something the child sent, until the result is disposed: the child's silence does not count meanwhile.
+    /// The client handles something the child sent, until the result is disposed: the time does not count meanwhile.
     /// </summary>
     public IDisposable Answering()
     {
@@ -98,7 +98,7 @@ internal sealed class ChildSilence(TimeProvider clock, TimeSpan cap) : IDisposab
     }
 
     /// <summary>
-    /// Stops counting the silence: the child answered, or the wait is given up.
+    /// Stops counting the time: the child answered, or the wait is given up.
     /// </summary>
     public void Dispose()
     {
@@ -123,7 +123,7 @@ internal sealed class ChildSilence(TimeProvider clock, TimeSpan cap) : IDisposab
     }
 }
 
-// around every request and notification of the child that the client handles: the child's silence does not count while it is handled.
+// around every request and notification of the child that the client handles: the time does not count while it is handled.
 internal sealed class AnsweringTheChild<TRequest, TResponse>(ChildSilence silence) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {

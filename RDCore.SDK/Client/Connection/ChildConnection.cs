@@ -74,12 +74,12 @@ public sealed record class ChildConnectionRequest
     public int ConnectTimeoutSeconds { get; init; } = 30;
 
     /// <summary>
-    /// Seconds the child may keep silent once it is sent the LSP <c>initialize</c> request, before the attempt fails with a <see cref="TimeoutException"/>
+    /// Seconds the child may take to answer the LSP <c>initialize</c> request, before the attempt fails with a <see cref="TimeoutException"/>
     /// and the child is shut down; <see cref="ChildConnection.DefaultInitializeTimeoutSeconds"/> when it is <c>0</c> or less.
     /// </summary>
     /// <remarks>
-    /// The time the client spends handling what the child sends it meanwhile does not count: a child that asks its client something while it answers
-    /// <c>initialize</c> (a <c>window/showMessageRequest</c> waiting for its user) is waiting for the client, and is not silent.
+    /// The time the client spends handling what the child sends it meanwhile does not count, and nothing the child sends but its answer ends the wait: a
+    /// child that asks its client something while it answers <c>initialize</c> (a <c>window/showMessageRequest</c> waiting for its user) waits for the client.
     /// </remarks>
     public int InitializeTimeoutSeconds { get; init; } = ChildConnection.DefaultInitializeTimeoutSeconds;
 
@@ -112,8 +112,8 @@ public sealed record class ChildConnectionRequest
 /// <param name="transportLayer">Makes the pipe the connection meets the child on.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="clock">
-/// The clock the delay before a restart, the waits between two attempts to meet the child's pipe, the connect timeout and the child's silence once it is
-/// sent <c>initialize</c> are kept by; the system's when <see langword="null"/>.
+/// The clock the delay before a restart, the waits between two attempts to meet the child's pipe, the connect timeout and the time the child takes to
+/// answer <c>initialize</c> are kept by; the system's when <see langword="null"/>.
 /// </param>
 public sealed class ChildConnection(
     IRDCoreServerProcess serverProcess,
@@ -147,7 +147,7 @@ public sealed class ChildConnection(
     private bool _disposed;
 
     /// <summary>
-    /// The seconds a child may keep silent once it is sent the LSP <c>initialize</c> request, when the request does not say
+    /// The seconds a child may take to answer the LSP <c>initialize</c> request, when the request does not say
     /// (<see cref="ChildConnectionRequest.InitializeTimeoutSeconds"/>).
     /// </summary>
     public const int DefaultInitializeTimeoutSeconds = 120;
@@ -552,8 +552,8 @@ public sealed class ChildConnection(
         }
     }
 
-    // a child that never answers initialize, its handler having failed or hung, would hold the attempt for good: it is given up once the child has kept
-    // silent for the cap.
+    // a child that never answers initialize, its handler having failed or hung, would hold the attempt for good: it is given up once it has gone the cap
+    // without answering, the time the client spends handling what it sent not counted.
     private static async Task AnsweredBeforeTheSilenceEndsAsync(LanguageClient client, ChildSilence silence, TimeSpan cap, CancellationToken ct)
     {
         using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -568,7 +568,7 @@ public sealed class ChildConnection(
         await giveUp.CancelAsync();
         _ = initialize.ContinueWith(
             static abandoned => _ = abandoned.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-        throw new TimeoutException($"The child did not answer initialize: it kept silent for {cap.TotalSeconds} s.");
+        throw new TimeoutException($"The child did not answer initialize in {cap.TotalSeconds} s.");
     }
 
     // what only the child answers: when the child exits first, nothing ever will, and the attempt fails as the child has gone. What was asked is abandoned,
