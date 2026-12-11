@@ -52,7 +52,7 @@ jobs:
    - name: Build (Debug)
      run: dotnet build RDCore.SDK.slnx --configuration Debug
 
-   # the tests of the Slow category, those over about 200 ms (the in-process client and server tests of a child connection), are left out here and run
+   # the tests of the Slow category, those over about 200 ms (those that start a process, a pipe, or a client and a server), are left out here and run
    # on main only, in their own step below.
    - name: Test (Debug) + coverage
      run: |
