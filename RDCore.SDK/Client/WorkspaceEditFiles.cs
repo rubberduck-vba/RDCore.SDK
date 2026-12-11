@@ -38,16 +38,19 @@ public sealed record class WorkspaceEditFilesResult(bool Applied, string? Failur
 /// <remarks>
 /// <para>
 /// The edit is applied whole or not at all. Every change is made in memory first, in the order the edit lists them: a change that cannot be
-/// made (a document whose version is not the client's, a file that does not exist, a rename over a file that exists, a text its encoding
-/// cannot write, an edit that does not fit the text) refuses the edit before any file is touched. Then the files are renamed and deleted, in
-/// the edit's order, and each text is written, atomically, where the edit leaves its file. When one of those fails, what was done before it
-/// is undone (<c>failureHandling</c> <c>undo</c>): each text is written back as it was, each rename is reversed, and each deleted file is
-/// put back.
+/// made (a document whose version is not the client's, a file that does not exist, a rename or a create over a file that exists, a text its
+/// encoding cannot write, an edit that does not fit the text) refuses the edit before any file is touched. Then the files are created, renamed
+/// and deleted, in the edit's order, and each text is written, atomically, where the edit leaves its file. When one of those fails, what was
+/// done before it is undone (<c>failureHandling</c> <c>undo</c>): each text is written back as it was, each rename is reversed, each created
+/// file is removed, and each deleted file is put back.
 /// </para>
 /// <para>
-/// A file the edit deletes, or renames another over (<c>overwrite</c>), is set beside itself under another name, and deleted for good only
-/// once every change was made, so undoing the edit never loses it. Creating a file and deleting a folder are refused. A client that applies
-/// edits with this says what it takes with <see cref="Capability"/>.
+/// A file the edit creates is empty, and a later text edit of it (<strong>LSP 3.17</strong> §CreateFile) fills it, in UTF-8 without a byte order mark;
+/// a create over a file that exists replaces it only with <c>overwrite</c>, is skipped with <c>ignoreIfExists</c>, and otherwise refuses the edit.
+/// A text edit follows the file where an earlier rename of the same edit put it. A file the edit deletes, or renames or creates another over
+/// (<c>overwrite</c>), is set beside itself under another name, and deleted for good only once every change was made, so undoing the edit never
+/// loses it. Deleting a folder is refused. The client sends <c>workspace/didCreateFiles</c> itself, if it tells servers of the files it creates.
+/// A client that applies edits with this says what it takes with <see cref="Capability"/>.
 /// </para>
 /// </remarks>
 /// <param name="fileSystem">The file system the files are on.</param>
@@ -61,12 +64,13 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
 
     /// <summary>
     /// What a client that applies workspace edits with <see cref="WorkspaceEditFiles"/> says it takes (<c>workspace.workspaceEdit</c>): document changes, the
-    /// renaming and the deleting of files, and an edit that a failure undoes whole.
+    /// creating, the renaming and the deleting of files, and an edit that a failure undoes whole. It does not say <c>workspace.fileOperations</c>:
+    /// a client that tells servers of the files created (<see cref="WorkspaceEditExtensions.TakesFileCreation"/>) adds <c>didCreate</c> itself.
     /// </summary>
     public static WorkspaceEditCapability Capability => new()
     {
         DocumentChanges = true,
-        ResourceOperations = new Container<ResourceOperationKind>(ResourceOperationKind.Rename, ResourceOperationKind.Delete),
+        ResourceOperations = new Container<ResourceOperationKind>(ResourceOperationKind.Create, ResourceOperationKind.Rename, ResourceOperationKind.Delete),
         FailureHandling = FailureHandlingKind.Undo,
     };
 
@@ -138,6 +142,20 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
             return null;
         }
 
+        if (change.IsCreateFile)
+        {
+            var create = change.CreateFile!;
+            var path = create.Uri.GetFileSystemPath();
+            var overwrite = create.Options?.Overwrite == true;
+            if (fileSystem.Directory.Exists(path) || (plan.Exists(path) && !overwrite))
+            {
+                return !fileSystem.Directory.Exists(path) && create.Options?.IgnoreIfExists == true ? null : Message("CreateExists", path);
+            }
+
+            plan.Create(path, overwrite && plan.Exists(path), index);
+            return null;
+        }
+
         if (!change.IsTextDocumentEdit)
         {
             return Message("ResourceOperation");
@@ -165,7 +183,9 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
                     return Message("NoFile", path);
                 }
 
-                held = (await ModuleFileText.ReadAsync(fileSystem, plan.SourceOf(path), ansiCodePage, token), index);
+                held = (plan.SourceOf(path) is { } source
+                    ? await ModuleFileText.ReadAsync(fileSystem, source, ansiCodePage, token)
+                    : ModuleFileText.Decode([], ansiCodePage), index);
                 plan.Order.Add(path);
             }
 
@@ -196,9 +216,22 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
         Func<string, string> failure = why => why;
         try
         {
-            foreach (var (from, to, overwrite, index) in plan.Moves)
+            foreach (var (from, to, overwrite, index, creates) in plan.Moves)
             {
                 change = index;
+                if (creates)
+                {
+                    failure = why => Message("NotCreated", from, why);
+                    if (overwrite)
+                    {
+                        SetAside(from, undo, aside);
+                    }
+
+                    fileSystem.File.WriteAllBytes(from, []);
+                    undo.Push((from, () => fileSystem.File.Delete(from)));
+                    continue;
+                }
+
                 if (to is null)
                 {
                     failure = why => Message("NotDeleted", from, why);
@@ -280,7 +313,8 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
     // the files as the changes before leave them: where each text is read from, which exist, the texts edited, and the renames and deletes to make.
     private sealed class Plan(IFileSystem fileSystem)
     {
-        private readonly Dictionary<string, string> _sources = new(StringComparer.OrdinalIgnoreCase);
+        // where a file's text is read from; none for a file the edit creates.
+        private readonly Dictionary<string, string?> _sources = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _added = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _removed = new(StringComparer.OrdinalIgnoreCase);
 
@@ -288,12 +322,21 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
 
         public List<string> Order { get; } = [];
 
-        // a rename, or a delete (To is null), and the change it is.
-        public List<(string From, string? To, bool Overwrite, int Change)> Moves { get; } = [];
+        // a rename, a delete (To is null) or a create (Creates, of From), and the change it is; Overwrite is whether a file is set aside for it.
+        public List<(string From, string? To, bool Overwrite, int Change, bool Creates)> Moves { get; } = [];
 
         public bool Exists(string path) => !_removed.Contains(path) && (_added.Contains(path) || fileSystem.File.Exists(path));
 
-        public string SourceOf(string path) => _sources.GetValueOrDefault(path, path);
+        public string? SourceOf(string path) => _sources.GetValueOrDefault(path, path);
+
+        public void Create(string path, bool replaces, int change)
+        {
+            _sources[path] = null;
+            Texts.Remove(path);
+            _removed.Remove(path);
+            _added.Add(path);
+            Moves.Add((path, null, replaces, change, true));
+        }
 
         public void Rename(string from, string to, bool overwrite, int change)
         {
@@ -310,7 +353,7 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
             _added.Remove(from);
             _added.Add(to);
             _removed.Remove(to);
-            Moves.Add((from, to, overwrite, change));
+            Moves.Add((from, to, overwrite, change, false));
         }
 
         public void Delete(string path, int change)
@@ -319,7 +362,7 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
             _sources.Remove(path);
             _removed.Add(path);
             _added.Remove(path);
-            Moves.Add((path, null, false, change));
+            Moves.Add((path, null, false, change, false));
         }
     }
 

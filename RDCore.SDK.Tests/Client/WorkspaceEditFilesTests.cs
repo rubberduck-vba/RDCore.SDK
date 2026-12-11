@@ -184,8 +184,95 @@ public sealed class WorkspaceEditFilesTests
         var capability = WorkspaceEditFiles.Capability;
 
         Assert.IsTrue(capability.DocumentChanges);
-        CollectionAssert.AreEquivalent(new[] { ResourceOperationKind.Rename, ResourceOperationKind.Delete }, capability.ResourceOperations!.ToArray());
+        CollectionAssert.AreEquivalent(
+            new[] { ResourceOperationKind.Create, ResourceOperationKind.Rename, ResourceOperationKind.Delete }, capability.ResourceOperations!.ToArray());
         Assert.AreEqual(FailureHandlingKind.Undo, capability.FailureHandling);
+    }
+
+    private static readonly string Created = Path.Combine(Folder, "Module3.xaml");
+
+    private static WorkspaceEditDocumentChange Create(string path, CreateFileOptions? options = null)
+        => new(new CreateFile { Uri = DocumentUri.FromFileSystemPath(path), Options = options });
+
+    [TestMethod]
+    public async Task ACreatedFile_IsEmpty_OrHasTheTextTheEditGivesIt_InUtf8()
+    {
+        var files = Files();
+
+        var result = await Applier(files).ApplyAsync(
+            Of(Create(Created), EditOf(Created, null, 0, 0, 0, "<Grid x:Name=\"Thé\"/>\r\n"), Create(Path.Combine(Folder, "Empty.xaml"))),
+            NoneOpen, CancellationToken.None);
+
+        Assert.IsTrue(result.Applied, result.FailureReason);
+        CollectionAssert.AreEqual(Paths([Created]), Paths(result.Written));
+        CollectionAssert.AreEqual(Encoding.UTF8.GetBytes("<Grid x:Name=\"Thé\"/>\r\n"), files.File.ReadAllBytes(Created));
+        Assert.AreEqual(0, files.File.ReadAllBytes(Path.Combine(Folder, "Empty.xaml")).Length);
+        CollectionAssert.AreEqual(new[] { "Class1.cls", "Empty.xaml", "Module1.bas", "Module3.xaml" }, FilesIn(files));
+    }
+
+    // the form port's edit: rename the .frm, edit it, create the .xaml with its text, delete the .frx.
+    [TestMethod]
+    public async Task ARenameAnEditACreateAndADelete_AreMadeInOrder_AsOneEdit()
+    {
+        var files = Files();
+
+        var result = await Applier(files).ApplyAsync(
+            Of(Rename(Ansi, Renamed), EditOf(Renamed, null, 0, 11, 15, "Thé"), Create(Created), EditOf(Created, null, 0, 0, 0, "<Grid/>"), Delete(Utf8)),
+            NoneOpen, CancellationToken.None);
+
+        Assert.IsTrue(result.Applied, result.FailureReason);
+        CollectionAssert.AreEquivalent(Paths([Renamed, Created]), Paths(result.Written));
+        CollectionAssert.AreEqual(Windows1252.GetBytes("Public Sub Thé()\r\nEnd Sub\r\n"), files.File.ReadAllBytes(Renamed));
+        CollectionAssert.AreEqual(Encoding.UTF8.GetBytes("<Grid/>"), files.File.ReadAllBytes(Created));
+        CollectionAssert.AreEqual(new[] { "Module2.bas", "Module3.xaml" }, FilesIn(files));
+    }
+
+    [TestMethod]
+    [DataRow(true, false, DisplayName = "overwrite")]
+    [DataRow(true, true, DisplayName = "overwrite wins over ignore if it exists")]
+    [DataRow(false, true, DisplayName = "ignore if it exists")]
+    public async Task ACreateOverAFileThatExists_IsMade_OnlyAsTheEditSays(bool overwrite, bool ignoreIfExists)
+    {
+        var files = Files();
+
+        var result = await Applier(files).ApplyAsync(
+            Of(Create(Ansi, new CreateFileOptions { Overwrite = overwrite, IgnoreIfExists = ignoreIfExists }), EditOf(Ansi, null, 0, 0, 0, "' ")),
+            NoneOpen, CancellationToken.None);
+
+        Assert.IsTrue(result.Applied, result.FailureReason);
+        CollectionAssert.AreEqual(
+            overwrite ? Encoding.UTF8.GetBytes("' ") : Windows1252.GetBytes("' Public Sub Café()\r\nEnd Sub\r\n"), files.File.ReadAllBytes(Ansi));
+        CollectionAssert.AreEqual(new[] { "Class1.cls", "Module1.bas" }, FilesIn(files));
+    }
+
+    [TestMethod]
+    public async Task ACreateOverAFileThatExists_WithNoOption_RefusesTheEdit()
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        var files = Files();
+
+        var result = await Applier(files).ApplyAsync(Of(Create(Created), Create(Ansi, new CreateFileOptions())), NoneOpen, CancellationToken.None);
+
+        Assert.IsFalse(result.Applied);
+        Assert.AreEqual(1, result.FailedChange);
+        Assert.AreEqual($"'{OnDisk(Ansi)}' exists already: the edit does not create it over, and is not applied.", result.FailureReason);
+        CollectionAssert.AreEqual(new[] { "Class1.cls", "Module1.bas" }, FilesIn(files));
+    }
+
+    [TestMethod]
+    public async Task AWriteThatFails_RemovesTheFilesCreatedBeforeIt_AndGivesBackTheOneTheyReplaced()
+    {
+        var files = Files();
+        files.File.SetAttributes(Utf8, FileAttributes.ReadOnly);
+
+        var result = await Applier(files).ApplyAsync(
+            Of(Create(Created), Create(Ansi, new CreateFileOptions { Overwrite = true }), EditOf(Utf8, null, 1, 7, 10, "Café")),
+            NoneOpen, CancellationToken.None);
+
+        Assert.IsFalse(result.Applied);
+        Assert.AreEqual(2, result.FailedChange);
+        CollectionAssert.AreEqual(AnsiBytes, files.File.ReadAllBytes(Ansi));
+        CollectionAssert.AreEqual(new[] { "Class1.cls", "Module1.bas" }, FilesIn(files));
     }
 
     [TestMethod]
@@ -232,7 +319,8 @@ public sealed class WorkspaceEditFilesTests
             ("a file that does not exist", Of(EditOf(Ansi, null, 0, 11, 15, "Thé"), EditOf(Path.Combine(Folder, "Gone.bas"), null, 0, 0, 0, "x"))),
             ("a character Windows-1252 cannot write", Of(EditOf(Utf8, null, 0, 0, 0, "' é\n"), EditOf(Ansi, null, 0, 0, 0, "' → "))),
             ("an edit of a line the text does not have", Of(EditOf(Utf8, null, 0, 0, 0, "x"), EditOf(Ansi, null, 9, 0, 0, "x"))),
-            ("a file it creates", Of(EditOf(Ansi, null, 0, 11, 15, "Thé"), new CreateFile { Uri = DocumentUri.FromFileSystemPath(Path.Combine(Folder, "New.bas")) })),
+            ("a file it creates over one that exists", Of(EditOf(Ansi, null, 0, 11, 15, "Thé"), Create(Utf8))),
+            ("a file it creates over a folder", Of(EditOf(Ansi, null, 0, 11, 15, "Thé"), Create(Folder, new CreateFileOptions { Overwrite = true }))),
             ("a folder it deletes", Of(EditOf(Ansi, null, 0, 11, 15, "Thé"), Delete(Folder))),
             ("a file it renames over another", Of(EditOf(Ansi, null, 0, 11, 15, "Thé"), Rename(Utf8, Ansi))),
             ("a file it renames that does not exist", Of(Rename(Ansi, Renamed), Rename(Ansi, Utf8))),

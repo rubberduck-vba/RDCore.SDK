@@ -20,7 +20,13 @@
     <value>Le fichier n'est pas du {0} valide : le modifier y écrirait un caractère de remplacement pour chaque octet qui ne se décode pas.</value>
   </data>
   <data name="ResourceOperation" xml:space="preserve">
-    <value>La création d'un fichier n'est pas prise en charge; la modification n'est pas appliquée.</value>
+    <value>La modification contient un changement qui n'est ni une modification de texte ni la création, le changement de nom ou la suppression d'un fichier; elle n'est pas appliquée.</value>
+  </data>
+  <data name="CreateExists" xml:space="preserve">
+    <value>« {0} » existe déjà : la modification ne le crée pas par-dessus, et n'est pas appliquée.</value>
+  </data>
+  <data name="NotCreated" xml:space="preserve">
+    <value>« {0} » n'a pas pu être créé : {1}</value>
   </data>
   <data name="Folder" xml:space="preserve">
     <value>« {0} » est un dossier : la suppression d'un dossier n'est pas prise en charge; la modification n'est pas appliquée.</value>
