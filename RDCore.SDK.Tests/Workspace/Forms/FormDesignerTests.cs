@@ -210,6 +210,24 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
+    [DataRow("C:\\x.frx", DisplayName = "a drive-rooted name")]
+    [DataRow("\\x.frx", DisplayName = "a backslash-rooted name")]
+    [DataRow("/x.frx", DisplayName = "a slash-rooted name")]
+    [DataRow("a\0b.frx", DisplayName = "a name with a NUL")]
+    [DataRow("..\\x.frx", DisplayName = "a name with a .. segment")]
+    [DataRow("sub/../../x.frx", DisplayName = "a name that climbs out")]
+    public void CompanionPathOf_AndReadCompanion_RefuseAName_ThatLeavesTheModulesFolder(string cited)
+    {
+        var source = Text("ExampleView.frm").Replace("\"ExampleView.frx\":0000", "\"" + cited + "\":0000");
+        var (fileSystem, modulePath) = Workspace(source, new MockFileData(Fixture("ExampleView.frx")));
+
+        Assert.IsNull(FormDesigner.CompanionPathOf(modulePath, source));
+        var companion = FormDesigner.ReadCompanion(fileSystem, modulePath, source, out var problem);
+        Assert.IsNull(problem);
+        Assert.IsTrue(companion.IsEmpty);
+    }
+
+    [TestMethod]
     [DataRow(".frm", ".frx")]
     [DataRow(".CTL", ".ctx")]
     [DataRow(".dsr", ".dsx")]
