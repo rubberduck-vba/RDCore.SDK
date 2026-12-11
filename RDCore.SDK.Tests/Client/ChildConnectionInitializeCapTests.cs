@@ -39,6 +39,8 @@ public sealed class ChildConnectionInitializeCapTests
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
 
     [TestMethod]
+    // an in-process OmniSharp server and client per child it starts: about a second, not a wait.
+    [TestCategory("Slow")]
     public async Task AChildThatNeverAnswersInitialize_IsFaulted_OnceItHasKeptSilentForTheCap_AndIsShutDownOnce()
     {
         var clock = new HeldClock();
@@ -61,6 +63,8 @@ public sealed class ChildConnectionInitializeCapTests
     }
 
     [TestMethod]
+    // an in-process OmniSharp server and client per child it starts: about a second, not a wait.
+    [TestCategory("Slow")]
     public async Task AChildThatAsksDuringInitialize_AndIsAnsweredAfterTheCapHasGoneBy_IsNotFaulted()
     {
         var clock = new HeldClock();
@@ -94,6 +98,8 @@ public sealed class ChildConnectionInitializeCapTests
     }
 
     [TestMethod]
+    // an in-process OmniSharp server and client per child it starts: about a second, not a wait.
+    [TestCategory("Slow")]
     public async Task ARestartedChildThatNeverAnswersInitialize_IsShutDown_AndTheNextAttemptStartsAChildOfItsOwn()
     {
         var clock = new HeldClock();
