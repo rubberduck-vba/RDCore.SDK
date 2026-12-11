@@ -23,7 +23,7 @@ public sealed class ChildConnectionMeetTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
-    public async Task AChildThatIsNotListeningYet_IsWaitedForOnTheClock_AndMetOnceItListens()
+    public async Task AChildThatIsNotListening_IsWaitedForOnTheClock_AndMetOnceItListens()
     {
         var clock = new HeldClock();
         using var child = new LateChild();
