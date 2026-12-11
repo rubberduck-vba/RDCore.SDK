@@ -590,7 +590,7 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
 
     /// <summary>
     /// Waits for what the <c>initialize</c> request this client sends its child depends on, before the request is made: the child process is started and
-    /// connected first, and waits with it (<see cref="ChildConnectionRequest.BeforeInitialize"/>).
+    /// connected first, and is sent the request once the wait ends (<see cref="ChildConnectionRequest.BeforeInitialize"/>).
     /// </summary>
     /// <param name="token">Cancels the wait: the connection is shut down, or its first connect is given up.</param>
     /// <returns>A task that completes when the request can be made; one that faults or is cancelled fails the connection.</returns>

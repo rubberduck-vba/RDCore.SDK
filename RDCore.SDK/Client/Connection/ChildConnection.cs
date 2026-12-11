@@ -46,7 +46,7 @@ public sealed record class ChildConnectionRequest
     /// </summary>
     /// <remarks>
     /// It is awaited while the connection is <see cref="ConnectionStateValue.Initializing"/>, before the language client that sends the request is made
-    /// (<see cref="ConfigureClient"/>), so the request is made from what it waited for. A child that exits while it waits fails the connection at once;
+    /// (<see cref="ConfigureClient"/>), so the request is made from what it waited for. A child that exits during the wait fails the connection at once;
     /// so does a wait that throws, or that the connection's token cancels (a shutdown, or a first connect given up), and the child the attempt started is
     /// shut down. A restart awaits it again.
     /// </remarks>
@@ -166,8 +166,9 @@ public sealed class ChildConnection(
     /// </summary>
     /// <remarks>
     /// An attempt that <see cref="ShutdownAsync"/> cuts short did not fail: the shutdown takes the connection to <see cref="ConnectionStateValue.Exited"/>,
-    /// and the attempt's exception is rethrown. So is an attempt <paramref name="token"/> cancels, as when the owner stops while the connection waits to
-    /// initialize the child.
+    /// and the attempt's exception is rethrown. An attempt <paramref name="token"/> cancels, as when the owner stops while the connection waits to
+    /// initialize the child, ends as a failure does: the child is shut down, the state becomes <see cref="ConnectionStateValue.Faulted"/>, then
+    /// <see cref="ConnectionStateValue.Exited"/>, and the exception is rethrown.
     /// </remarks>
     /// <param name="request">The connection inputs.</param>
     /// <param name="token">Cancels the connection attempt.</param>
