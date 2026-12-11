@@ -93,6 +93,7 @@ public sealed class IncomingDocumentChangesTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ARequestAboutADocument_WhenAChangeToItArrives_IsAnsweredContentModifiedAtOnce()
     {
         await using var wire = await Wire.StartAsync(answerHeedsItsToken: true);
@@ -110,6 +111,7 @@ public sealed class IncomingDocumentChangesTests
     // no more.
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ADiagnosticPull_WhenAChangeToItsDocumentArrives_IsAnsweredServerCancelledToRetrigger()
     {
         await using var wire = await Wire.StartAsync(answerHeedsItsToken: true);
@@ -166,6 +168,7 @@ public sealed class IncomingDocumentChangesTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ARequestAboutADocument_WhenAChangeToAnotherArrives_IsAnsweredItsResult()
     {
         await using var wire = await Wire.StartAsync(answerHeedsItsToken: true);
@@ -182,6 +185,7 @@ public sealed class IncomingDocumentChangesTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ARequestWhoseAnswerDoesNotHeedItsToken_StillEndsWhenAChangeArrives()
     {
         await using var wire = await Wire.StartAsync(answerHeedsItsToken: false);
@@ -197,6 +201,7 @@ public sealed class IncomingDocumentChangesTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ARequestTheClientCancels_EndsAtOnce_ThoughItsAnswerDoesNotHeedItsToken()
     {
         await using var wire = await Wire.StartAsync(answerHeedsItsToken: false);

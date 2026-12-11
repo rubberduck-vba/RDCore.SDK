@@ -14,6 +14,7 @@ namespace RDCore.Tests.Server;
 /// pulled after each of a quick run of <c>didOpen</c>s (findings desk #31).
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class EveryRequestAnsweredTests
 {
     [Method("test/slow", Direction.ClientToServer)]

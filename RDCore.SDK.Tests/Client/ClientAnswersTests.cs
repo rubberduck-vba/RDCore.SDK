@@ -15,6 +15,7 @@ namespace RDCore.Tests.Client;
 /// <c>initialize</c>.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class ClientAnswersTests
 {
     // a cap on a hang, not a budget: each wait is on the answer itself, which a loaded machine gives as late as it does.

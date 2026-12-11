@@ -17,6 +17,7 @@ namespace RDCore.Tests.Extensibility.Commands;
 /// at a time and the rest when it ends; their count and its exit code are the answer. A verb the extension does not have is refused.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class CliExecuteWireTests
 {
     // a cap on a hang, not a budget: each wait is on the answer itself, which a loaded machine gives as late as it does.

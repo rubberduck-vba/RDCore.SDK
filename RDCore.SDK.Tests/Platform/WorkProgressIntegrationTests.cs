@@ -303,6 +303,7 @@ public sealed class WorkProgressIntegrationTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task TheWorkDoneForARequest_IsReportedToItsToken_BegunReportedAndEnded()
     {
         var clock = new ManualClock();
@@ -333,6 +334,7 @@ public sealed class WorkProgressIntegrationTests
     [TestMethod]
     [DataRow(false, DisplayName = "work that is done")]
     [DataRow(true, DisplayName = "work that fails")]
+    [TestCategory("Slow")]
     public async Task WorkThatIsBegun_IsEndedOnce(bool throws)
     {
         var clock = new ManualClock();
@@ -357,6 +359,7 @@ public sealed class WorkProgressIntegrationTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task WorkTheServerDoesOfItsOwn_IsEndedOnce()
     {
         var reporter = new WorkProgressReporter(TimeSpan.Zero);
@@ -382,6 +385,7 @@ public sealed class WorkProgressIntegrationTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task TheWorkTheServerDoesOfItsOwn_IsReportedToATokenItCreates()
     {
         var reporter = new WorkProgressReporter(TimeSpan.Zero);
@@ -403,6 +407,7 @@ public sealed class WorkProgressIntegrationTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task WorkDoneSoonerThanTheThreshold_IsReportedNothingAtAll()
     {
         // a clock that is never moved: the work is done before its threshold, whatever the machine.
@@ -419,6 +424,7 @@ public sealed class WorkProgressIntegrationTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task WorkThatFails_IsEndedAllTheSame()
     {
         var clock = new ManualClock();
@@ -436,6 +442,7 @@ public sealed class WorkProgressIntegrationTests
     // OmniSharp's client cancels a token as it sees the token's end, and the end of a request's work is sent before the request is answered: the cancel can
     // reach the server while the request runs. A server that abandoned a running request for a notification answered it ContentModified (#590's Linux CI).
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task ARequestWhoseWorkTheClientCancelsAsItEnds_IsAnswered()
     {
         var clock = new ManualClock();

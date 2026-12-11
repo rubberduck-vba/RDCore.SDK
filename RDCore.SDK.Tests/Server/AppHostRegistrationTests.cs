@@ -11,6 +11,7 @@ using RDCore.SDK.Server.Services.States;
 namespace RDCore.Tests.Server;
 
 [TestClass]
+[TestCategory("Slow")]
 public class AppHostRegistrationTests
 {
     private static IServiceProvider BuildExternalServices()

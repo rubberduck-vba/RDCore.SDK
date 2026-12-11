@@ -96,6 +96,7 @@ public sealed class NoRequestBudgetTests
     // handler runs, and one longer than its timer accepts would leave it unanswered.
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ARequestOfAServerWithEveryRequestAnswered_IsAnsweredItsResult_WhenItEnds()
     {
         using var cap = new CancellationTokenSource(SafetyCap);
@@ -113,6 +114,7 @@ public sealed class NoRequestBudgetTests
     // a sender cancels a request it no longer wants ($/cancelRequest), and the handler is told: with no budget, that is how a request is cancelled.
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ARequestOfAServerWithEveryRequestAnswered_ThatItsSenderCancels_IsCancelled()
     {
         using var cap = new CancellationTokenSource(SafetyCap);

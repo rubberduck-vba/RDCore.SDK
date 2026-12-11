@@ -112,6 +112,7 @@ public sealed class RDCoreServerProcessConfinementTests
 
     // links that lead to each other lead nowhere: where the executable is can't be told, and it is refused as one outside the root is.
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task AnExtensionThroughACycleOfLinks_IsNotStarted()
     {
         var extensions = Path.Combine(_root, "Extensions");
