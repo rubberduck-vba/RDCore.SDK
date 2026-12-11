@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.JsonRpc;
+using OmniSharp.Extensions.LanguageServer.Client;
 using OmniSharp.Extensions.LanguageServer.Server;
 using RDCore.SDK;
 using RDCore.SDK.Client;
@@ -428,6 +429,105 @@ public sealed class ChildConnectionRestartTests
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
     }
 
+    // ---- the first connect, while it waits for what the child's initialize depends on (ChildConnectionRequest.BeforeInitialize) ----
+
+    // what the connection waits for: it says it waits, then waits for what the request depends on.
+    private static Func<CancellationToken, Task> WaitingFor(Task settled, TaskCompletionSource waiting)
+        => async token =>
+        {
+            waiting.TrySetResult();
+            await settled.WaitAsync(token);
+        };
+
+    // the request is made from what was waited for, so the client that makes it is made once the wait ends: none is made, nor configured, while it waits.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task AChildThatExits_WhileTheClientWaitsToInitializeIt_FailsTheConnection_WithoutTheWaitEnding()
+    {
+        using var child = new InProcessChild();
+        using var hang = new CancellationTokenSource(HangGuard);
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var configured = 0;
+        var (connection, connected) = child.StartConnecting(
+            WaitingFor(new TaskCompletionSource().Task, waiting), CancellationToken.None, _ => Interlocked.Increment(ref configured));
+        using var _ = connection;
+        await waiting.Task.WaitAsync(hang.Token);
+
+        child.Crash();
+
+        var lost = await Assert.ThrowsExactlyAsync<ServerProtocolSdkException>(() => connected.WaitAsync(hang.Token));
+        StringAssert.Contains(lost.Message, "exited before it was initialized");
+        Assert.AreEqual(ConnectionStateValue.Exited, connection.State.Value);
+        Assert.AreEqual(0, Volatile.Read(ref configured), "no client is made while the connection waits");
+    }
+
+    // the owner stops while the client waits: the language server stopped during its own initialize. The child it started is shut down, and the connection
+    // has ended, without a fault of its own.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    [DataRow(false, DisplayName = "the owner cancels the connect")]
+    [DataRow(true, DisplayName = "the connection is shut down")]
+    public async Task AConnectGivenUp_WhileTheClientWaitsToInitializeTheChild_ShutsTheChildDown_AndEnds(bool shutDown)
+    {
+        using var child = new InProcessChild();
+        using var hang = new CancellationTokenSource(HangGuard);
+        using var owner = new CancellationTokenSource();
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (connection, connected) = child.StartConnecting(WaitingFor(new TaskCompletionSource().Task, waiting), owner.Token);
+        using var _ = connection;
+        await waiting.Task.WaitAsync(hang.Token);
+
+        if (shutDown)
+        {
+            await connection.ShutdownAsync().WaitAsync(hang.Token);
+        }
+        else
+        {
+            await owner.CancelAsync();
+        }
+
+        var given = await Assert.ThrowsAsync<Exception>(() => connected.WaitAsync(hang.Token));
+        Assert.IsFalse(hang.IsCancellationRequested, "the connect ends, and not the wait for it");
+        Assert.IsNotInstanceOfType<InvalidConnectionStateException>(given, given.ToString());
+        Assert.AreEqual(ConnectionStateValue.Exited, connection.State.Value);
+        Assert.IsTrue(child.HasExited);
+        Assert.AreEqual(1, child.ShutdownsOf(1), "the child the connect started is shut down, once");
+    }
+
+    // what the request depends on failed: the language server's own initialize threw. The child is never initialized with what it was started with; it is
+    // shut down, and the connection ends.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task WhatTheClientWaitsFor_WhenItFails_FailsTheConnection_AndTheChildIsNeverReady()
+    {
+        using var child = new InProcessChild();
+        using var hang = new CancellationTokenSource(HangGuard);
+        var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (connection, connected) = child.StartConnecting(WaitingFor(settled.Task, waiting), CancellationToken.None);
+        using var _ = connection;
+        var states = new List<ConnectionStateValue>();
+        connection.StateChanged += state =>
+        {
+            lock (states)
+            {
+                states.Add(state.Value);
+            }
+        };
+        await waiting.Task.WaitAsync(hang.Token);
+
+        settled.TrySetException(new InvalidOperationException("the language server's initialize failed"));
+
+        await Assert.ThrowsAsync<Exception>(() => connected.WaitAsync(hang.Token));
+        Assert.IsFalse(hang.IsCancellationRequested, "the connect ends, and not the wait for it");
+        lock (states)
+        {
+            CollectionAssert.DoesNotContain(states, ConnectionStateValue.Ready);
+        }
+        Assert.AreEqual(ConnectionStateValue.Exited, connection.State.Value);
+        Assert.AreEqual(1, child.ShutdownsOf(1), "the child the connect started is shut down");
+    }
+
     // what ChildConnection starts: each start is a process of its own, an OmniSharp server on the pipe, which answers the platform handshake and holds the
     // first request it is sent until it exits; the processes after it answer at once, with their number. The process HoldInitializeOf names holds the
     // platform handshake, and every request, instead; the process HoldLspInitializeOf names holds the LSP initialize; the process HoldStartOf names is held as it starts, until ReleaseStart. Shutdown kills the process
@@ -519,19 +619,30 @@ public sealed class ChildConnectionRestartTests
         {
             var connection = new ChildConnection(
                 this, new RDCorePlatformDefaultTransportLayer(Options.Create(new SdkAppOptions())), log ?? NullLogger<ChildConnection>.Instance, clock);
-            await connection.ConnectAsync(new ChildConnectionRequest
-            {
-                ServerExecutablePath = "child.exe",
-                // macOS: a pipe is a socket under $TMPDIR, and a socket path is at most 104 characters.
-                PipeName = "rdc-restart-" + Guid.NewGuid().ToString("N")[..12],
-                ExpectedComponent = CoreServerComponent.ParsingServer,
-                ConfigureClient = _ => { },
-                OnPeerExited = () => Interlocked.Increment(ref _peerExitsTold),
-                MaxRestartAttempts = 1,
-                RestartBackoffBaseMs = 1,
-            }, CancellationToken.None);
+            await connection.ConnectAsync(Request(_ => { }), CancellationToken.None);
             return connection;
         }
+
+        // the connection, and its first connect under way: it waits for beforeInitialize before it initializes the child, and token is the owner's.
+        public (ChildConnection Connection, Task Connected) StartConnecting(
+            Func<CancellationToken, Task> beforeInitialize, CancellationToken token, Action<LanguageClientOptions>? configureClient = null)
+        {
+            var connection = new ChildConnection(
+                this, new RDCorePlatformDefaultTransportLayer(Options.Create(new SdkAppOptions())), NullLogger<ChildConnection>.Instance, null);
+            return (connection, connection.ConnectAsync(Request(configureClient ?? (_ => { })) with { BeforeInitialize = beforeInitialize }, token));
+        }
+
+        private ChildConnectionRequest Request(Action<LanguageClientOptions> configureClient) => new()
+        {
+            ServerExecutablePath = "child.exe",
+            // macOS: a pipe is a socket under $TMPDIR, and a socket path is at most 104 characters.
+            PipeName = "rdc-restart-" + Guid.NewGuid().ToString("N")[..12],
+            ExpectedComponent = CoreServerComponent.ParsingServer,
+            ConfigureClient = configureClient,
+            OnPeerExited = () => Interlocked.Increment(ref _peerExitsTold),
+            MaxRestartAttempts = 1,
+            RestartBackoffBaseMs = 1,
+        };
 
         public async Task StartAsync(string relativePath, string pipeName, CancellationTokenSource tokenSource, string? mode = null)
         {
