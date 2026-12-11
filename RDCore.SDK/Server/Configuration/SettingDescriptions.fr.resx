@@ -26,7 +26,7 @@
     <value>Le nombre de secondes qu'un client attend la connexion d'un serveur avant d'abandonner.</value>
   </data>
   <data name="Server_InitializeTimeoutSeconds" xml:space="preserve">
-    <value>Le nombre de secondes qu'un client attend qu'un serveur qu'il a démarré réponde à initialize pendant que le serveur se tait, avant de l'arrêter : le temps que le client passe à répondre au serveur entre-temps ne compte pas. 0 est la valeur par défaut.</value>
+    <value>Le nombre de secondes qu'un client attend qu'un serveur qu'il a démarré réponde à initialize pendant que le serveur se tait, avant de l'arrêter : le temps que le client passe à répondre au serveur entre-temps ne compte pas. 0, la valeur par défaut, équivaut à 120.</value>
   </data>
   <data name="Server_HealthCheckIntervalSeconds" xml:space="preserve">
     <value>Le nombre de secondes entre deux vérifications de l'état de santé : combien de temps un serveur survit à un client qui ne répond plus.</value>

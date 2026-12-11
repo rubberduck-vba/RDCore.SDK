@@ -98,7 +98,7 @@ internal sealed class ChildSilence(TimeProvider clock, TimeSpan cap) : IDisposab
     }
 
     /// <summary>
-    /// The silence no longer counts: the child answered, or the wait is given up.
+    /// Stops counting the silence: the child answered, or the wait is given up.
     /// </summary>
     public void Dispose()
     {
