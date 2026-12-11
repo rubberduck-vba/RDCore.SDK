@@ -1,8 +1,11 @@
 ﻿using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 
 namespace RDCore.SDK.Platform.Channels;
 
@@ -42,39 +45,175 @@ public sealed class CallChannel : IDisposable
     // be too much.
     private const int Slice = 1024 * 1024;
 
+    // the pipes of ListenAsync and Connect, named from the listening end: it reads .In and writes .Out.
+    private const string InSuffix = ".In";
+    private const string OutSuffix = ".Out";
+
+    // what a pipe of ListenAsync takes that is not read yet before a write waits: a call's frame, by and large.
+    private const int PipeBuffer = 64 * 1024;
+
     // how long a caller looks for its answer before it sleeps: about what a call costs that the other end answers at once. A thread that sleeps has to be woken,
     // which costs as much again.
     private static readonly TimeSpan Spin = TimeSpan.FromMicroseconds(250);
 
+    // how long closing the channel keeps cancelling a read or a write that waits on its pipes (EndWhatWaits).
+    private static readonly TimeSpan CancelFor = TimeSpan.FromSeconds(1);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private readonly Stream _stream;
+    private readonly Stream _input;
+    private readonly Stream _output;
     private readonly BufferedStream _reading;
     private readonly object _writing = new();
     private readonly ConcurrentDictionary<long, Waiter> _pending = new();
     private readonly Dictionary<string, Func<byte[], byte[]>> _handlers = new(StringComparer.Ordinal);
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly SemaphoreSlim _followers = new(0);
+    private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // 1 while a thread of the channel is in a read of the input, or a write of the output: what closing the channel has to end (EndWhatWaits).
+    private int _inRead;
+    private int _inWrite;
     private int _idle;
     private bool _started;
     private long _lastCall;
     private int _disposed;
 
     /// <summary>
-    /// Creates a channel over a connected stream. Nothing is read until <see cref="Start"/>.
+    /// Opens the listening end of a channel over two one-way named pipes, and waits for the other end to <see cref="Connect">connect</see>.
     /// </summary>
-    /// <param name="stream">A duplex stream that is connected to the other end - a named pipe, by and large.</param>
-    public CallChannel(Stream stream)
+    /// <param name="pipeName">The name the two pipes are named after: <c>&lt;pipeName&gt;.In</c>, which this end reads, and <c>&lt;pipeName&gt;.Out</c>,
+    /// which it writes.</param>
+    /// <returns>Completes with this end's channel, not started, once the other end has connected to both pipes; faults with what failed the wait (an
+    /// <see cref="IOException"/>, by and large), the pipes closed.</returns>
+    /// <remarks>
+    /// <para>
+    /// Both pipes exist when this method returns, before the task completes: a process that says it is up after calling it can be connected to at once.
+    /// The pipes are opened for synchronous I/O and for the current user only, and each takes 64 KB that is not read yet before a write waits.
+    /// </para>
+    /// <para>
+    /// The wait is on a thread of its own, never the thread pool's: a pipe opened for synchronous I/O blocks the thread that waits for its connection.
+    /// A process that no other end connects to keeps that thread, which is a background thread, until it exits.
+    /// </para>
+    /// </remarks>
+    public static Task<CallChannel> ListenAsync(string pipeName)
     {
-        _stream = stream;
+        var (input, output) = OpenListeningPipes(pipeName);
+        var accepted = new TaskCompletionSource<CallChannel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        new Thread(() =>
+        {
+            try
+            {
+                // the other end connects to the input first, then the output.
+                input.WaitForConnection();
+                output.WaitForConnection();
+                accepted.SetResult(new CallChannel(input, output));
+            }
+            // whatever fails the wait (a broken pipe, a socket error, a connection from another user) faults the task: an exception left on this thread
+            // would end the process.
+            catch (Exception failure)
+            {
+                output.Dispose();
+                input.Dispose();
+                accepted.SetException(failure);
+            }
+        }) { IsBackground = true, Name = "RDCore call channel listener" }.Start();
+        return accepted.Task;
+    }
 
-        // a frame is read as one read of what has arrived, rather than one for its length and another for the rest: each read of a pipe costs a wait of its own.
-        _reading = new BufferedStream(stream, 64 * 1024);
+    // the listening end's two pipes; the first is closed if the second fails to open.
+    private static (NamedPipeServerStream Input, NamedPipeServerStream Output) OpenListeningPipes(string pipeName)
+    {
+        var input = new NamedPipeServerStream(
+            pipeName + InSuffix, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, PipeBuffer, 0);
+        try
+        {
+            return (input, new NamedPipeServerStream(
+                pipeName + OutSuffix, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, 0, PipeBuffer));
+        }
+        catch
+        {
+            input.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
-    /// Completes when the channel is closed: the other end closed it or went away, a frame failed to be written, or this end was disposed. The stream
-    /// closes with the channel, so that the other end is told.
+    /// Connects to the two pipes of a channel's listening end (<see cref="ListenAsync"/>), on the thread that calls it.
+    /// </summary>
+    /// <param name="pipeName">The name the listening end was given.</param>
+    /// <param name="timeout">How long to wait for both pipes, all told.</param>
+    /// <returns>This end's channel, not started.</returns>
+    /// <exception cref="TimeoutException">The pipes were not there in time.</exception>
+    /// <remarks>
+    /// The connect is synchronous: when the listening end's pipes already exist, as they do once its process says it is up, it waits for nothing.
+    /// </remarks>
+    public static CallChannel Connect(string pipeName, TimeSpan timeout)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var output = new NamedPipeClientStream(".", pipeName + InSuffix, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+        var input = new NamedPipeClientStream(".", pipeName + OutSuffix, PipeDirection.In, PipeOptions.CurrentUserOnly);
+        try
+        {
+            output.Connect(timeout);
+            var left = timeout - Stopwatch.GetElapsedTime(started);
+            input.Connect(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+            return new CallChannel(input, output);
+        }
+        catch
+        {
+            output.Dispose();
+            input.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Creates a channel over one connected duplex stream, which it both reads and writes. Nothing is read until <see cref="Start"/>.
+    /// </summary>
+    /// <param name="stream">A duplex stream that is connected to the other end.</param>
+    /// <remarks>
+    /// ⚠️ On Windows, a duplex pipe opened for synchronous I/O deadlocks the channel: a write waits behind the read that waits on the same handle for the
+    /// other end, whose own write waits the same way. A duplex pipe works only when it is opened with <see cref="PipeOptions.Asynchronous"/>, and then
+    /// every read and write waits on a completion of the thread pool. <see cref="ListenAsync"/> and <see cref="Connect"/> open two one-way pipes instead,
+    /// which can deadlock no channel and need no pool thread.
+    /// </remarks>
+    [Obsolete("Use CallChannel.ListenAsync and CallChannel.Connect, or CallChannel(Stream input, Stream output): on Windows, one duplex pipe opened for "
+        + "synchronous I/O deadlocks a channel.")]
+    public CallChannel(Stream stream)
+        : this(stream, stream)
+    {
+    }
+
+    /// <summary>
+    /// Creates a channel over two connected one-way streams: what the other end writes is read from <paramref name="input"/>, and what this end writes
+    /// goes to <paramref name="output"/>. Nothing is read until <see cref="Start"/>.
+    /// </summary>
+    /// <param name="input">The stream the other end's calls and answers arrive on.</param>
+    /// <param name="output">The stream this end's calls and answers are written to.</param>
+    /// <remarks>
+    /// <para>
+    /// Each stream is only read or only written, so both can be opened for synchronous I/O: a thread that waits on one of them is woken by the system
+    /// itself, where a synchronous read or write of a stream opened for asynchronous I/O waits on a completion that another thread receives first.
+    /// <see cref="ListenAsync"/> and <see cref="Connect"/> open such a pair of named pipes.
+    /// </para>
+    /// <para>
+    /// ⚠️ On Windows, one duplex pipe opened for synchronous I/O, given as both streams, deadlocks the channel: a write waits behind the read that waits
+    /// on the same handle for the other end, whose own write waits the same way.
+    /// </para>
+    /// </remarks>
+    public CallChannel(Stream input, Stream output)
+    {
+        _input = input;
+        _output = output;
+
+        // a frame is read as one read of what has arrived, rather than one for its length and another for the rest: each read of a pipe costs a wait of its own.
+        _reading = new BufferedStream(input, 64 * 1024);
+    }
+
+    /// <summary>
+    /// Completes when the channel is closed: the other end closed it or went away, a frame failed to be written, or this end was disposed. The streams
+    /// close with the channel, so that the other end is told.
     /// </summary>
     public Task Closed => _closed.Task;
 
@@ -183,12 +322,48 @@ public sealed class CallChannel : IDisposable
 
         lock (_writing)
         {
-            for (var written = 0; written < frame.Length; written += Slice)
+            Volatile.Write(ref _inWrite, 1);
+            try
             {
-                _stream.Write(frame, written, Math.Min(Slice, frame.Length - written));
-            }
+                for (var written = 0; written < frame.Length; written += Slice)
+                {
+                    _output.Write(frame, written, Math.Min(Slice, frame.Length - written));
+                }
 
-            _stream.Flush();
+                _output.Flush();
+            }
+            finally
+            {
+                Leave(ref _inWrite);
+            }
+        }
+    }
+
+    private void ReadExactly(byte[] buffer)
+    {
+        Volatile.Write(ref _inRead, 1);
+        try
+        {
+            _reading.ReadExactly(buffer);
+        }
+        finally
+        {
+            Leave(ref _inRead);
+        }
+    }
+
+    // a thread leaves a read or a write: the last one out of a closed channel says it has stopped.
+    private void Leave(ref int inside)
+    {
+        _ = Interlocked.Exchange(ref inside, 0);
+        StoppedIfIdle();
+    }
+
+    private void StoppedIfIdle()
+    {
+        if (_closed.Task.IsCompleted && Volatile.Read(ref _inRead) == 0 && Volatile.Read(ref _inWrite) == 0)
+        {
+            _ = _stopped.TrySetResult();
         }
     }
 
@@ -244,11 +419,12 @@ public sealed class CallChannel : IDisposable
         var header = new byte[4];
         try
         {
-            while (true)
+            // a closed channel reads nothing more, not even what its buffer already holds: a call there would be answered after Dispose returned.
+            while (!_closed.Task.IsCompleted)
             {
-                _reading.ReadExactly(header);
+                ReadExactly(header);
                 var frame = new byte[BinaryPrimitives.ReadInt32LittleEndian(header)];
-                _reading.ReadExactly(frame);
+                ReadExactly(frame);
 
                 var kind = frame[0];
                 var number = BinaryPrimitives.ReadInt64LittleEndian(frame.AsSpan(1));
@@ -257,6 +433,8 @@ public sealed class CallChannel : IDisposable
 
                 switch (kind)
                 {
+                    case CallFrame when _closed.Task.IsCompleted:
+                        return null;
                     case CallFrame:
                         Read();
                         return (number, Encoding.UTF8.GetString(frame, 11, name), payload);
@@ -268,6 +446,8 @@ public sealed class CallChannel : IDisposable
                         break;
                 }
             }
+
+            return null;
         }
         catch (Exception exception) when (exception is IOException or EndOfStreamException or ObjectDisposedException or OperationCanceledException)
         {
@@ -328,12 +508,99 @@ public sealed class CallChannel : IDisposable
         _ = _followers.Release(Math.Max(1, Volatile.Read(ref _idle)));
 
         // the other end reads what this one writes: a frame that a failed write cut short would keep it waiting for the rest, and its caller for an answer
-        // that never comes. The stream closes with the channel, which tells the other end there is no more.
-        _stream.Dispose();
+        // that never comes. The streams close with the channel, which tells the other end there is no more. The output closes first: the other end, told
+        // there is no more, closes its own, which ends a read of the input that is still waiting.
+        var output = HeldHandleOf(_output);
+        var input = HeldHandleOf(_input);
+        _output.Dispose();
+        _input.Dispose();
+        EndWhatWaits(output, input);
     }
 
+    // A read or a write of a pipe opened for synchronous I/O does not end when the pipe is disposed while the other end is alive but hung: the handle stays
+    // open until the call returns, which is when the other end writes, reads, closes or goes. On Windows, the I/O that waits on the channel's own pipes is
+    // cancelled repeatedly until no thread of the channel waits there, for a second at most; past that, a thread that still waits is left to the other end's
+    // going. A read of a pipe or a write that starts after the pipes are disposed fails at once, and the reader reads nothing more once the channel is
+    // closed, not even what its buffer holds: only a read or a write that had started can wait. On Linux and macOS, a pipe is a socket, and disposing it
+    // ends what waits on it.
+    private void EndWhatWaits(SafePipeHandle? output, SafePipeHandle? input)
+    {
+        try
+        {
+            if (output is null && input is null)
+            {
+                return;
+            }
+
+            var started = Stopwatch.GetTimestamp();
+            while ((Volatile.Read(ref _inRead) | Volatile.Read(ref _inWrite)) != 0 && Stopwatch.GetElapsedTime(started) < CancelFor)
+            {
+                Cancel(output);
+                Cancel(input);
+                Thread.Sleep(1);
+            }
+        }
+        finally
+        {
+            output?.DangerousRelease();
+            input?.DangerousRelease();
+            StoppedIfIdle();
+        }
+    }
+
+    // the handle of a pipe, kept open past the stream's disposal until its I/O is cancelled; none off Windows, or for a stream that is not a pipe.
+    private static SafePipeHandle? HeldHandleOf(Stream stream)
+    {
+        if (!OperatingSystem.IsWindows() || stream is not PipeStream pipe)
+        {
+            return null;
+        }
+
+        try
+        {
+            var handle = pipe.SafePipeHandle;
+            var held = false;
+            handle.DangerousAddRef(ref held);
+            return held ? handle : null;
+        }
+        catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    // every I/O of this process on the handle, and nothing else: the handle is the channel's own.
+    private static void Cancel(SafePipeHandle? handle)
+    {
+        if (handle is not null)
+        {
+            _ = CancelIoEx(handle.DangerousGetHandle(), IntPtr.Zero);
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CancelIoEx(IntPtr file, IntPtr overlapped);
+
     /// <summary>
-    /// Closes the channel, and the stream it reads.
+    /// Whether a thread of the channel is in a read of its input.
+    /// </summary>
+    internal bool IsReading => Volatile.Read(ref _inRead) != 0;
+
+    /// <summary>
+    /// Whether a thread of the channel is in a write of its output.
+    /// </summary>
+    internal bool IsWriting => Volatile.Read(ref _inWrite) != 0;
+
+    /// <summary>
+    /// Completes once the channel is closed and none of its threads is in a read or a write of its streams.
+    /// </summary>
+    internal Task Stopped => _stopped.Task;
+
+    /// <summary>
+    /// Closes the channel, and the streams it reads and writes: the output first, then the input. On Windows, a read or a write of a pipe that waits on
+    /// the other end while it is alive but hung is cancelled, which can take up to a second.
     /// </summary>
     public void Dispose()
     {
