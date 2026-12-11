@@ -138,7 +138,8 @@ public static partial class FormDesigner
     /// <remarks>
     /// A header that names no class identifier is a Visual Basic 6.0 form's (<c>Begin VB.Form Form1</c>). The Microsoft Forms 2.0
     /// designer's class identifier, <see cref="MSFormsClassId"/>, is a VBA UserForm's. Any other class identifier is another ActiveX
-    /// designer's. Only the header is read, not the controls' companion file.
+    /// designer's. Only the designer's first line, the <c>Begin</c> line, is read: a malformed block below it, such as one with no
+    /// <c>End</c>, does not throw.
     /// </remarks>
     /// <example>
     /// A <c>.frm</c> module of a Visual Basic 6.0 form is <see cref="FormDesignerKind.VisualBasic6"/>:
@@ -162,9 +163,8 @@ public static partial class FormDesigner
     /// it names <see cref="MSFormsClassId"/>; <see cref="FormDesignerKind.Other"/> for another class identifier; <c>null</c> when
     /// <paramref name="source"/> is <c>null</c> or has no designer header.
     /// </returns>
-    /// <exception cref="FormDesignerFormatException">The designer block is not terminated.</exception>
     public static FormDesignerKind? KindOf(string? source)
-        => ReadSource(source) is { } designer ? KindOf(designer.Root.Class) : null;
+        => ModuleHeader.DesignerOf(source) is { } header ? KindOf(header.Class) : null;
 
     private static FormDesignerReference? CompanionOf(DesignerSource designer)
     {

@@ -194,6 +194,8 @@ public sealed class FormDesignerTests
     [DataRow("VERSION 5.00\r\nBegin VB.Form Form1 \r\n   Caption = \"Form1\"\r\nEnd\r\n", FormDesignerKind.VisualBasic6)]
     [DataRow("VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} UserForm1 \r\nEnd\r\n", FormDesignerKind.MSForms)]
     [DataRow("VERSION 5.00\r\nBegin {0D452EE1-E08F-101A-852E-02608C4D0BB4} Form1 \r\nEnd\r\n", FormDesignerKind.Other)]
+    [DataRow("VERSION 5.00\r\nBegin VB.Form Form1 \r\n   Caption = \"Form1\"\r\n", FormDesignerKind.VisualBasic6)]
+    [DataRow("VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} UserForm1 \r\n   Caption = \"x\"\r\n", FormDesignerKind.MSForms)]
     public void KindOf_HeaderNamingADesigner_IsTheDesignerOfItsClass(string source, FormDesignerKind expected)
         => Assert.AreEqual(expected, FormDesigner.KindOf(source));
 
