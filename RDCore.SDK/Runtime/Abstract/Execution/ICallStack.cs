@@ -1,3 +1,4 @@
+using RDCore.SDK.Model.Symbols;
 using System.Diagnostics.CodeAnalysis;
 
 namespace RDCore.SDK.Runtime.Abstract.Execution;
@@ -20,6 +21,16 @@ public interface ICallStack
     /// The top-most (current) frame, or <c>null</c> if the call stack is empty.
     /// </summary>
     ICallStackFrame? Current { get; }
+
+    /// <summary>
+    /// The <see cref="ModuleDirectives"/> the code that runs is executed under: those of the module declaring the procedure of the innermost activation,
+    /// chiefly its comparison mode (<strong>MS-VBAL §5.2.1.1</strong>); <see langword="null"/> when nothing is executing.
+    /// </summary>
+    /// <remarks>
+    /// The default is the <see cref="Current"/> frame's <see cref="ICallStackFrame.Directives"/>. An implementation that runs an activation without a frame
+    /// answers with that activation's directives, without making its frame.
+    /// </remarks>
+    ModuleDirectives? Directives => Current?.Directives;
 
     /// <summary>
     /// Every frame on the stack, top-most (current) first.
