@@ -255,7 +255,7 @@ public sealed class WorkspaceEditFilesTests
 
         Assert.IsFalse(result.Applied);
         Assert.AreEqual(1, result.FailedChange);
-        Assert.AreEqual($"'{OnDisk(Ansi)}' exists already: the edit does not create it over, and is not applied.", result.FailureReason);
+        Assert.AreEqual($"'{OnDisk(Ansi)}' exists already: the edit does not create a file over it, and is not applied.", result.FailureReason);
         CollectionAssert.AreEqual(new[] { "Class1.cls", "Module1.bas" }, FilesIn(files));
     }
 
