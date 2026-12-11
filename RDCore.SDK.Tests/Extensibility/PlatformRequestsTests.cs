@@ -88,6 +88,7 @@ public sealed class PlatformRequestsTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task TheWorkspacesModules_AreReadFromTheAnswer_OnALargeStackThread()
     {
         var payload = new WorkspaceModulesPayload([new DiagnoseProjectModulesPayload(Project, new RDCoreProject { Name = "Project" }, [])]);
@@ -106,6 +107,7 @@ public sealed class PlatformRequestsTests
 
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ARequest_ReachesTheLanguageServerOverTheExtensionsConnection_AndItsAnswerComesBack()
     {
         using var timeout = new CancellationTokenSource(SafetyCap);

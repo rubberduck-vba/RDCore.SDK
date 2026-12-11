@@ -20,6 +20,7 @@ namespace RDCore.Tests.Server;
 /// <c>InvalidRequest</c> reaches it as a fixed text of its own, and the reason is lost.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class ClientCapabilityGateTests
 {
     private static PlatformClientCapabilitiesService Advertised(bool tools)

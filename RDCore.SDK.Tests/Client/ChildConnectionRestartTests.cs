@@ -24,6 +24,7 @@ namespace RDCore.Tests.Client;
 /// A child process that exits while a request to it is in flight: the request fails, the connection restarts, and the next request is answered by the next
 /// process. A request is not sent again, and none waits for an answer that cannot come.
 /// </summary>
+// the tests that start an in-process client and server per child are Slow (about a second each, left out of pull-request CI); the others are not.
 [TestClass]
 public sealed class ChildConnectionRestartTests
 {
@@ -44,6 +45,7 @@ public sealed class ChildConnectionRestartTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task ARequestInFlight_WhenTheChildExits_Fails_AndTheRestartedChildAnswersTheNext()
     {
@@ -68,6 +70,7 @@ public sealed class ChildConnectionRestartTests
     // a request sent as the child exits, once it was told to: a pull of diagnostics that a client sends as it shuts the platform down, which the server does
     // not read. The request fails as one the shutdown abandoned, and nothing is logged as a fault of the child.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     [DataRow(false, DisplayName = "a request of the connection, sent as the child exits")]
     [DataRow(true, DisplayName = "a request on the channel, sent as the child exits")]
@@ -95,6 +98,7 @@ public sealed class ChildConnectionRestartTests
 
     // the control: a child that exits on its own with a request in flight is at fault, and the request's failure says so.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     [DataRow(false, DisplayName = "a request of the connection, the child crashing")]
     [DataRow(true, DisplayName = "a request on the channel, the child crashing")]
@@ -118,6 +122,7 @@ public sealed class ChildConnectionRestartTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task ARequestInFlightOnTheChannel_WhenTheChildExits_Fails_AndTheRestartedChildAnswersTheNext()
     {
@@ -142,6 +147,7 @@ public sealed class ChildConnectionRestartTests
     // the connection is looked at whenever it calls out, on its own thread, between the exit and the next process being ready: when it reads the exit code,
     // starts the next process, and changes state. Each look is where the connection is at that moment, whatever the other threads do.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task AfterTheChildExits_TheConnectionIsNotReady_UntilTheNextProcessIs()
     {
@@ -183,6 +189,7 @@ public sealed class ChildConnectionRestartTests
     // disposed while it waits for the next process, after the monitor has seen the exit: the monitor is held where it reads the exit code, which it does
     // once it has settled the loss, so the wait is taken on the gate of the restart, and the dispose comes after it.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task AConnectionDisposed_WhileAWaitWaitsForTheNextProcess_FaultsTheWait()
     {
@@ -220,6 +227,7 @@ public sealed class ChildConnectionRestartTests
     // disposed while it is ready, before the monitor sees the exit the dispose makes: the request in flight fails once the monitor has settled the loss,
     // and a wait after it is not given the gate of a restart that never comes.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task AConnectionDisposed_WhileItIsReady_FaultsAWaitAfterTheExitIsSeen()
     {
@@ -238,6 +246,7 @@ public sealed class ChildConnectionRestartTests
     // the next process exits while it is initialized: the platform handshake is held, a request is sent to it meanwhile, and it crashes. Nothing it was
     // asked is answered, so the attempt fails, the request fails with it, and with no restart left the wait is told the connection has exited.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task TheNextProcess_ExitingBeforeItIsInitialized_FailsTheRestart_AndWhatWasSentToIt()
     {
@@ -259,6 +268,7 @@ public sealed class ChildConnectionRestartTests
     // the next process exits while its client is initialized: the LSP initialize is held, and it crashes. Its initialization is never answered, so the
     // attempt fails as the process has gone, and with no restart left the wait is told the connection has exited.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task TheNextProcess_ExitingBeforeItsClientIsInitialized_FailsTheRestart()
     {
@@ -277,6 +287,7 @@ public sealed class ChildConnectionRestartTests
     // shut down while it waits to restart: the delay before the restart is held, the connection is shut down, and the delay is let go after. No process is
     // started, nothing fails, the owner is not told the child went down (it asked for the end), and the connection has exited.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task AConnectionShutDown_WhileItWaitsToRestart_DoesNotRestart()
     {
@@ -301,6 +312,7 @@ public sealed class ChildConnectionRestartTests
     // shut down while the next process starts: its start is held, the connection is shut down, and the start is let go after. The process that started
     // is shut down, nothing fails, the owner is not told the child went down, and the connection has exited.
     [TestMethod]
+    [TestCategory("Slow")]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task AConnectionShutDown_WhileTheNextProcessStarts_ShutsItDown()
     {

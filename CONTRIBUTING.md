@@ -43,6 +43,8 @@ dotnet test RDCore.SDK.slnx
 
 Une exécution réussie **doit rapporter un nombre de tests non nul**: une exécution qui ne découvre aucun test n'est pas une exécution réussie. L'option `--configuration Release` bâtit et teste de la même manière; l'intégration continue valide les deux configurations.
 
+Sur les demandes de tirage, l'intégration continue laisse de côté les tests marqués `[TestCategory("Slow")]` : ceux qui prennent plus d'environ 200 ms, comme les tests qui démarrent un client et un serveur par processus enfant. Elle les exécute sur `main`, dans leur propre étape. La tâche Linux donne un avertissement pour chaque test hors de cette catégorie qui prend plus d'une seconde dans l'exécution Debug et dans l'exécution Release, et son résumé liste ceux qui prennent plus de 200 ms dans les deux. Pour les exécuter localement, utilisez `dotnet test RDCore.SDK.slnx --filter TestCategory=Slow`.
+
 
 **V I V A T 🤝 C U C U M I S** ™
 
@@ -94,6 +96,8 @@ dotnet test RDCore.SDK.slnx
 ```
 
 A successful run **must report a non-zero test count**: a run that discovers no tests is not a passing run. The `--configuration Release` switch builds and tests the same way; continuous integration validates both configurations.
+
+On pull requests, continuous integration leaves out the tests marked `[TestCategory("Slow")]`: those that take longer than about 200 ms, such as the tests that start a client and a server per child process. It runs them on `main`, in their own step. The Linux job gives a warning for each test outside that category that takes over a second in both the Debug and the Release run, and its summary lists those over 200 ms in both. To run them locally, use `dotnet test RDCore.SDK.slnx --filter TestCategory=Slow`.
 
 
 **V I V A T 🤝 C U C U M I S** ™

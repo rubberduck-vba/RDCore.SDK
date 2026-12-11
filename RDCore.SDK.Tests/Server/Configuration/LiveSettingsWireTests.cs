@@ -17,6 +17,7 @@ namespace RDCore.Tests.Server.Configuration;
 /// (<c>workspace/didChangeConfiguration</c>) - over the wire, as a platform's components do.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class LiveSettingsWireTests
 {
     [TestMethod]

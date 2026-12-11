@@ -21,6 +21,7 @@ namespace RDCore.Tests.Client;
 /// server that serves the platform's methods as the language server does: with OmniSharp, its Newtonsoft serializer, and the SDK's request wrappers.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class RDCorePlatformClientWireTests
 {
     // strings Newtonsoft would read as dates and write back otherwise: in the offset of the machine, and without the fraction.

@@ -119,6 +119,7 @@ public sealed class ExecutionPolicySettingsTests
 
     [TestMethod]
     [DynamicData(nameof(PolicyAndAuditSettings))]
+    [TestCategory("Slow")]
     public void APolicyOrAuditSetting_IsThePlatforms_AndAUserSetsNoneOfThem(string key)
     {
         Assert.IsTrue(SettingsSchema.Platform.TryFind(key, out var setting));
@@ -132,6 +133,7 @@ public sealed class ExecutionPolicySettingsTests
     // the sandbox an administrator sets: what the platform's file says, or the default where it says nothing, whatever a component's own file, an
     // environment variable or the command line says.
     [TestMethod]
+    [TestCategory("Slow")]
     public void ThePlatformsFile_SetsThePolicyAndTheAuditLog_AndNothingElseChangesThem()
     {
         var folder = Path.Combine(Path.GetTempPath(), "RDCore", $"execution-policy-settings-{Guid.NewGuid():N}");
@@ -180,6 +182,7 @@ public sealed class ExecutionPolicySettingsTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public void AWorkspaceThatSetsThePolicyOrTheAuditLog_IsRefused()
     {
         var fileSystem = new MockFileSystem();

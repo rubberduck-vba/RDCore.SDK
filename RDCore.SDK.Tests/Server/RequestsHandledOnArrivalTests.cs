@@ -18,6 +18,7 @@ namespace RDCore.Tests.Server;
 /// ends could not be stopped.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class RequestsHandledOnArrivalTests
 {
     private static readonly TimeSpan Hung = TimeSpan.FromMinutes(1);

@@ -82,6 +82,7 @@ public sealed class ServerConnectionTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task AServerThatExits_ReportsNoUnhandledException()
     {
         var reported = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -182,6 +183,7 @@ public sealed class ServerConnectionTests
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task ARequestHeldUntilTheClientIsInitialized_IsNotWarnedOf()
     {
         var logged = new ConcurrentQueue<(string Category, LogLevel Level, string Message)>();

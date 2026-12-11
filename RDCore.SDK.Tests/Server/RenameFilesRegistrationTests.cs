@@ -18,6 +18,7 @@ namespace RDCore.Tests.Server;
 /// VS Code's client throws on the missing <c>filters</c> and drops every registration after them in the same request, completion among them.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class RenameFilesRegistrationTests
 {
     private sealed class DidRename : IJsonRpcNotificationHandler<DidRenameWorkspaceFilesParams>

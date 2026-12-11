@@ -94,6 +94,7 @@ public sealed class FormattingTabSizeTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public void TheChangesOfTheSettings_AreToldInTheOrderTheyWereMade_AndNeverAtOnce()
     {
         var options = new SdkAppOptions();
@@ -169,6 +170,7 @@ public sealed class FormattingTabSizeTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AListenerThatThrows_DoesNotKeepTheOthersFromBeingTold_NorStrandTheChangesBehindIt()
     {
         var options = new SdkAppOptions();
@@ -214,6 +216,7 @@ public sealed class FormattingTabSizeTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AChange_IsToldOnceItsCallCompletes_WhicheverThreadTellsIt()
     {
         var options = new SdkAppOptions();
@@ -559,6 +562,7 @@ public sealed class FormattingTabSizeTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AServer_AsksForTheEditorsTabSize_WithTheLiveSettings_AndFollowsItWhenItChanges()
     {
         await using var wire = new Wire();
@@ -587,6 +591,7 @@ public sealed class FormattingTabSizeTests
     // says whether it registers for the notification dynamically, and a client that declares no such thing still says its configuration changed.
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AClientThatAnswersWorkspaceConfiguration_ButDeclaresNoDidChangeConfiguration_IsAskedAndFollowed()
     {
         await using var wire = new Wire(declaresDidChangeConfiguration: false);
@@ -603,6 +608,7 @@ public sealed class FormattingTabSizeTests
     // workspace.configuration declared false is a client that is not asked: OmniSharp reads it as a capability declared, whose value is false.
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AClientThatDeclaresWorkspaceConfigurationFalse_IsNotAsked()
     {
         await using var client = new RawClient(new JObject { ["workspace"] = new JObject { ["configuration"] = false } });
@@ -614,6 +620,7 @@ public sealed class FormattingTabSizeTests
     // a client that is not asked, but says its settings changed - in the settings it pushes - is not asked for its editor's tab size either.
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AClientThatDeclaresWorkspaceConfigurationFalse_IsNotAskedForTheEditorsTabSize()
     {
         await using var client = new RawClient(new JObject { ["workspace"] = new JObject { ["configuration"] = false, ["didChangeConfiguration"] = new JObject() } });
@@ -638,6 +645,7 @@ public sealed class FormattingTabSizeTests
     [Timeout(60_000, CooperativeCancellation = true)]
     [DataRow(false, DisplayName = "answered with nothing")]
     [DataRow(true, DisplayName = "answered with an error")]
+    [TestCategory("Slow")]
     public async Task AClientThatDeclaresWorkspaceConfigurationFalse_KeepsWhatItPushedAsItStarts_WhateverItAnswers(bool withAnError)
     {
         await using var client = new RawClient(new JObject { ["workspace"] = new JObject { ["configuration"] = false, ["didChangeConfiguration"] = new JObject() } }, holdsWhatItIsAsked: true, holdsTheStart: true);
@@ -913,6 +921,7 @@ public sealed class FormattingTabSizeTests
     // answer for the section.
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AClientThatAnswersWorkspaceConfiguration_AndPushesAnObject_IsAskedAgain()
     {
         await using var wire = new Wire(declaresDidChangeConfiguration: false);
@@ -928,6 +937,7 @@ public sealed class FormattingTabSizeTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task OfTwoChangesThatOverlap_TheNewerHasTheLastWord()
     {
         // the follower follows only the test's two changes. A server pulls its configuration more than once as it starts: OmniSharp pulls it once it is
@@ -964,6 +974,7 @@ public sealed class FormattingTabSizeTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task OfTwoChangesTheClientSays_TheNewerHasTheLastWord_WhateverOrderTheyAreAnswered()
     {
         await using var wire = new Wire();
@@ -1004,6 +1015,7 @@ public sealed class FormattingTabSizeTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AnErrorAnswer_ForTheEditorsTabSize_IsNoTabSize_AndTheRestOfTheSettingsAreStillSet()
     {
         await using var wire = new Wire();
@@ -1022,6 +1034,7 @@ public sealed class FormattingTabSizeTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AFollowerThatIsDisposed_WhileTheEditorIsAsked_SetsNothing()
     {
         await using var wire = new Wire();

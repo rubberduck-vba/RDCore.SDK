@@ -93,6 +93,7 @@ public sealed class ServerErrorAnswersTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task AHandlerThatThrows_IsAnsweredInternalError_OnOneLine_AndTheServersLogHasTheWholeOfIt()
     {
         var log = new RecordingLogger();
@@ -108,6 +109,7 @@ public sealed class ServerErrorAnswersTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
+    [TestCategory("Slow")]
     public async Task ARefusal_IsAnsweredAsTheHandlerThrewIt_AndIsNoError()
     {
         var log = new RecordingLogger();

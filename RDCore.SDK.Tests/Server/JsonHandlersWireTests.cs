@@ -19,6 +19,7 @@ namespace RDCore.Tests.Server;
 /// waits, and notifications are handled in the order they were sent.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class JsonHandlersWireTests
 {
     // a cap on a hang, not a budget: each wait is on the event itself, which a loaded machine gives as late as it does.
