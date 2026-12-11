@@ -175,7 +175,7 @@ public class RDCoreServerProcess(
         var arguments = ServerArguments(
             Environment.ProcessId, pipeName, workspace, trace, verbose, Options.Value.Workspace.Language, Options.Value.Workspace.Defines,
             Options.Value.Workspace.FileLevelStatements);
-        var info = CreateProcessStartInfo(fullPath, arguments);
+        var info = CreateProcessStartInfo(fullPath, arguments, mode);
 
         // the child is told the root this process resolved, so it never derives one again from its own folder: an extension is two folders below the root.
         info.Environment[RDCoreLanguageServerLaunch.PlatformRootEnvironmentVariable] = PlatformEnvironment.Root;
@@ -300,10 +300,11 @@ public class RDCoreServerProcess(
         }
     }
 
-    private ProcessStartInfo CreateProcessStartInfo(string validPath, string args)
+    // the start of a child process in the given mode: its environment is this process's, with dynamic PGO as the mode wants it (DynamicPgoFor).
+    internal ProcessStartInfo CreateProcessStartInfo(string validPath, string args, string? mode)
     {
         var capture = Options.Value.Server.CaptureChildOutput;
-        return new()
+        var info = new ProcessStartInfo
         {
             FileName = validPath,
             WorkingDirectory = FileSystem.Path.GetDirectoryName(validPath),
@@ -315,5 +316,38 @@ public class RDCoreServerProcess(
             RedirectStandardOutput = capture,
             RedirectStandardError = capture,
         };
+        DynamicPgoFor(info.Environment, mode);
+        return info;
+    }
+
+    // the runtime setting that turns dynamic PGO on (1) or off (0) for a .NET process; COMPlus_TieredPGO is its older name.
+    internal const string TieredPgoEnvironmentVariable = "DOTNET_TieredPGO";
+
+    // says that the TieredPGO value in an environment is the platform's, set by DynamicPgoFor, and not the user's.
+    internal const string PlatformTieredPgoEnvironmentVariable = "RDCORE_TIEREDPGO";
+
+    // dynamic PGO recompiles a process's hot code at tier 1, instrumented first, on the runtime's own threads. That buys speed for code that runs long, but a
+    // server of the platform spends its first seconds starting, and there the recompilation of its start-up code is the largest CPU cost: on two cores, first
+    // diagnostics came seconds later with it on. So a server (no mode) starts with it off, and so do the servers it starts. The environment host and the
+    // external host run a program's code for as long as it runs, and keep it on: they drop the platform's value they would inherit. A value the user set is
+    // kept as it is.
+    internal static void DynamicPgoFor(IDictionary<string, string?> environment, string? mode)
+    {
+        var platforms = environment.ContainsKey(PlatformTieredPgoEnvironmentVariable);
+        if (!platforms && (environment.ContainsKey(TieredPgoEnvironmentVariable) || environment.ContainsKey("COMPlus_TieredPGO")))
+        {
+            return;
+        }
+
+        if (mode is null)
+        {
+            environment[TieredPgoEnvironmentVariable] = "0";
+            environment[PlatformTieredPgoEnvironmentVariable] = "1";
+        }
+        else
+        {
+            environment.Remove(TieredPgoEnvironmentVariable);
+            environment.Remove(PlatformTieredPgoEnvironmentVariable);
+        }
     }
 }
