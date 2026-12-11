@@ -279,7 +279,7 @@ public sealed class CallChannelTests
         await ends.Calling.Closed.WaitAsync(Patience);
     }
 
-    // the obsolete one-stream constructor, kept for one release: over a duplex pipe opened for asynchronous I/O, as its users open it, a call is answered
+    // the obsolete one-stream constructor: over a duplex pipe opened for asynchronous I/O, as its users open it, a call is answered
     // and closing one end closes the other.
     [TestMethod]
     [Timeout(5_000)]
