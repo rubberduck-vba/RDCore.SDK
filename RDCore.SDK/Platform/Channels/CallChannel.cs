@@ -83,7 +83,7 @@ public sealed class CallChannel : IDisposable
     private bool _started;
 
     // the handlers, looked up by the characters of a name: a call frame's name finds its handler without a string of its own.
-    private Dictionary<string, Handler>.AlternateLookup<ReadOnlySpan<char>> _methods;
+    private readonly Dictionary<string, Handler>.AlternateLookup<ReadOnlySpan<char>> _methods;
     private long _lastCall;
     private int _disposed;
 
@@ -220,6 +220,7 @@ public sealed class CallChannel : IDisposable
         _input = input;
         _output = output;
         _primes = !OperatingSystem.IsWindows() && output is PipeStream;
+        _methods = _handlers.GetAlternateLookup<ReadOnlySpan<char>>();
 
         // a frame is read as one read of what has arrived, rather than one for its length and another for the rest: each read of a pipe costs a wait of its own.
         _reading = new BufferedStream(input, 64 * 1024);
@@ -246,7 +247,9 @@ public sealed class CallChannel : IDisposable
             throw new InvalidOperationException("The methods of a channel are registered before it starts.");
         }
 
-        _handlers[method] = new Handler<TCall, TAnswer>(handler);
+        // the frame is taken once the handler has answered: a handler that calls the other end writes that call's frame first.
+        _handlers[method] = (number, payload) =>
+            FrameWriter.Of(AnswerFrame, number, string.Empty, handler(JsonSerializer.Deserialize<TCall>(payload, Json)!));
     }
 
     /// <summary>
@@ -255,7 +258,6 @@ public sealed class CallChannel : IDisposable
     public void Start()
     {
         _started = true;
-        _methods = _handlers.GetAlternateLookup<ReadOnlySpan<char>>();
         Read();
     }
 
@@ -512,7 +514,7 @@ public sealed class CallChannel : IDisposable
         FrameWriter answer;
         try
         {
-            answer = handler?.Answer(number, payload.Span)
+            answer = handler?.Invoke(number, payload.Span)
                 ?? throw new CallChannelException(string.Format(System.Globalization.CultureInfo.CurrentCulture, Exceptions.CallChannel_NoSuchMethod, method));
         }
         catch (Exception exception)
@@ -660,17 +662,7 @@ public sealed class CallChannel : IDisposable
     }
 
     // what answers the calls of a method: it reads a call, runs the handler, and writes the answer as a frame.
-    private abstract class Handler
-    {
-        public abstract FrameWriter Answer(long number, ReadOnlySpan<byte> payload);
-    }
-
-    // the frame is taken once the handler has answered: a handler that calls the other end writes that call's frame first.
-    private sealed class Handler<TCall, TAnswer>(Func<TCall, TAnswer> handler) : Handler
-    {
-        public override FrameWriter Answer(long number, ReadOnlySpan<byte> payload) =>
-            FrameWriter.Of(AnswerFrame, number, string.Empty, handler(JsonSerializer.Deserialize<TCall>(payload, Json)!));
-    }
+    private delegate FrameWriter Handler(long number, ReadOnlySpan<byte> payload);
 
     // A frame being written: [length][kind][number][method length][method][payload], the length counting everything after itself, and set once the
     // payload is in. A thread keeps its frame for the next one it writes, buffer and all, unless the buffer grew past a slice: a frame that long is rare,
@@ -685,7 +677,7 @@ public sealed class CallChannel : IDisposable
 
         private FrameWriter()
         {
-            _json = new Utf8JsonWriter(_buffer, new JsonWriterOptions { Encoder = Json.Encoder, Indented = Json.WriteIndented });
+            _json = new Utf8JsonWriter(_buffer);
         }
 
         // the frame, its length set.
