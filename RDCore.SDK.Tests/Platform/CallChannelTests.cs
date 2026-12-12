@@ -269,6 +269,7 @@ public sealed class CallChannelTests
     // pool thread ran anything after the blocking ones. Nothing waits for it. Every work item is released, and the pool's limits restored, however the
     // test ends.
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task AnAnswerLongerThanThePipeHolds_CompletesWhileThePoolIsStarved()
     {
         using var ends = await Ends.ConnectAsync();
