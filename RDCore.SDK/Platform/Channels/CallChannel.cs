@@ -349,7 +349,7 @@ public sealed class CallChannel : IDisposable
     }
 
     // On Linux and macOS, a pipe is a socket, opened blocking, and a synchronous write that waits for the other end to read waits in the system: on
-    // macOS, disposing the pipe ends neither the write nor the disposal itself until the other end reads or goes. The pipe's asynchronous write sets its
+    // macOS, neither the write nor the pipe's disposal ends until the other end reads or goes. The pipe's asynchronous write sets its
     // socket non-blocking the first time, and a write that has to wait then waits in .NET, which disposing the pipe ends: it fails, with an
     // OperationCanceledException. A write that does not wait completes at once, as the synchronous write does.
     private void WriteSlice(ReadOnlyMemory<byte> slice)
