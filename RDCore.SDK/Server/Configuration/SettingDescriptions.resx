@@ -241,6 +241,12 @@
   <data name="Environment_ExecutionPolicy_LibraryImports_Audit" xml:space="preserve">
     <value>Whether the audit log records a call to a procedure a Declare statement imports from a native library: None, Refused (when the mode refuses it) or All. None by default. Only the platform's settings file sets it.</value>
   </data>
+  <data name="Environment_ExecutionPolicy_LibraryImports_TrustedLibraries" xml:space="preserve">
+    <value>The native libraries whose procedures run in the process that calls them, without a host of their own, by file name (mylib): much faster, but a crash in one of them ends the run. A built program trusts a library only where the policy it was built with and the policy where it runs both trust it. Empty by default. Only the platform's settings file sets it.</value>
+  </data>
+  <data name="Environment_ExecutionPolicy_LibraryImports_UntrustedFunctions" xml:space="preserve">
+    <value>The procedures of trusted libraries that keep a host of their own, by library!Function; a library alone withdraws the trust from all of its procedures. Empty by default. Only the platform's settings file sets it.</value>
+  </data>
   <data name="Environment_ExecutionPolicy_Automation_Mode" xml:space="preserve">
     <value>What the execution policy does with a call that creates or uses an object of an automation server (New of a referenced COM library, CreateObject, GetObject), a host application's among them: Allow makes it, Block raises run-time error 70, which a handler can trap, and Halt stops the program. Allow by default. Only the platform's settings file sets it.</value>
   </data>
