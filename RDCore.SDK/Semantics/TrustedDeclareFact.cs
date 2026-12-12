@@ -18,14 +18,14 @@ public enum TrustedDeclareHostReason
     GivesAnAddress,
 
     /// <summary>
-    /// The project also declares a library the settings don't trust, or a function of a trusted one whose trust they withdraw: a handle one library gives
+    /// The project also declares a library the settings do not trust, or a function of a trusted one whose trust they withdraw: a handle one library gives
     /// out is valid only in the process that loaded it, and the program may give it to another library.
     /// </summary>
     UntrustedLibraryDeclared,
 }
 
 /// <summary>
-/// A <c>Declare</c> of a library the execution policy trusts that the program's calls make in the external host all the same, and why, as the host that
+/// A <c>Declare</c> of a library the execution policy trusts whose calls the program makes in the external host all the same, and why, as the host that
 /// loads the module reads the project and its policy.
 /// </summary>
 /// <param name="Declare">The address of the <c>Declare</c> statement's procedure.</param>
@@ -33,7 +33,7 @@ public enum TrustedDeclareHostReason
 /// <param name="Reason">Why its calls are made in the external host.</param>
 /// <param name="Detail">
 /// What the reason names: the function that gives an address (<c>VarPtr</c>, <c>AddressOf</c>, <c>LSet</c>) for
-/// <see cref="TrustedDeclareHostReason.GivesAnAddress"/>, what the settings don't trust for <see cref="TrustedDeclareHostReason.UntrustedLibraryDeclared"/>;
+/// <see cref="TrustedDeclareHostReason.GivesAnAddress"/>, what the settings do not trust for <see cref="TrustedDeclareHostReason.UntrustedLibraryDeclared"/>;
 /// <see langword="null"/> for <see cref="TrustedDeclareHostReason.OtherBitness"/>.
 /// </param>
 public sealed record class TrustedDeclareFact(Uri Declare, string Library, TrustedDeclareHostReason Reason, string? Detail = null);
