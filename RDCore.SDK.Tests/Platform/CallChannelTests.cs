@@ -186,6 +186,50 @@ public sealed class CallChannelTests
         StringAssert.Contains(failure.Message, "nothing");
     }
 
+    // a name is read from the frame as UTF-8, whatever its length or its characters.
+    [TestMethod]
+    [Timeout(5_000)]
+    [DataRow("square")]
+    [DataRow("carré²")]
+    [DataRow(200)]
+    public async Task AMethodOfAnyName_IsAnsweredByItsHandler_AndAMissingOneIsNamedInItsFailure(object name)
+    {
+        var method = name as string ?? new string('m', (int)name);
+        using var ends = await Ends.ConnectAsync();
+        ends.Serving.Handle<int, int>(method, value => value * value);
+        ends.Start();
+
+        Assert.AreEqual(9, ends.Calling.Call<int, int>(method, 3));
+        var failure = Assert.ThrowsExactly<CallChannelException>(() => ends.Calling.Call<int, int>(method + "é", 3));
+        StringAssert.Contains(failure.Message, method + "é");
+    }
+
+    private sealed class Loop
+    {
+        public Loop? Next { get; set; }
+    }
+
+    // what a handler answers is written as JSON once the handler returns: an answer that cannot be written is the caller's failure, as what a handler
+    // throws is, and the channel goes on.
+    [TestMethod]
+    [Timeout(5_000)]
+    public async Task AnAnswerThatCannotBeWrittenAsJson_IsTheCallersFailure_AndTheChannelGoesOn()
+    {
+        using var ends = await Ends.ConnectAsync();
+        ends.Serving.Handle<int, Loop>("loop", _ =>
+        {
+            var loop = new Loop();
+            loop.Next = loop;
+            return loop;
+        });
+        ends.Serving.Handle<int, int>("square", value => value * value);
+        ends.Start();
+
+        _ = Assert.ThrowsExactly<CallChannelException>(() => ends.Calling.Call<int, Loop>("loop", 0));
+
+        Assert.AreEqual(16, ends.Calling.Call<int, int>("square", 4));
+    }
+
     // what an event of a server is: a call is being answered, and its handler calls the end that made it - which answers while it waits for its own answer.
     [TestMethod]
     [Timeout(5_000)]
@@ -199,6 +243,49 @@ public sealed class CallChannelTests
         var answer = await OnAThreadOfItsOwn(() => ends.Calling.Call<int, int>("outer", 4)).WaitAsync(Patience);
 
         Assert.AreEqual(41, answer);
+    }
+
+    // calls made from a starved pool: more work items than it may have threads, each making a call it awaits, then one it waits for, then, once it has
+    // yielded, another it awaits, so that the calls of several work items take turns on one thread. Each gets its own answer, its own length and text: what
+    // a thread keeps for its next call, the frame it writes and the waiter it waits in, is never held across an await. The ends start first, since a
+    // listening end accepts its connection on the pool, and the pool's limits are restored however the test ends.
+    [TestMethod]
+    [Timeout(5_000)]
+    public async Task CallsFromAStarvedPool_TakingTurnsOnItsThreads_EachGetTheirOwnAnswer()
+    {
+        using var ends = await Ends.ConnectAsync();
+        ends.Serving.Handle<string, string>("echo", text => text);
+        ends.Start();
+
+        var workItems = 4 * Environment.ProcessorCount;
+        string[][] answers;
+        ThreadPool.GetMinThreads(out var minWorkers, out var minIo);
+        ThreadPool.GetMaxThreads(out var maxWorkers, out var maxIo);
+        try
+        {
+            Assert.IsTrue(ThreadPool.SetMinThreads(1, minIo));
+            Assert.IsTrue(ThreadPool.SetMaxThreads(Environment.ProcessorCount, maxIo));
+            answers = await Task.WhenAll(Enumerable.Range(0, workItems).Select(item => Task.Run(async () =>
+            {
+                var mine = new string((char)('a' + (item % 26)), 1 + item);
+                var first = await ends.Calling.CallAsync<string, string>("echo", mine + "1");
+                var second = ends.Calling.Call<string, string>("echo", mine + "2");
+                await Task.Yield();
+                var third = await ends.Calling.CallAsync<string, string>("echo", mine + "3");
+                return new[] { first, second, third };
+            }))).WaitAsync(Patience);
+        }
+        finally
+        {
+            _ = ThreadPool.SetMaxThreads(maxWorkers, maxIo);
+            _ = ThreadPool.SetMinThreads(minWorkers, minIo);
+        }
+
+        for (var item = 0; item < workItems; item++)
+        {
+            var mine = new string((char)('a' + (item % 26)), 1 + item);
+            CollectionAssert.AreEqual(new[] { mine + "1", mine + "2", mine + "3" }, answers[item], $"work item {item}");
+        }
     }
 
     [TestMethod]
