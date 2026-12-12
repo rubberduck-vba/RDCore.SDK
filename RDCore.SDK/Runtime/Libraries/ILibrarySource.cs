@@ -109,7 +109,7 @@ public interface ILibrarySource
 
     /// <summary>
     /// Gets the descriptions of the libraries of a name that may have a class of a programmatic identifier: those <see cref="DescriptionsOf(string)"/> gives,
-    /// less the ones the source can tell have no such class without reading them. Whether a description has the class is still
+    /// less the ones the source can tell have no such class without reading them. Whether a description has the class is
     /// <see cref="ProgIds.Matches"/>'s to say; this only spares reading the ones that cannot.
     /// </summary>
     /// <param name="name">The name of the libraries.</param>
@@ -205,7 +205,9 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
     /// <exception cref="InvalidDataException">A file that may have the class cannot be read.</exception>
     bool ILibrarySource.TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
     {
-        string[] files = string.IsNullOrWhiteSpace(name) ? [] : [.. Files().Where(path => string.Equals(LibraryNameOf(path), name, StringComparison.OrdinalIgnoreCase))];
+        string[] files = string.IsNullOrWhiteSpace(name)
+            ? []
+            : [.. Files().Where(path => string.Equals(LibraryNameOf(path), name, StringComparison.OrdinalIgnoreCase))];
         // lowered only when it is ASCII: lowering maps a character outside ASCII to an ASCII one (the Kelvin sign to 'k'), which its file does not write.
         var identifier = progId.All(char.IsAscii) ? progId.ToLowerInvariant() : progId;
         candidates = [.. files.Where(file => MayHave(file, identifier)).Select(file => Read(file, name))];
@@ -231,12 +233,13 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
 
     // a file may have a class of the identifier unless its text cannot hold the identifier: a class's identifier is a JSON string in the file, and one that
     // matches starts with the identifier the code writes (ProgIds.Matches), so its bytes are in the file, ignoring the case of ASCII letters, or one of its
-    // characters is written as an escape (A). An identifier of other characters than ASCII letters, digits, '.', '_' and '-' is not scanned for: a
+    // characters is written as an escape (\uXXXX). An identifier of other characters than ASCII letters, digits, '.', '_' and '-' is not scanned for: a
     // JSON short escape (\/) could write one; nor is one longer than a programmatic identifier is (a COM one is 39 characters at most). A file already read is
     // not scanned: its description says.
     private bool MayHave(string file, string identifier)
     {
-        if (identifier.Length is 0 or > MaxScannedLength || !identifier.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-'))
+        if (identifier.Length is 0 or > MaxScannedLength
+            || !identifier.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-'))
         {
             return true;
         }

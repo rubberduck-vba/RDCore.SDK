@@ -7,7 +7,7 @@ namespace RDCore.Tests.Runtime.Libraries;
 /// <summary>
 /// A folder of description files looks a programmatic identifier up (<see cref="ILibrarySource.TryGetByProgId"/>) reading only the files whose text may
 /// hold it (<see cref="ILibrarySource.TryGetCandidates"/>): a file that cannot is not read, which shows when it is one that cannot be read, and a
-/// class <see cref="ProgIds.Matches"/> finds is found still, however the file writes its identifier.
+/// class <see cref="ProgIds.Matches"/> finds is found, however the file writes its identifier.
 /// </summary>
 [TestClass]
 public sealed class ProgIdScanTests
@@ -16,7 +16,8 @@ public sealed class ProgIdScanTests
     private static readonly DateTime Written = new(2026, 12, 12, 5, 0, 0, DateTimeKind.Utc);
 
     private static string Library(string name, string className, string progIdAsWritten) => $$"""
-        { "formatVersion": {{LibraryJson.CurrentFormatVersion}}, "name": "{{name}}", "classes": [ { "name": "{{className}}", "progId": "{{progIdAsWritten}}" } ] }
+        { "formatVersion": {{LibraryJson.CurrentFormatVersion}}, "name": "{{name}}",
+          "classes": [ { "name": "{{className}}", "progId": "{{progIdAsWritten}}" } ] }
         """;
 
     private static (MockFileSystem Files, DirectoryLibrarySource Source) Folder(params (string File, string Text)[] files)
@@ -94,7 +95,7 @@ public sealed class ProgIdScanTests
         var (files, source) = Folder(("Jet.json", Library("Jet", "Workbench", "DAO.Workbench.120")));
         Assert.IsFalse(((ILibrarySource)source).TryGetByProgId("DAO.Workspace", out _, out _));
 
-        // the same length and write time, and now the identifier: a file scanned again would be read, and have the class.
+        // the same length and write time, holding the identifier: a file scanned again would be read, and have the class.
         Write(files, "Jet.json", Library("Jet", "Workspace", "DAO.Workspace.120"), Written);
         Assert.IsFalse(((ILibrarySource)source).TryGetByProgId("DAO.Workspace", out _, out _));
 
@@ -103,7 +104,7 @@ public sealed class ProgIdScanTests
     }
 
     [TestMethod]
-    public void ALibraryOfTheFirstSourceWithoutTheClass_StillHidesTheLibraryOfTheNameInALaterSource()
+    public void ALibraryOfTheFirstSourceWithoutTheClass_HidesTheLibraryOfTheNameInALaterSource()
     {
         // both sources have a library "Lib"; the first one's cannot have Lib.Thing, the later one's has it, and is not asked, as it is not for DescriptionsOf.
         var (_, first) = Folder(("Lib.json", Library("Lib", "Other", "Lib.Other")));
