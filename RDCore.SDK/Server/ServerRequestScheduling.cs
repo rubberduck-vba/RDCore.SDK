@@ -31,6 +31,10 @@ public static class ServerRequestScheduling
     /// <para>
     /// Nor is a request given up on because it runs long: it is answered whatever it takes (<see cref="WithNoRequestBudget{T}"/>).
     /// </para>
+    /// <para>
+    /// A request whose handler is added with no options is handled one at a time, in the order the requests arrive, so a client may send a run of them
+    /// without waiting for each answer.
+    /// </para>
     /// </remarks>
     /// <param name="options">The server's options.</param>
     /// <returns>The same options.</returns>
