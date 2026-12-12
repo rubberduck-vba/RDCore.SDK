@@ -679,6 +679,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// never assigned holds an inert binding. An element held as bytes (<see cref="ElementEncoding"/>) is given a new cell each time, which reads
     /// and writes the element's bytes.
     /// </remarks>
+    /// <param name="subscripts">One subscript for each dimension of the array, in declaration order.</param>
     public IBindingHandle? GetElementHandle(params int[] subscripts)
     {
         var index = LinearIndex(subscripts);
