@@ -311,4 +311,126 @@ public sealed class ExecutionPolicyRulesTests
         Assert.AreEqual(ExecutionRule.PassThrough, policy.RuleFor(ExecutionCategory.LibraryImports, Import("kernel32", "Sleep")));
         Assert.IsTrue(Bound("{}").Policy.IsPassThrough);
     }
+
+    // a library is trusted by its file name, however the Declare writes it; a grant restricts nothing, so the policy still needs nothing done for a call.
+    [TestMethod]
+    public void ALibraryTheSettingsTrust_IsTrusted_ByItsFileName_AndNoOtherIs()
+    {
+        var (policy, issues) = Bound("""{ "LibraryImports": { "TrustedLibraries": [ "C:/Tools/MyLib.DLL" ] } }""");
+
+        Assert.IsEmpty(issues);
+        Assert.IsTrue(policy.Trusts(Import(@"mylib", "Add")));
+        Assert.IsTrue(policy.Trusts(Import(@"D:\Other\MYLIB.dll", "Add")));
+        Assert.IsFalse(policy.Trusts(Import("kernel32", "Sleep")));
+        Assert.IsFalse(ExecutionPolicy.Default.Trusts(Import("mylib", "Add")), "nothing is trusted unless the settings say so");
+        Assert.IsTrue(policy.IsPassThrough, "a grant is no rule");
+    }
+
+    [TestMethod]
+    [DataRow("mylib!Danger", "Danger", false, DisplayName = "the function withdrawn")]
+    [DataRow("mylib!Danger", "Add", true, DisplayName = "another function of the library")]
+    [DataRow("mylib", "Add", false, DisplayName = "the library withdrawn, every function of it")]
+    [DataRow("kernel32!Danger", "Danger", true, DisplayName = "the same name in another library")]
+    public void AWithdrawal_TakesTheTrust_FromWhatItNames(string withdrawn, string entryPoint, bool trusted)
+    {
+        var (policy, issues) = Bound($$"""
+            { "LibraryImports": { "TrustedLibraries": [ "mylib" ], "UntrustedFunctions": [ "{{withdrawn}}" ] } }
+            """);
+
+        Assert.IsEmpty(issues);
+        Assert.AreEqual(trusted, policy.Trusts(Import("mylib", entryPoint)));
+        Assert.AreEqual(trusted, policy.Trusts(Import("mylib", "Alias", alias: entryPoint)), "a Declare is matched by the entry point it calls");
+    }
+
+    // a built program runs under the stricter of the policy it was built with and the policy where it runs: neither can grant what the other doesn't.
+    [TestMethod]
+    public void TheStricterOfTwoPolicies_TrustsWhatBothTrust_AndWithdrawsWhatEitherWithdraws()
+    {
+        var (built, _) = Bound("""{ "LibraryImports": { "TrustedLibraries": [ "a", "b" ], "UntrustedFunctions": [ "b!f" ] } }""");
+        var (host, _) = Bound("""{ "LibraryImports": { "TrustedLibraries": [ "b", "c" ], "UntrustedFunctions": [ "b!g" ] } }""");
+
+        foreach (var (stricter, order) in new[] { (built.Stricter(host), "built, then host"), (host.Stricter(built), "host, then built") })
+        {
+            Assert.IsTrue(stricter.Trusts(Import("b", "h")), order);
+            Assert.IsFalse(stricter.Trusts(Import("a", "h")), order);
+            Assert.IsFalse(stricter.Trusts(Import("c", "h")), order);
+            Assert.IsFalse(stricter.Trusts(Import("b", "f")), order);
+            Assert.IsFalse(stricter.Trusts(Import("b", "g")), order);
+        }
+    }
+
+    // a policy with grants and no rules is pass-through, which Stricter has a shortcut for: the shortcut still combines the grants.
+    [TestMethod]
+    public void TheStricterOfAPolicy_AndOneThatTrustsNothing_TrustsNothing()
+    {
+        var (trusting, _) = Bound("""{ "LibraryImports": { "TrustedLibraries": [ "mylib" ] } }""");
+        var (ruled, _) = Bound("""{ "Registry": { "Mode": "Block" } }""");
+        Assert.IsTrue(trusting.IsPassThrough && ExecutionPolicy.Default.IsPassThrough && !ruled.IsPassThrough, "the premise: which policies are pass-through");
+
+        Assert.IsFalse(trusting.Stricter(ExecutionPolicy.Default).Trusts(Import("mylib", "Add")));
+        Assert.IsFalse(ExecutionPolicy.Default.Stricter(trusting).Trusts(Import("mylib", "Add")));
+        Assert.IsFalse(trusting.Stricter(ruled).Trusts(Import("mylib", "Add")));
+        Assert.IsFalse(ruled.Stricter(trusting).Trusts(Import("mylib", "Add")));
+        Assert.AreSame(trusting, trusting.Stricter(trusting), "a policy made no stricter is itself");
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "the platform's JSON, which a built program's image is written with")]
+    [DataRow(true, DisplayName = "System.Text.Json's defaults")]
+    public void TheGrants_AreTheSame_AfterThePolicyIsSerialized(bool defaults)
+    {
+        var (policy, _) = Bound("""{ "LibraryImports": { "TrustedLibraries": [ "mylib" ], "UntrustedFunctions": [ "mylib!Danger" ] } }""");
+
+        var read = defaults ? JsonSerializer.Deserialize<ExecutionPolicy>(JsonSerializer.Serialize(policy))!
+            : PlatformJson.Deserialize<ExecutionPolicy>(PlatformJson.Serialize(policy));
+
+        Assert.IsTrue(read.Trusts(Import("mylib", "Add")));
+        Assert.IsFalse(read.Trusts(Import("mylib", "Danger")));
+        Assert.IsFalse(JsonSerializer.Deserialize<ExecutionPolicy>("{}")!.Trusts(Import("mylib", "Add")), "an image written before grants existed has none");
+    }
+
+    [TestMethod]
+    public void ATrustedKey_ThatNamesAFunction_IsReported_AndIgnored()
+    {
+        var (policy, issues) = Bound("""{ "LibraryImports": { "TrustedLibraries": [ "mylib!Add" ] } }""");
+
+        var issue = issues.Single();
+        Assert.AreEqual((ExecutionPolicyIssueKind.TrustNeedsALibrary, "mylib!Add"), (issue.Kind, issue.Key));
+        StringAssert.Contains(issue.ToString(), "TrustedLibraries");
+        Assert.IsFalse(policy.Trusts(Import("mylib", "Add")));
+    }
+
+    [TestMethod]
+    [DataRow("TrustedLibraries", """[ "mylib", "!Add" ]""", "[]", DisplayName = "a trusted key")]
+    [DataRow("UntrustedFunctions", """[ "mylib" ]""", """[ "!Add" ]""", DisplayName = "a withdrawn key")]
+    public void AGrantsKey_ThatNamesNoLibrary_IsReported_AndIgnored(string list, string trusted, string untrusted)
+    {
+        var (policy, issues) = Bound($$"""{ "LibraryImports": { "TrustedLibraries": {{trusted}}, "UntrustedFunctions": {{untrusted}} } }""");
+
+        var issue = issues.Single();
+        Assert.AreEqual((ExecutionPolicyIssueKind.BadKey, "!Add", list), (issue.Kind, issue.Key, issue.List));
+        Assert.IsTrue(policy.Trusts(Import("mylib", "Add")));
+    }
+
+    // a library trusted where its calls are all refused: the grant is kept, since the rule may be the only thing to change, and reported.
+    [TestMethod]
+    [DataRow("""{ "Mode": "Block", "TrustedLibraries": [ "mylib" ] }""", DisplayName = "the category blocks")]
+    [DataRow("""{ "Rules": { "mylib": { "Mode": "Halt" } }, "TrustedLibraries": [ "mylib" ] }""", DisplayName = "the library's rule halts")]
+    public void ALibraryTrusted_WhoseCallsAreAllRefused_IsReported_AndKept(string section)
+    {
+        var (policy, issues) = Bound($$"""{ "LibraryImports": {{section}} }""");
+
+        var issue = issues.Single();
+        Assert.AreEqual((ExecutionPolicyIssueKind.TrustNeverUsed, "mylib"), (issue.Kind, issue.Key));
+        Assert.IsTrue(policy.Trusts(Import("mylib", "Add")));
+        Assert.AreNotEqual(ExecutionPolicyMode.Allow, policy.RuleFor(ExecutionCategory.LibraryImports, Import("mylib", "Add")).Mode);
+    }
+
+    [TestMethod]
+    public void ALibraryTrusted_WithOnlySomeFunctionsRefused_IsNotReported()
+    {
+        var (_, issues) = Bound("""{ "LibraryImports": { "Rules": { "mylib!Danger": { "Mode": "Block" } }, "TrustedLibraries": [ "mylib" ] } }""");
+
+        Assert.IsEmpty(issues);
+    }
 }

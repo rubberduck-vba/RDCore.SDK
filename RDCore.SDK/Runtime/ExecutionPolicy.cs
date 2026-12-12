@@ -251,6 +251,30 @@ public sealed record class ExecutionPolicy
     internal ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>> Rules { get; init; }
         = ImmutableDictionary<ExecutionCategory, ImmutableDictionary<string, ExecutionLibraryRules>>.Empty;
 
+    // the grants of LibraryImports, apart from its rules, which only restrict: the libraries trusted to run in the process that calls them, and the
+    // functions of them (library!function), or whole libraries, whose trust is withdrawn. Canonical keys, as the rules'; internal, and serialized all the
+    // same.
+    [JsonInclude]
+    internal ImmutableHashSet<string> TrustedLibraries { get; init; } = [];
+
+    [JsonInclude]
+    internal ImmutableHashSet<string> UntrustedFunctions { get; init; } = [];
+
+    /// <summary>
+    /// Whether a call of a procedure a <c>Declare</c> statement imports is trusted to run in the process that makes it, rather than in a host of its own:
+    /// its library is one the settings trust (<see cref="Server.Configuration.SdkLibraryImportsRuleOptions.TrustedLibraries"/>), and neither its function
+    /// nor its library is one whose trust the settings withdraw (<see cref="Server.Configuration.SdkLibraryImportsRuleOptions.UntrustedFunctions"/>).
+    /// </summary>
+    /// <remarks>
+    /// A grant is a permission, apart from the rules: it makes no call that the rules refuse, and <see cref="IsPassThrough"/> does not count it. Where it
+    /// runs the call is the host's to decide.
+    /// </remarks>
+    /// <param name="target">The call's target: its library and entry point (<see cref="ExecutionTarget.Of(Model.Symbols.Abstract.VBTypeMemberSymbol)"/>).</param>
+    /// <returns><see langword="true"/> when the call is trusted.</returns>
+    public bool Trusts(ExecutionTarget target)
+        => TrustedLibraries.Contains(target.Library) && !UntrustedFunctions.Contains(target.Library)
+        && (target.Member is null || !UntrustedFunctions.Contains(target.KeyIn(ExecutionCategory.LibraryImports)));
+
     /// <summary>
     /// Whether every rule, <see cref="FileIO"/>'s included, makes every call and records none, and no category has rules for its libraries or members
     /// (<see cref="HasRules"/>): the policy then needs nothing done for any call.
@@ -388,16 +412,28 @@ public sealed record class ExecutionPolicy
 
     /// <summary>
     /// The stricter of this policy and <paramref name="other"/>, rule by rule (<see cref="ExecutionRule.Stricter"/>), <see cref="FileIO"/>'s included: a
-    /// policy neither of them loosens, such as the one a built program runs under, from the policy it was built with and the policy where it runs.
+    /// policy neither of them loosens, such as the one a built program runs under, from the policy it was built with and the policy where it runs. It
+    /// trusts a library only where both trust it, and withdraws the trust either withdraws (<see cref="Trusts"/>): a policy with no grants trusts nothing.
     /// </summary>
     /// <param name="other">The other policy.</param>
-    /// <returns>The policy; this one when <paramref name="other"/> is <see cref="IsPassThrough"/>.</returns>
+    /// <returns>The policy; this one when <paramref name="other"/> is <see cref="IsPassThrough"/> and changes none of its grants.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="other"/> is <see langword="null"/>.</exception>
     public ExecutionPolicy Stricter(ExecutionPolicy other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return other.IsPassThrough ? this : new()
+        var trusted = Common(TrustedLibraries, other.TrustedLibraries);
+        var untrusted = Either(UntrustedFunctions, other.UntrustedFunctions);
+        if (other.IsPassThrough)
         {
+            return ReferenceEquals(trusted, TrustedLibraries) && ReferenceEquals(untrusted, UntrustedFunctions)
+                ? this
+                : this with { TrustedLibraries = trusted, UntrustedFunctions = untrusted };
+        }
+
+        return new()
+        {
+            TrustedLibraries = trusted,
+            UntrustedFunctions = untrusted,
             LibraryImports = LibraryImports.Stricter(other.LibraryImports),
             Automation = Automation.Stricter(other.Automation),
             ProcessLaunch = ProcessLaunch.Stricter(other.ProcessLaunch),
@@ -410,6 +446,14 @@ public sealed record class ExecutionPolicy
             Rules = Merged(Rules, other.Rules),
         };
     }
+
+    // the grants both sets hold, and those either holds: one side's own set, the same instance, where the result is that set, so that a policy made no
+    // stricter is equal to itself.
+    private static ImmutableHashSet<string> Common(ImmutableHashSet<string> grants, ImmutableHashSet<string> others)
+        => grants.IsEmpty || grants.IsSubsetOf(others) ? grants : others.IsSubsetOf(grants) ? others : grants.Intersect(others);
+
+    private static ImmutableHashSet<string> Either(ImmutableHashSet<string> grants, ImmutableHashSet<string> others)
+        => others.IsSubsetOf(grants) ? grants : grants.IsSubsetOf(others) ? others : grants.Union(others);
 
     // the rules of both policies: every library and member either has, and the stricter of the two where both have one; one side's own rules, the
     // same instance, when the other has none, so that a policy made no stricter is equal to itself.

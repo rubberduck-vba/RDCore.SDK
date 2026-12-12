@@ -13,9 +13,10 @@ namespace RDCore.SDK.Server.Configuration;
 public record class SdkExecutionPolicyOptions
 {
     /// <summary>
-    /// The rule of a call of a procedure a <c>Declare</c> statement imports (<see cref="ExecutionCategory.LibraryImports"/>).
+    /// The rule of a call of a procedure a <c>Declare</c> statement imports (<see cref="ExecutionCategory.LibraryImports"/>), and the libraries trusted to
+    /// run in the process that calls them.
     /// </summary>
-    public SdkExecutionRuleOptions LibraryImports { get; set; } = new();
+    public SdkLibraryImportsRuleOptions LibraryImports { get; set; } = new();
 
     /// <summary>
     /// The rule of automation (<see cref="ExecutionCategory.Automation"/>).
@@ -79,10 +80,18 @@ public record class SdkExecutionPolicyOptions
     /// The rules are kept canonical (<see cref="ExecutionTarget"/>): two keys that name one library, such as <c>kernel32</c> and <c>kernel32.dll</c>, are
     /// one rule, the stricter of the two, and the second is reported as naming the same target.
     /// </para>
+    /// <para>
+    /// The grants of <see cref="LibraryImports"/> are kept canonical too (<see cref="ExecutionPolicy.Trusts"/>). A trusted key that names a function is
+    /// reported and left out: trust is granted to a whole library, and withdrawn from a function. A key that names no library is reported and left out. A
+    /// trusted library whose rule makes none of its calls (<see cref="ExecutionPolicyMode.Block"/> or <see cref="ExecutionPolicyMode.Halt"/>) is reported,
+    /// and kept.
+    /// </para>
     /// </remarks>
     /// <param name="issues">The rules that are wrong, in the order of their categories; within a category, first those whose key or fields are wrong or
     /// that name the same target as another key, in the ordinal order of their keys, then those less strict than the rule they are under, a library before
-    /// its members and a member before the ones under it. Empty when nothing is wrong.</param>
+    /// its members and a member before the ones under it; then the grants of <see cref="LibraryImports"/> whose key is wrong, the trusted libraries before
+    /// the withdrawn functions, each in the ordinal order of its keys; then the trusted libraries whose rule makes none of their calls. Empty when nothing
+    /// is wrong.</param>
     /// <returns>The policy.</returns>
     public ExecutionPolicy ToPolicy(out IReadOnlyList<ExecutionPolicyIssue> issues)
     {
@@ -107,8 +116,10 @@ public record class SdkExecutionPolicyOptions
             }
         }
 
+        var trusted = GrantsOf(LibraryImports.TrustedLibraries, nameof(SdkLibraryImportsRuleOptions.TrustedLibraries), libraryOnly: true, found);
+        var untrusted = GrantsOf(LibraryImports.UntrustedFunctions, nameof(SdkLibraryImportsRuleOptions.UntrustedFunctions), libraryOnly: false, found);
         issues = found;
-        return new()
+        var policy = new ExecutionPolicy
         {
             LibraryImports = LibraryImports.ToRule(),
             Automation = Automation.ToRule(),
@@ -120,7 +131,43 @@ public record class SdkExecutionPolicyOptions
             Environment = Environment.ToRule(),
             FileIO = FileIO.ToRule(),
             Rules = rules.Count == 0 ? ExecutionPolicy.Default.Rules : rules.ToImmutable(),
+            TrustedLibraries = trusted,
+            UntrustedFunctions = untrusted,
         };
+
+        foreach (var library in trusted.Order(StringComparer.Ordinal))
+        {
+            if (policy.RuleFor(ExecutionCategory.LibraryImports, new ExecutionTarget(library, null)).Mode != ExecutionPolicyMode.Allow)
+            {
+                found.Add(new(nameof(LibraryImports), library, ExecutionPolicyIssueKind.TrustNeverUsed));
+            }
+        }
+
+        return policy;
+    }
+
+    // the canonical keys of a list of grants, in the ordinal order of the keys as written: a key that names no library is reported and left out, and so is
+    // one that names a function where only libraries are granted (libraryOnly).
+    private static ImmutableHashSet<string> GrantsOf(List<string> keys, string list, bool libraryOnly, List<ExecutionPolicyIssue> found)
+    {
+        var grants = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+        foreach (var key in keys.Order(StringComparer.Ordinal))
+        {
+            if (ExecutionTarget.OfKey(ExecutionCategory.LibraryImports, key) is not { } target)
+            {
+                found.Add(new(nameof(LibraryImports), key, ExecutionPolicyIssueKind.BadKey, list: list));
+            }
+            else if (libraryOnly && target.Member is not null)
+            {
+                found.Add(new(nameof(LibraryImports), key, ExecutionPolicyIssueKind.TrustNeedsALibrary, list: list));
+            }
+            else
+            {
+                grants.Add(target.KeyIn(ExecutionCategory.LibraryImports));
+            }
+        }
+
+        return grants.Count == 0 ? [] : grants.ToImmutable();
     }
 
     // the rules a category keeps for its libraries and members, a library before its members and a member before the ones under it, so that the rule a
@@ -254,6 +301,27 @@ public record class SdkExecutionRuleOptions
     /// The rule these options say, without the rules of the category's libraries and members.
     /// </summary>
     public ExecutionRule ToRule() => new(Mode, Audit);
+}
+
+/// <summary>
+/// The rule of <see cref="ExecutionCategory.LibraryImports"/>, bound from its section of the execution policy, and the libraries trusted to run in the
+/// process that calls them (<see cref="ExecutionPolicy.Trusts"/>).
+/// </summary>
+public record class SdkLibraryImportsRuleOptions : SdkExecutionRuleOptions
+{
+    /// <summary>
+    /// The libraries whose functions run in the process that calls them, without a host of their own, by their file name (<c>mylib</c>): much faster, but
+    /// a crash in one of them ends the run. Set in the platform's settings file only; nothing else grants it, and a built program is trusted with a library
+    /// only where the policy it was built with and the policy where it runs both trust it. A key that names a function is reported and ignored: trust is
+    /// granted to a whole library. Empty by default.
+    /// </summary>
+    public List<string> TrustedLibraries { get; set; } = [];
+
+    /// <summary>
+    /// The functions of trusted libraries whose calls keep a host of their own, by <c>library!Function</c>; a library alone withdraws its trust from every
+    /// function of it. Empty by default.
+    /// </summary>
+    public List<string> UntrustedFunctions { get; set; } = [];
 }
 
 /// <summary>

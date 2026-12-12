@@ -20,8 +20,8 @@ public sealed class ExecutionPolicyTests
     private static ExecutionPolicy OnlyRuling(ExecutionCategory category, ExecutionRule rule)
     {
         var options = new SdkExecutionPolicyOptions();
-        var section = typeof(SdkExecutionPolicyOptions).GetProperty(category.ToString())!;
-        section.SetValue(options, new SdkExecutionRuleOptions { Mode = rule.Mode, Audit = rule.Audit });
+        var section = (SdkExecutionRuleOptions)typeof(SdkExecutionPolicyOptions).GetProperty(category.ToString())!.GetValue(options)!;
+        (section.Mode, section.Audit) = (rule.Mode, rule.Audit);
         return options.ToPolicy();
     }
 

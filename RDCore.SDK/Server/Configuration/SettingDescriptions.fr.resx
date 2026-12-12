@@ -241,6 +241,12 @@
   <data name="Environment_ExecutionPolicy_LibraryImports_Audit" xml:space="preserve">
     <value>Si le journal d'audit enregistre un appel à une procédure qu'une instruction Declare importe d'une bibliothèque native : None, Refused (quand le mode le refuse) ou All. None par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
   </data>
+  <data name="Environment_ExecutionPolicy_LibraryImports_TrustedLibraries" xml:space="preserve">
+    <value>Les bibliothèques natives dont les procédures s'exécutent dans le processus qui les appelle, sans hôte qui leur soit propre, par nom de fichier (mylib) : c'est beaucoup plus rapide, mais un plantage de l'une d'elles met fin à l'exécution. Un programme compilé ne fait confiance à une bibliothèque que si la politique avec laquelle il a été compilé et celle où il s'exécute lui font toutes deux confiance. Vide par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
+  </data>
+  <data name="Environment_ExecutionPolicy_LibraryImports_UntrustedFunctions" xml:space="preserve">
+    <value>Les procédures de bibliothèques de confiance qui gardent leur propre hôte, par bibliothèque!Fonction; une bibliothèque seule retire la confiance à toutes ses procédures. Vide par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
+  </data>
   <data name="Environment_ExecutionPolicy_Automation_Mode" xml:space="preserve">
     <value>Ce que la politique d'exécution fait d'un appel qui crée ou utilise un objet d'un serveur d'automatisation (New d'une bibliothèque COM référencée, CreateObject, GetObject), dont ceux d'une application hôte : Allow le fait, Block lève l'erreur d'exécution 70, qu'un gestionnaire peut intercepter, et Halt arrête le programme. Allow par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
   </data>
