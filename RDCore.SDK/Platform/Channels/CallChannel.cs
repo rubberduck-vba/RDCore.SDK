@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -198,6 +199,10 @@ public sealed class CallChannel : IDisposable
     /// <see cref="ListenAsync"/> and <see cref="Connect"/> open such a pair of named pipes.
     /// </para>
     /// <para>
+    /// On Linux and macOS, a pipe given as <paramref name="output"/> is made non-blocking: a write that waits for the other end to read then waits in
+    /// .NET, where disposing the channel ends it. On macOS, disposing a pipe does not end a write that waits in the system.
+    /// </para>
+    /// <para>
     /// ⚠️ On Windows, one duplex pipe opened for synchronous I/O, given as both streams, deadlocks the channel: a write waits behind the read that waits
     /// on the same handle for the other end, whose own write waits the same way.
     /// </para>
@@ -206,6 +211,7 @@ public sealed class CallChannel : IDisposable
     {
         _input = input;
         _output = output;
+        WaitsForWritesItCanEnd(output);
 
         // a frame is read as one read of what has arrived, rather than one for its length and another for the rest: each read of a pipe costs a wait of its own.
         _reading = new BufferedStream(input, 64 * 1024);
@@ -521,8 +527,8 @@ public sealed class CallChannel : IDisposable
     // open until the call returns, which is when the other end writes, reads, closes or goes. On Windows, the I/O that waits on the channel's own pipes is
     // cancelled repeatedly until no thread of the channel waits there, for a second at most; past that, a thread that still waits is left to the other end's
     // going. A read of a pipe or a write that starts after the pipes are disposed fails at once, and the reader reads nothing more once the channel is
-    // closed, not even what its buffer holds: only a read or a write that had started can wait. On Linux and macOS, a pipe is a socket, and disposing it
-    // ends what waits on it.
+    // closed, not even what its buffer holds: only a read or a write that had started can wait. On Linux and macOS, disposing a pipe ends a read that
+    // waits on it, and a write waits in .NET, where disposing the pipe ends it too (WaitsForWritesItCanEnd).
     private void EndWhatWaits(SafePipeHandle? output, SafePipeHandle? input)
     {
         try
@@ -545,6 +551,29 @@ public sealed class CallChannel : IDisposable
             output?.DangerousRelease();
             input?.DangerousRelease();
             StoppedIfIdle();
+        }
+    }
+
+    // On Linux and macOS, a pipe is a socket, opened blocking: a write that waits for the other end to read waits in the system, and on macOS disposing the
+    // pipe ends neither the write nor the disposal itself until the other end reads or goes. A non-blocking socket's write that would wait waits in .NET
+    // instead, which disposing the pipe ends at once: the write fails, with an OperationCanceledException. The socket is made non-blocking through a
+    // Socket of its own over the pipe's handle, which is then marked invalid, so that disposing that Socket leaves the pipe's handle open.
+    private static void WaitsForWritesItCanEnd(Stream output)
+    {
+        if (OperatingSystem.IsWindows() || output is not PipeStream { IsConnected: true } pipe)
+        {
+            return;
+        }
+
+        var socket = new Socket(new SafeSocketHandle(pipe.SafePipeHandle.DangerousGetHandle(), ownsHandle: false));
+        try
+        {
+            socket.Blocking = false;
+        }
+        finally
+        {
+            socket.SafeHandle.SetHandleAsInvalid();
+            socket.Dispose();
         }
     }
 
