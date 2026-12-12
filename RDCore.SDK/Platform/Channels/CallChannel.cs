@@ -207,8 +207,8 @@ public sealed class CallChannel : IDisposable
     /// </para>
     /// <para>
     /// On Linux and macOS, the channel's first write to a pipe given as <paramref name="output"/> is the pipe's asynchronous write, which sets it
-    /// non-blocking: a write that waits for the other end to read then waits in .NET, where disposing the channel ends it, and no thread-pool thread wakes
-    /// it. On macOS, disposing a pipe does not end a write that waits in the system.
+    /// non-blocking: a write that waits for the other end to read then waits in .NET, where disposing the channel ends it, and is woken with no thread-pool
+    /// thread, but for a rare race in .NET that waits for one. On macOS, disposing a pipe does not end a write that waits in the system.
     /// </para>
     /// </remarks>
     public CallChannel(Stream input, Stream output)
