@@ -29,9 +29,10 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// </para>
 /// <para>
 /// The elements of an array of a fixed-width intrinsic type (<see cref="ElementEncoding"/>) are bytes of one <see cref="ValueBlock"/>, side by side in the
-/// same order. An element's cell is a <see cref="BlockBytesCell"/> of the block, made when the element is read or given to a caller and kept. Writing an
-/// element (<see cref="TryWriteElementAt"/>, <see cref="TryLetElementAt"/>, <see cref="TrySetElementAt"/>) makes none, nor does copying, letting,
-/// resetting, forgetting or preserving the array.
+/// same order. Such an element keeps no cell: each time it is read through a cell or given to a caller, a <see cref="BlockBytesCell"/> of the block is made
+/// for it, which reads and writes the element's bytes, so that two cells of one element are one variable (<see cref="IsCellOfAnElement"/> tells one).
+/// Writing an element (<see cref="TryWriteElementAt"/>, <see cref="TryLetElementAt"/>, <see cref="TrySetElementAt"/>) makes none, nor does copying,
+/// letting, resetting, forgetting or preserving the array.
 /// </para>
 /// <para>
 /// The elements of an array of a user-defined type are records of one <see cref="ValueBlock"/>, laid end to end in the same order. An element's cell holds a
@@ -286,22 +287,17 @@ public abstract record class VBArrayValue : VBTypedValue
         return true;
     }
 
-    // an element held as bytes written what a binding holds, as IsWrittenInItsCell writes a cell: the default for a binding that cannot be read. The cell made
-    // of the element, if any, is written, so that it reads what it holds; otherwise the bytes are, and no cell is made.
+    // an element held as bytes written what a binding holds, as IsWrittenInItsCell writes a cell: the default for a binding that cannot be read. The bytes are
+    // written, and counted, so that each cell made of the element reads them; no cell is made.
     private void WriteBytes(int index, IBindingHandle from)
     {
         var (value, isKnown) = from.BindingCapabilities.HasFlag(BindingCapabilities.GetValue)
             ? (from.Value, from is not IKnowledgeBinding { IsKnown: false })
             : (ItemType.DefaultValue.RuntimeValue, true);
-        if (_store.MadeOrNone(index) is BlockBytesCell cell)
-        {
-            cell.Store(value, isKnown);
-            return;
-        }
-
         var block = _store.Block;
         BlockBytesCell.Encode(value, block.Bytes.AsSpan(index * _store.Width), _store.Encoding);
         block.Know(index, isKnown);
+        block.Written();
     }
 
     // the first elements of this array let what those of source hold, both held as bytes of the same encoding: what source never wrote is zero, and known.
@@ -359,7 +355,7 @@ public abstract record class VBArrayValue : VBTypedValue
 
     /// <summary>
     /// Let-assigns a payload to the element at a flat index, held as bytes encoded as <paramref name="encoding"/>, as <see cref="TryReadElementAt"/> reads
-    /// one: the element is known, and its cell, if one was made, reads what was written.
+    /// one: the element is known, and each cell made of it reads what was written.
     /// </summary>
     /// <remarks>
     /// The payload is a value of the element type: what a let-coercion to that type makes (<strong>MS-VBAL §5.5.1.2</strong>). No cell is made of the
@@ -381,12 +377,8 @@ public abstract record class VBArrayValue : VBTypedValue
 
         var block = _store.Block;
         BlockBytesCell.Write(block.Bytes.AsSpan(flatIndex * _store.Width), encoding, integral, floating);
-        if (_store.MadeOrNone(flatIndex) is BlockBytesCell cell)
-        {
-            cell.Reread();
-        }
-
         block.Know(flatIndex, isKnown: true);
+        block.Written();
         return true;
     }
 
@@ -684,7 +676,8 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <remarks>
     /// Unlike the indexer, this never constructs a typed value, so it also reads an element whose type has no
     /// value that can be built from a binding alone (a class, user-defined type or Object element). A cell that was
-    /// never assigned holds an inert binding.
+    /// never assigned holds an inert binding. An element held as bytes (<see cref="ElementEncoding"/>) is given a new cell each time, which reads
+    /// and writes the element's bytes.
     /// </remarks>
     public IBindingHandle? GetElementHandle(params int[] subscripts)
     {
@@ -697,7 +690,9 @@ public abstract record class VBArrayValue : VBTypedValue
     /// there.
     /// </summary>
     /// <remarks>
-    /// For whoever walks every cell of the array without subscripts - what the objects its elements hold are held by, each by its own cell.
+    /// For whoever walks every cell of the array without subscripts: what the objects its elements hold are held by, each by its own cell. An element
+    /// held as bytes (<see cref="ElementEncoding"/>) is given a new cell each time, which reads and writes the element's bytes: two such cells are one
+    /// variable in two objects, and <see cref="IsCellOfAnElement"/> tells one.
     /// </remarks>
     /// <param name="flatIndex">From 0 to <see cref="Length"/> - 1.</param>
     public IBindingHandle? CellAt(int flatIndex) => flatIndex < 0 || flatIndex >= _length ? null : Cell(flatIndex);
@@ -713,8 +708,8 @@ public abstract record class VBArrayValue : VBTypedValue
     /// or for what is bound to it, walks these instead and makes no cell for the others.
     /// </para>
     /// <para>
-    /// An element held as bytes (<see cref="ElementEncoding"/>) is given its cell only when it is read or given to a caller, and one without a cell holds
-    /// what its bytes hold (<see cref="TryReadElementAt"/>). It holds no object either.
+    /// An element held as bytes (<see cref="ElementEncoding"/>) keeps no cell, so none is yielded for it: it holds what its bytes hold
+    /// (<see cref="TryReadElementAt"/>), and no object.
     /// </para>
     /// <para>
     /// The elements come in increasing flat index, the column-major order <see cref="ElementAt"/> reads them in (<strong>MS-VBAL §5.4.2.4.1</strong>).
@@ -745,6 +740,49 @@ public abstract record class VBArrayValue : VBTypedValue
             }
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="handle"/> is the cell of an element of this array: one <see cref="CellAt"/> or <see cref="GetElementHandle"/> gave, or one
+    /// read where an element is in memory. It makes no cell.
+    /// </summary>
+    /// <remarks>
+    /// An element held as bytes (<see cref="ElementEncoding"/>) keeps no cell, and each cell made of it is a <see cref="BlockBytesCell"/> of the block the
+    /// array's elements are in: one is told by its block. Any other element's cell is one of <see cref="MadeCells"/>. The cell of a field of a record
+    /// element is not the cell of an element. A runtime asks it to tell whether an element passed by reference locks this array (<strong>MS-VBAL
+    /// §5.4.3.3</strong>, <strong>§5.4.3.4</strong>).
+    /// </remarks>
+    /// <param name="handle">The cell asked about.</param>
+    /// <returns><see langword="true"/> when <paramref name="handle"/> reads and writes an element of this array.</returns>
+    public bool IsCellOfAnElement(IBindingHandle handle)
+    {
+        if (_store.IsBytes)
+        {
+            return handle is BlockBytesCell cell && ReferenceEquals(cell.Block, _store.BlockOrNone);
+        }
+
+        foreach (var (_, cell) in MadeCells)
+        {
+            if (ReferenceEquals(cell, handle))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether this array and <paramref name="other"/> hold the same elements: one is the other, or a view of it made with <c>with</c>. A copy
+    /// (<see cref="DataCopy"/>) holds elements of its own. It makes no cell.
+    /// </summary>
+    /// <remarks>
+    /// A view that was given a cell in place of a shared one (<see cref="TrySetElementAt"/>) still holds the array's elements. A runtime asks it to tell
+    /// whether a statement that resizes or frees an array (<strong>MS-VBAL §5.4.3.3</strong>, <strong>§5.4.3.4</strong>) acts on the array a running
+    /// <c>For Each</c> or an open <c>With</c> block holds.
+    /// </remarks>
+    /// <param name="other">The array asked about.</param>
+    /// <returns><see langword="true"/> when the two are views of one array's elements.</returns>
+    public bool SharesElementsWith(VBArrayValue other) => ReferenceEquals(_store, other._store);
 
     /// <summary>
     /// Rebinds the element at a flat index, in the order <see cref="ElementAt"/> reads them, to <paramref name="value"/>: what writes an element at its
@@ -915,14 +953,15 @@ public abstract record class VBArrayValue : VBTypedValue
 
         public IBindingHandle Made(int index)
         {
+            // an element held as bytes keeps no cell: each one made reads and writes the element where the block holds it.
+            if (IsBytes)
+            {
+                return new BlockBytesCell(Block, index * Width, index, Encoding);
+            }
+
             var made = _made ??= new IBindingHandle?[length];
             if (made[index] is not { } cell)
             {
-                if (IsBytes)
-                {
-                    return made[index] = new BlockBytesCell(Block, index * Width, index, Encoding);
-                }
-
                 cell = made[index] = Records is { } shape
                     ? RecordCell(RecordAt(index, shape), isKnown: true)
                     : (_making as Func<IBindingHandle>)?.Invoke() ?? CreateDefaultCell(itemType);

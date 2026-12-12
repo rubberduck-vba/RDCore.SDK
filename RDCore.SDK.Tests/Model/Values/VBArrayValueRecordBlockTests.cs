@@ -99,6 +99,29 @@ public sealed class VBArrayValueRecordBlockTests
         Assert.AreEqual(5, Read(RecordAt(array, 1), N));
     }
 
+    // a field keeps its cell, so a write through it is not counted as a write of the block (ValueBlock.Version), and the cells of the other fields keep
+    // what they read: of a record element of an array, whose block has no Shape, as of a record of its own.
+    [TestMethod]
+    public void AFieldWrittenThroughItsCell_IsNotCountedAsAWriteOfItsBlock_InAnArrayOfRecordsOrNot()
+    {
+        var array = new VBFixedSizeArrayValue([(0, 2)], Item());
+        var element = RecordAt(array, 1);
+        var own = new VBUserDefinedTypeValue(Item());
+        Assert.IsNull(element.Block.Shape, "the premise: an array of records' block has no shape, as one of a fixed-width type has none");
+
+        foreach (var record in new[] { element, own })
+        {
+            var field = (BlockBytesCell)record.GetFieldHandle("N")!;
+            Assert.AreSame(record.Block, field.Block, "the premise: the field's cell is of the record's block");
+            var version = record.Block.Version;
+
+            field.Store(new VBLongValue(5).RuntimeValue, isKnown: true);
+
+            Assert.AreEqual(version, record.Block.Version);
+            Assert.AreEqual(5, Read(record, N));
+        }
+    }
+
     [TestMethod]
     public void EachElement_StartsAsTheElementsDefaultStarts_WithReferenceFieldsOfItsOwn()
     {

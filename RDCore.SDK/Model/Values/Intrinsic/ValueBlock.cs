@@ -24,8 +24,10 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <see cref="RecordShape.PlaceCount"/>, and is a view of the block there.
 /// </para>
 /// <para>
-/// A field's or an element's cell, the binding a <c>ByRef</c> parameter given it is bound to (<strong>MS-VBAL §5.3.1.11</strong>), and the view of a nested
-/// record are made on first need and kept for the block's life, so that every parameter given one field or element shares one cell.
+/// A field's or a record element's cell, the binding a <c>ByRef</c> parameter given it is bound to (<strong>MS-VBAL §5.3.1.11</strong>), and the view of a
+/// nested record are made on first need and kept for the block's life, so that every parameter given one field or element shares one cell. An element of an
+/// array of a fixed-width intrinsic type keeps no cell (<see cref="VBArrayValue"/>): each cell made of it reads and writes its bytes, and a write through one
+/// counts as a write of the block (<see cref="Version"/>), which every other one reads again.
 /// </para>
 /// </remarks>
 public sealed class ValueBlock
@@ -47,6 +49,7 @@ public sealed class ValueBlock
     internal ValueBlock(int length, int width)
         : this(null, length * width == 0 ? [] : new byte[length * width], [], length)
     {
+        HoldsElements = true;
     }
 
     // the block of the elements of an array of records of shape, laid end to end: their bytes zero and their slots empty.
@@ -69,6 +72,10 @@ public sealed class ValueBlock
     /// </summary>
     public RecordShape? Shape { get; }
 
+    // whether the block holds the elements of an array of a fixed-width intrinsic type, which keep no cell: a write through a cell of one is counted
+    // (Version), so that every other cell of it reads the write. The block of an array of records has no Shape either, and its fields keep their cells.
+    internal bool HoldsElements { get; }
+
     /// <summary>
     /// The bytes of the record's bytes fields, or of the array's elements, little-endian, each at its offset.
     /// </summary>
@@ -85,7 +92,8 @@ public sealed class ValueBlock
     public VBTypedValue[] Slots { get; }
 
     /// <summary>
-    /// How many times the bytes were written other than through a field's or an element's cell.
+    /// How many times the bytes were written other than through a field's cell: every write of an element of an array of a fixed-width intrinsic type
+    /// counts, through a cell of it or not.
     /// </summary>
     public int Version { get; private set; }
 
@@ -219,6 +227,13 @@ public sealed class BlockBytesCell : IKnowledgeBinding
     public void Store(IRuntimeValue value, bool isKnown)
     {
         Encode(value, Block.Bytes.AsSpan(Offset), Encoding);
+
+        // an element keeps no cell, so another cell of it may have read it: the write is counted before this cell reads it. A field has one cell.
+        if (Block.HoldsElements)
+        {
+            Block.Written();
+        }
+
         (_read, _readVersion) = (value, Block.Version);
         Block.Know(Place, isKnown);
     }
