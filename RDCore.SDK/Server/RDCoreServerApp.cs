@@ -632,7 +632,8 @@ public abstract class RDCoreServerApp(
 
     /// <summary>
     /// Whether the client of an <c>initialize</c> request lets the server call the native libraries its execution policy trusts in its own process
-    /// (<see cref="Platform.Protocol.RDCoreInitializationOptions.InProcessLibraries"/>).
+    /// (<see cref="Platform.Protocol.RDCoreInitializationOptions.InProcessLibraries"/>). It only allows it: each library is called in process only
+    /// when the execution policy trusts it in process.
     /// </summary>
     /// <param name="request">The request.</param>
     protected internal static bool ClientAllowsInProcessLibraries(InitializeParams request)

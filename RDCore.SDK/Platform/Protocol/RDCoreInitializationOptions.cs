@@ -67,6 +67,10 @@ public sealed record class RDCoreInitializationOptions
     /// A client says <see langword="true"/> in code, for an environment host it starts for one program: a crash in a library called in process ends that
     /// host, and the program with it. A host whose sessions outlive one program, such as one that serves an editor, is told nothing, and keeps every library
     /// in its external host. No setting of a client or a workspace sets it.
+    /// <para>
+    /// The option only allows a host to call a library in process. Each library is called in process only when the execution policy trusts it in
+    /// process; every other library is called in the external host, whatever the option says.
+    /// </para>
     /// </remarks>
     public bool InProcessLibraries { get; init; }
 }
