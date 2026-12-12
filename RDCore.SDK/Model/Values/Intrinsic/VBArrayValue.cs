@@ -777,7 +777,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// (<see cref="DataCopy"/>) holds elements of its own. It makes no cell.
     /// </summary>
     /// <remarks>
-    /// A view that was given a cell in place of a shared one (<see cref="TrySetElementAt"/>) still holds the array's elements. A runtime asks it to tell
+    /// A view that was given a cell in place of a shared one (<see cref="TrySetElementAt"/>) holds the array's elements too. A runtime asks it to tell
     /// whether a statement that resizes or frees an array (<strong>MS-VBAL §5.4.3.3</strong>, <strong>§5.4.3.4</strong>) acts on the array a running
     /// <c>For Each</c> or an open <c>With</c> block holds.
     /// </remarks>

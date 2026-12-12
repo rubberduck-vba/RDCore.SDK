@@ -151,7 +151,7 @@ public sealed class VBArrayValueBlockTests
         Assert.IsFalse(NewLongs(9).SharesElementsWith(array));
         Assert.IsFalse(new VBResizableArrayValue([], VBLongType.TypeInfo).SharesElementsWith(new VBResizableArrayValue([], VBLongType.TypeInfo)));
 
-        // a view given a cell of its own for an element still holds the array's elements.
+        // a view given a cell of its own for an element holds the array's elements too.
         var strings = new VBFixedSizeArrayValue([(0, 2)], VBStringType.TypeInfo);
         var rebound = strings with { };
         Assert.IsTrue(rebound.TrySetElementAt(0, new ValueBindingHandle(new VBStringValue("x").RuntimeValue)));
