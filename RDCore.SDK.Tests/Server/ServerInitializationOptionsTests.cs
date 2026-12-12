@@ -54,6 +54,30 @@ public sealed class ServerInitializationOptionsTests
         Assert.AreEqual(unattended, RDCoreServerApp.ClientRunsUnattended(request));
     }
 
+    // a client that starts an environment host for one program says it may call trusted libraries in its own process; any other says nothing.
+    [TestMethod]
+    [DataRow("{ \"InProcessLibraries\": true }", true)]
+    [DataRow("{ \"inProcessLibraries\": true }", true, DisplayName = "whatever the case of its name")]
+    [DataRow("{ \"InProcessLibraries\": false }", false)]
+    [DataRow("{ \"Unattended\": true }", false, DisplayName = "a client that does not say")]
+    [DataRow(null, false, DisplayName = "a client that sends no options")]
+    public void WhetherTheClientAllowsInProcessLibraries_IsReadFromTheOptions(string? options, bool allows)
+    {
+        var request = options is null
+            ? new OmniSharp.Extensions.LanguageServer.Protocol.Models.InitializeParams()
+            : new OmniSharp.Extensions.LanguageServer.Protocol.Models.InitializeParams { InitializationOptions = JObject.Parse(options) };
+
+        Assert.AreEqual(allows, RDCoreServerApp.ClientAllowsInProcessLibraries(request));
+    }
+
+    [TestMethod]
+    public void WhetherTheClientAllowsInProcessLibraries_IsReadBackFromTheWire()
+    {
+        var onTheWire = JToken.FromObject(new RDCoreInitializationOptions { InProcessLibraries = true });
+
+        Assert.IsTrue(RDCoreServerApp.ReadInitializationOptions(onTheWire)!.InProcessLibraries);
+    }
+
     // a platform's client says it runs unattended in its initializationOptions exactly when it says so in the handshake: rdc.exe --unattended does.
     [TestMethod]
     [DataRow(true)]
