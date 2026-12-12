@@ -75,9 +75,8 @@ public sealed class CallChannel : IDisposable
     private int _inRead;
     private int _inWrite;
 
-    // whether the first write to the output is its asynchronous write, after which a write that waits waits where disposing the output ends it (Prime): a
-    // pipe, on Linux and macOS. Read and written in a write.
-    private bool _primes;
+    // whether the output is written through its asynchronous write, which disposing it ends (WriteSlice): a pipe, on Linux and macOS.
+    private readonly bool _writesAsync;
     private int _idle;
     private bool _started;
     private long _lastCall;
@@ -206,16 +205,16 @@ public sealed class CallChannel : IDisposable
     /// on the same handle for the other end, whose own write waits the same way.
     /// </para>
     /// <para>
-    /// On Linux and macOS, the channel's first write to a pipe given as <paramref name="output"/> is the pipe's asynchronous write, which sets it
-    /// non-blocking: a write that waits for the other end to read then waits in .NET, where disposing the channel ends it, and no thread-pool thread wakes
-    /// it. On macOS, disposing a pipe does not end a write that waits in the system.
+    /// On Linux and macOS, the channel writes a pipe given as <paramref name="output"/> through its asynchronous write, and its thread waits for the
+    /// write to complete: a write that waits for the other end to read then waits where disposing the channel ends it. On macOS, disposing a pipe does
+    /// not end a synchronous write that waits.
     /// </para>
     /// </remarks>
     public CallChannel(Stream input, Stream output)
     {
         _input = input;
         _output = output;
-        _primes = !OperatingSystem.IsWindows() && output is PipeStream;
+        _writesAsync = !OperatingSystem.IsWindows() && output is PipeStream;
 
         // a frame is read as one read of what has arrived, rather than one for its length and another for the rest: each read of a pipe costs a wait of its own.
         _reading = new BufferedStream(input, 64 * 1024);
@@ -335,9 +334,9 @@ public sealed class CallChannel : IDisposable
             Volatile.Write(ref _inWrite, 1);
             try
             {
-                for (var written = _primes ? Prime(frame) : 0; written < frame.Length; written += Slice)
+                for (var written = 0; written < frame.Length; written += Slice)
                 {
-                    _output.Write(frame, written, Math.Min(Slice, frame.Length - written));
+                    WriteSlice(frame.AsMemory(written, Math.Min(Slice, frame.Length - written)));
                 }
 
                 _output.Flush();
@@ -350,17 +349,26 @@ public sealed class CallChannel : IDisposable
     }
 
     // On Linux and macOS, a pipe is a socket, opened blocking, and a synchronous write that waits for the other end to read waits in the system: on
-    // macOS, neither the write nor the pipe's disposal ends until the other end reads or goes. The pipe's asynchronous write sets its socket
-    // non-blocking, once: its synchronous write then waits in .NET, woken by the thread that watches the sockets with no pool thread, and disposing the
-    // pipe ends that wait, which fails the write (an IOException). The first frame's length prefix is that asynchronous write: nothing was written to the
-    // pipe before it, so it completes at once. Gives how much of the frame it wrote. One race is left to .NET: the thread that watches the sockets reads
-    // whether a socket's next send is synchronous without a lock, and when it reads it wrong it gives the wake to the thread pool instead
-    // (SocketAsyncContext.HandleSyncEventsSpeculatively, dotnet/runtime v11.0.1 SocketAsyncContext.Unix.cs:2228-2236): rare, and one wait at most.
-    private int Prime(byte[] frame)
+    // macOS, neither the write nor the pipe's disposal ends until the other end reads or goes. The pipe's asynchronous write sets its
+    // socket non-blocking the first time, and a write that has to wait then waits in .NET, which disposing the pipe ends: it fails, with an
+    // OperationCanceledException. A write that does not wait completes at once, as the synchronous write does.
+    private void WriteSlice(ReadOnlyMemory<byte> slice)
     {
-        _primes = false;
-        _output.WriteAsync(frame.AsMemory(0, 4)).AsTask().GetAwaiter().GetResult();
-        return 4;
+        if (!_writesAsync)
+        {
+            _output.Write(slice.Span);
+            return;
+        }
+
+        var writing = _output.WriteAsync(slice);
+        if (writing.IsCompleted)
+        {
+            writing.GetAwaiter().GetResult();
+        }
+        else
+        {
+            writing.AsTask().GetAwaiter().GetResult();
+        }
     }
 
     private void ReadExactly(byte[] buffer)
@@ -546,7 +554,7 @@ public sealed class CallChannel : IDisposable
     // cancelled repeatedly until no thread of the channel waits there, for a second at most; past that, a thread that still waits is left to the other end's
     // going. A read of a pipe or a write that starts after the pipes are disposed fails at once, and the reader reads nothing more once the channel is
     // closed, not even what its buffer holds: only a read or a write that had started can wait. On Linux and macOS, disposing a pipe ends a read that
-    // waits on it, and a write that waits on it waits in .NET, which disposing the pipe ends too (Prime).
+    // waits on it, and a write that waits on it is an asynchronous one, which disposing the pipe ends too (WriteSlice).
     private void EndWhatWaits(SafePipeHandle? output, SafePipeHandle? input)
     {
         try
