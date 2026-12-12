@@ -545,6 +545,10 @@ public record class DeclarationBindingDto(
 /// The directives the module is under, as every part of it states them (<see cref="ModuleSemanticModel.Directives"/>); <see langword="null"/> when the host
 /// does not say.
 /// </param>
+/// <param name="TrustedDeclaresKeptExternal">
+/// Each <c>Declare</c> of a trusted library whose calls are made in the external host all the same, with the reason
+/// (<see cref="ModuleSemanticModel.TrustedDeclaresKeptExternal"/>); <see langword="null"/> when there is none, and when the host does not say.
+/// </param>
 public record class ModuleSemanticsDto(
     Uri Module,
     bool? OptionExplicit,
@@ -560,7 +564,8 @@ public record class ModuleSemanticsDto(
     ImmutableArray<ConditionalConstantFact>? ProjectConditionalConstants = null,
     bool Win64OnlySetOnWindows = false,
     ImmutableArray<ExpressionFactDto>? Expressions = null,
-    ModuleDirectives? Directives = null)
+    ModuleDirectives? Directives = null,
+    ImmutableArray<TrustedDeclareFact>? TrustedDeclaresKeptExternal = null)
 {
     /// <summary>
     /// Describes a model for the wire.
@@ -605,7 +610,8 @@ public record class ModuleSemanticsDto(
         model.ProjectConditionalConstants.IsDefaultOrEmpty ? null : model.ProjectConditionalConstants,
         model.Win64OnlySetOnWindows,
         model.Expressions.IsEmpty ? null : ImmutableArray.CreateRange(model.Expressions.Values.Select(ExpressionFactDto.From)),
-        model.Directives);
+        model.Directives,
+        model.TrustedDeclaresKeptExternal.IsDefaultOrEmpty ? null : model.TrustedDeclaresKeptExternal);
 
     private static CompileErrorDto ErrorOf(VBCompileErrorInfo error) => CompileErrorDto.From(error);
 }

@@ -204,6 +204,12 @@ public sealed record class ModuleSemanticModel(
     public bool Win64OnlySetOnWindows { get; init; }
 
     /// <summary>
+    /// Each <c>Declare</c> of the module whose library the execution policy trusts, and whose calls a program run in its own process makes in the external
+    /// host all the same, with the reason (<see cref="TrustedDeclareFact"/>). Empty when there is none, and when the host does not say.
+    /// </summary>
+    public ImmutableArray<TrustedDeclareFact> TrustedDeclaresKeptExternal { get; init; } = [];
+
+    /// <summary>
     /// What the static pass found out about each expression of the module's declarations outside any procedure (a constant's value, an array's
     /// bounds), by the expression, as <see cref="ProcedureSemanticModel.Expressions"/> holds those of a procedure's body. A name there is bound as it is
     /// in a procedure (<see cref="ExpressionFact.Binding"/>), to a declaration of the module or of another (<c>Const C = Globals.N + 1</c>). Empty when
