@@ -104,8 +104,8 @@ public interface ICallStackFrame : IStackFrame
 
     /// <summary>
     /// Whether this activation <em>locks</em> <paramref name="array"/>: a <c>ByRef</c> parameter of it is an element of the array, a <c>For Each</c>
-    /// of it that is running enumerates the array, or a <c>With</c> block of it that is open is on a record in the array. A locked array is not
-    /// re-dimensioned, erased or assigned: error 10.
+    /// of it that is running enumerates the array, or a <c>With</c> block of it that is open subscripts the array, by the rule the remarks give. A
+    /// locked array is not re-dimensioned, erased or assigned: error 10.
     /// </summary>
     /// <remarks>
     /// What MS-VBA locks, recorded in Excel. <strong>MS-VBAL §5.4.3.3</strong> says a variable "currently locked by a ByRef formal parameter" cannot be
