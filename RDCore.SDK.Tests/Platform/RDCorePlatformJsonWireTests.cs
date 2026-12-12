@@ -465,6 +465,7 @@ public sealed class RDCorePlatformJsonWireTests
         ("RefactorCheckIdentifier", "rdcore/refactor/checkIdentifier"),
         ("ToolsList", "rdcore/tools/list"),
         ("ToolsCall", "rdcore/tools/call"),
+        ("ToolsInProcessLibraries", "rdcore/tools/inProcessLibraries"),
         ("ChatToolsCapability", "hexide.chatTools"),
         ("RunsCodeAnnotation", "hexide.runsCode"),
         ("SemanticsDescribe", "rdcore/semantics/describe"),
