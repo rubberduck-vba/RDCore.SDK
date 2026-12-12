@@ -103,13 +103,20 @@ public interface ICallStackFrame : IStackFrame
     bool TryGetReferencedType(Symbol symbol, [NotNullWhen(true)] out VBType? declaredType);
 
     /// <summary>
-    /// Whether this activation <em>locks</em> <paramref name="array"/>: a <c>ByRef</c> parameter of it is an element of the array, or a <c>For Each</c>
-    /// of it that is running enumerates the array. A locked array is not re-dimensioned, erased or assigned: error 10.
+    /// Whether this activation <em>locks</em> <paramref name="array"/>: a <c>ByRef</c> parameter of it is an element of the array, a <c>For Each</c>
+    /// of it that is running enumerates the array, or a <c>With</c> block of it that is open subscripts the array, by the rule the remarks give. A
+    /// locked array is not re-dimensioned, erased or assigned: error 10.
     /// </summary>
     /// <remarks>
     /// What MS-VBA locks, recorded in Excel. <strong>MS-VBAL §5.4.3.3</strong> says a variable "currently locked by a ByRef formal parameter" cannot be
     /// re-dimensioned, which reads as the whole array passed by reference; MS-VBA does not lock that one - the parameter is another name for the variable,
     /// and sees what a <c>ReDim</c> of either gives it. RD-VBA does what MS-VBA does.
+    /// <para>
+    /// A <c>With</c> block of a record (<strong>MS-VBAL §5.4.2.21</strong>) locks the arrays its own expression subscripts: each resizable one
+    /// (<c>With a(0).Dyn(1)</c> locks <c>a(0).Dyn</c> and <c>a</c>), and a fixed-size one that a resizable one comes after in that expression
+    /// (<c>With f(0).Dyn(1)</c> locks <c>f</c>, and <c>With f(0).P</c> does not). A block nested in another locks what it subscripts after the dot. The
+    /// lock lasts until the block's <c>End With</c>, or until the activation returns when a <c>GoTo</c> leaves the block.
+    /// </para>
     /// </remarks>
     /// <param name="array">The array, as the variable that holds it reads.</param>
     bool LocksArray(Model.Values.Intrinsic.VBArrayValue array);
