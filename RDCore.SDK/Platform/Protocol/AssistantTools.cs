@@ -72,3 +72,41 @@ public sealed record class ToolCallReply : ToolCallResult
     /// <param name="result">What the tool answered.</param>
     public ToolCallReply(ToolCallResult result) : base(result) { }
 }
+
+/// <summary>
+/// <see cref="ToolCallParams"/> as a request of <c>rdcore/tools/inProcessLibraries</c>, answered with an <see cref="InProcessLibrariesReply"/>: the type a
+/// language server's handler of the request takes.
+/// </summary>
+[Method(RDCorePlatformProtocol.ToolsInProcessLibraries, Direction.ClientToServer)]
+[NewtonsoftConverter(typeof(SystemTextJsonBridge<InProcessLibrariesRequest>))]
+public sealed record class InProcessLibrariesRequest : ToolCallParams, IRequest, IRequest<InProcessLibrariesReply>
+{
+    /// <summary>
+    /// A request about a call of no tool.
+    /// </summary>
+    public InProcessLibrariesRequest() { }
+
+    /// <summary>
+    /// A request about a call of a tool.
+    /// </summary>
+    /// <param name="call">The tool and its arguments.</param>
+    public InProcessLibrariesRequest(ToolCallParams call) : base(call) { }
+}
+
+/// <summary>
+/// <see cref="InProcessLibrariesResult"/> as the answer to <see cref="InProcessLibrariesRequest"/>.
+/// </summary>
+[NewtonsoftConverter(typeof(SystemTextJsonBridge<InProcessLibrariesReply>))]
+public sealed record class InProcessLibrariesReply : InProcessLibrariesResult
+{
+    /// <summary>
+    /// An answer that names no library.
+    /// </summary>
+    public InProcessLibrariesReply() { }
+
+    /// <summary>
+    /// An answer of the libraries a call would run in process.
+    /// </summary>
+    /// <param name="result">The libraries.</param>
+    public InProcessLibrariesReply(InProcessLibrariesResult result) : base(result) { }
+}
