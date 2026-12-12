@@ -12,19 +12,25 @@ namespace RDCore.SDK.Runtime.Shared;
 /// (<strong>MS-VBAL §5.4.2.3</strong>): the end/step values are evaluated once, ahead of the loop, and
 /// read again on every <c>Next</c> without re-evaluating their source expressions.
 /// </summary>
-/// <param name="Counter">The <c>bound-variable-expression</c> symbol the loop counts through.</param>
+/// <param name="Counter">
+/// The <c>bound-variable-expression</c> symbol the loop counts through (<strong>MS-VBAL §5.6.16.6</strong>) when
+/// <paramref name="ControlExpression"/> is a simple name; <see langword="null"/> when the control expression is a variable
+/// place other than a simple name, such as an array element or a record field, which has no single symbol of its own.
+/// </param>
 /// <param name="ControlExpression">
 /// The counter's own expression node, reused as the location-bearing node for every arithmetic/
-/// let-assignment step a <c>Next</c> performs: never a synthetic stand-in.
+/// let-assignment step a <c>Next</c> performs: never a synthetic stand-in. It names the counter's place
+/// when <paramref name="Counter"/> is <see langword="null"/>.
 /// </param>
 /// <param name="End">The loop's <c>end-value</c>, evaluated once and never re-evaluated.</param>
 /// <param name="Step">The loop's <c>step-increment</c>, evaluated once and never re-evaluated.</param>
-public readonly record struct ForLoopState(Symbol Counter, ExpressionNode ControlExpression, VBTypedValue End, VBTypedValue Step)
+public readonly record struct ForLoopState(Symbol? Counter, ExpressionNode ControlExpression, VBTypedValue End, VBTypedValue Step)
 {
     /// <summary>
-    /// The counter, as the target its value is let-assigned to on every <c>Next</c>.
+    /// The counter, as the target its value is let-assigned to on every <c>Next</c>; <see langword="null"/> when <see cref="Counter"/> is,
+    /// as the place <see cref="ControlExpression"/> names is then assigned instead.
     /// </summary>
-    public VBSymbolDescValue CounterTarget { get; } = new(Counter);
+    public VBSymbolDescValue? CounterTarget { get; } = Counter is null ? null : new(Counter);
 
     /// <summary>
     /// Whether <see cref="Step"/> is negative: the loop counts down to <see cref="End"/>, and completes when the counter falls below it, rather than up
