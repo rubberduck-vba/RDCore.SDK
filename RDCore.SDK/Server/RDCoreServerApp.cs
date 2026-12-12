@@ -631,6 +631,14 @@ public abstract class RDCoreServerApp(
     protected internal static bool ClientRunsUnattended(InitializeParams request) => ReadInitializationOptions(request.InitializationOptions)?.Unattended == true;
 
     /// <summary>
+    /// Whether the client of an <c>initialize</c> request lets the server call the native libraries its execution policy trusts in its own process
+    /// (<see cref="Platform.Protocol.RDCoreInitializationOptions.InProcessLibraries"/>).
+    /// </summary>
+    /// <param name="request">The request.</param>
+    protected internal static bool ClientAllowsInProcessLibraries(InitializeParams request)
+        => ReadInitializationOptions(request.InitializationOptions)?.InProcessLibraries == true;
+
+    /// <summary>
     /// The language the client of an <c>initialize</c> request says the workspace is written in
     /// (<see cref="Platform.Protocol.RDCoreInitializationOptions.Language"/>), when it names one the platform serves.
     /// </summary>
