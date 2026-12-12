@@ -32,6 +32,14 @@ public static class DeclaredTypeKinds
     };
 
     /// <summary>
+    /// Whether a declared type is a fixed-size array, declared with bounds, as opposed to a resizable one, declared with an empty list of them
+    /// (<strong>MS-VBAL §5.2.3.1.3</strong>).
+    /// </summary>
+    /// <param name="type">The declared type of a declaration or of an expression.</param>
+    /// <returns><see langword="true"/> for a fixed-size array; <see langword="false"/> for a resizable array and for a type that is not an array.</returns>
+    public static bool IsFixedSize(VBType? type) => type is VBFixedSizeArrayType;
+
+    /// <summary>
     /// The name a declared type travels with, beside its kind (<see cref="Of"/>): for an array, the name of its elements' type, as <c>As</c> names it in
     /// the declaration (<strong>MS-VBAL §5.2.3.1.3</strong>); whether it is an array travels apart.
     /// </summary>

@@ -337,6 +337,13 @@ public sealed record class DeclarationFact(
     public bool IsArray { get; init; }
 
     /// <summary>
+    /// Whether it is declared as a fixed-size array, with bounds (<c>Dim f(1) As Row</c>), rather than a resizable one, declared with an empty list of them
+    /// (<c>Dim a() As Row</c>) or by a <c>ReDim</c> statement (<strong>MS-VBAL §5.2.3.1.3</strong>). <see langword="false"/> when it is not an
+    /// array (<see cref="IsArray"/>), and when it is a resizable one.
+    /// </summary>
+    public bool IsFixedSize { get; init; }
+
+    /// <summary>
     /// For an automatic local declared <c>Variant</c>, implicitly or not, the subtypes its writes give it (<see cref="Flow.VariantSubtypes"/>): what declaring
     /// it as a type of its own would have to hold. <see langword="null"/> for any other declaration, and when the language core could not see every write of
     /// the variable.
