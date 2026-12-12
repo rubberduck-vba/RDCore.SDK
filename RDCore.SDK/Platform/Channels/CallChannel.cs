@@ -76,7 +76,7 @@ public sealed class CallChannel : IDisposable
     private int _inWrite;
 
     // whether the first write to the output is its asynchronous write, after which a write that waits waits where disposing the output ends it (Prime): a
-    // pipe, on Linux and macOS. Read and written in a write.
+    // pipe, on Linux and macOS. Only the writing thread reads it, and the first write clears it.
     private bool _primes;
     private int _idle;
     private bool _started;
