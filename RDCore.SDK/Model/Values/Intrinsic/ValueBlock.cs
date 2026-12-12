@@ -138,6 +138,18 @@ public sealed class ValueBlock
         Written();
     }
 
+    // the first places of an array's block let the bytes of source, and known: each cell reads its element again.
+    internal void LetBytes(ReadOnlySpan<byte> source, int places)
+    {
+        source.CopyTo(Bytes);
+        if (_forgotten is not null)
+        {
+            Array.Clear(_forgotten, 0, places);
+        }
+
+        Written();
+    }
+
     // the first places of an array's block zero, and known: each cell reads its default again.
     internal void Clear(int places, int width)
     {

@@ -236,4 +236,135 @@ public sealed class VBArrayValueBlockTests
         Assert.AreEqual("kept", Read(resized, 1));
         Assert.IsFalse(resized.MadeCells.Any(made => ReferenceEquals(made.Cell, dropped)));
     }
+
+    private static short Int16At(byte[] bytes, int index) => System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(index * 2));
+
+    [TestMethod]
+    public void TheBytesOfElementsNeverWritten_AreZeros_AndCopyingThemMakesNoCell()
+    {
+        var array = NewLongs(2);
+        var bytes = new byte[12];
+        bytes.AsSpan().Fill(0xAA);
+
+        Assert.IsTrue(array.TryCopyElementBytesTo(bytes));
+
+        CollectionAssert.AreEqual(new byte[12], bytes);
+        Assert.IsEmpty(array.MadeCells);
+    }
+
+    // MS-VBAL §5.4.2.4.1: the elements are in the order every flat index reads them, the first subscript varying fastest, one element's width apart.
+    [TestMethod]
+    public void TheBytesOfARankTwoArray_AreEachElementLittleEndian_TheFirstSubscriptVaryingFastest()
+    {
+        var array = new VBFixedSizeArrayValue([(0, 1), (1, 3)], VBIntegerType.TypeInfo);
+        foreach (var subscripts in array.Subscripts())
+        {
+            Assert.IsTrue(array.TryWriteElementAt(array.IndexOf(subscripts), RecordFieldEncoding.Int16, -(10 * subscripts[0] + subscripts[1]), 0));
+        }
+
+        var bytes = new byte[array.Length * RecordShape.WidthOf(RecordFieldEncoding.Int16)];
+        Assert.IsTrue(array.TryCopyElementBytesTo(bytes));
+
+        // (0, 1), (1, 1), (0, 2), (1, 2), (0, 3), (1, 3)
+        CollectionAssert.AreEqual(new short[] { -1, -11, -2, -12, -3, -13 }, Enumerable.Range(0, 6).Select(index => Int16At(bytes, index)).ToArray());
+    }
+
+    [TestMethod]
+    public void TheBytesLetIn_AreTheElements_WhichACellMadeBeforeReads_AndAreKnown()
+    {
+        var array = NewLongs(2);
+        var cell = array.CellAt(2)!;
+        array.ForgetElements();
+
+        Assert.IsTrue(array.TryLetElementBytesFrom([1, 0, 0, 0, 0xFE, 0xFF, 0xFF, 0xFF, 7, 1, 0, 0]));
+
+        Assert.AreEqual(1L, Payload(array, 0));
+        Assert.AreEqual(-2L, Payload(array, 1));
+        Assert.AreEqual(263, cell.Value.BoxedValue);
+        CollectionAssert.AreEqual(new[] { 2 }, array.MadeCells.Select(made => made.FlatIndex).ToArray());
+        Assert.IsTrue(IsKnown(array, 0) && IsKnown(array, 1) && IsKnown(array, 2));
+    }
+
+    [TestMethod]
+    public void TheBytesCopiedOutOfARankTwoArray_LetIntoAnother_GiveItTheSameElements()
+    {
+        var array = new VBFixedSizeArrayValue([(0, 1), (1, 3)], VBDoubleType.TypeInfo);
+        for (var index = 0; index < array.Length; index++)
+        {
+            Assert.IsTrue(array.TryWriteElementAt(index, RecordFieldEncoding.Double, 0, index + 0.25));
+        }
+
+        var bytes = new byte[array.Length * RecordShape.WidthOf(RecordFieldEncoding.Double)];
+        var other = new VBFixedSizeArrayValue([(0, 1), (1, 3)], VBDoubleType.TypeInfo);
+        Assert.IsTrue(array.TryCopyElementBytesTo(bytes));
+        Assert.IsTrue(other.TryLetElementBytesFrom(bytes));
+
+        for (var index = 0; index < other.Length; index++)
+        {
+            Assert.AreEqual(index + 0.25, Read(other, index));
+        }
+    }
+
+    // the bytes are let as given: a caller that wants a Boolean's -1 or 0 normalizes them first.
+    [TestMethod]
+    public void ABooleanElementLetBytesOfOne_HoldsOne()
+    {
+        var array = new VBFixedSizeArrayValue([(0, 1)], VBBooleanType.TypeInfo);
+
+        Assert.IsTrue(array.TryLetElementBytesFrom([0xFF, 0xFF, 1, 0]));
+
+        Assert.IsTrue(array.TryReadElementAt(0, RecordFieldEncoding.Boolean, out var first, out _));
+        Assert.IsTrue(array.TryReadElementAt(1, RecordFieldEncoding.Boolean, out var second, out _));
+        Assert.AreEqual(-1L, first);
+        Assert.AreEqual(1L, second);
+    }
+
+    [TestMethod]
+    public void TheBytesOfAnArrayOfNoElement_AreNone()
+    {
+        var array = new VBResizableArrayValue([], VBLongType.TypeInfo);
+
+        Assert.IsTrue(array.TryCopyElementBytesTo([]));
+        Assert.IsTrue(array.TryLetElementBytesFrom([]));
+        Assert.IsFalse(array.TryLetElementBytesFrom([0, 0, 0, 0]));
+    }
+
+    [TestMethod]
+    [DataRow(11, DisplayName = "one byte short")]
+    [DataRow(16, DisplayName = "one element too many")]
+    public void BytesNotTheLengthOfTheElements_AreNeitherCopiedNorLet(int length)
+    {
+        var array = NewLongs(2);
+        Assert.IsTrue(array.TryWriteElementAt(0, RecordFieldEncoding.Int32, 5, 0));
+        var bytes = new byte[length];
+        bytes.AsSpan().Fill(0xAA);
+
+        Assert.IsFalse(array.TryCopyElementBytesTo(bytes));
+        Assert.IsFalse(array.TryLetElementBytesFrom(bytes));
+
+        Assert.IsTrue(bytes.All(value => value == 0xAA));
+        Assert.AreEqual(5L, Payload(array, 0));
+    }
+
+    public static IEnumerable<object[]> ElementsHeldInCells =>
+    [
+        [VBStringType.TypeInfo],
+        [VBVariantType.TypeInfo],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(ElementsHeldInCells))]
+    public void TheElementsOfAnArrayHeldInCells_AreNeitherCopiedNorLetAsBytes(VBType type)
+    {
+        var array = new VBFixedSizeArrayValue([(0, 1)], type);
+        var bytes = new byte[2 * RecordShape.WidthOf(RecordFieldEncoding.Int32)];
+
+        Assert.AreEqual(RecordFieldEncoding.None, array.ElementEncoding, "the premise: the elements are held in cells");
+        Assert.IsFalse(array.TryCopyElementBytesTo(bytes));
+        Assert.IsFalse(array.TryLetElementBytesFrom(bytes));
+        // an element held in a cell is 0 bytes wide (RecordShape.WidthOf), so no bytes are Length times that width and still refused
+        Assert.IsFalse(array.TryCopyElementBytesTo([]));
+        Assert.IsFalse(array.TryLetElementBytesFrom([]));
+        Assert.IsEmpty(array.MadeCells);
+    }
 }
