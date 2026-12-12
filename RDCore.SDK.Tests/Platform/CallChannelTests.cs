@@ -262,6 +262,47 @@ public sealed class CallChannelTests
         Assert.AreEqual(4 * 1024 * 1024, answer.Length);
     }
 
+    // a call is woken by the system, with no thread-pool thread in between: one whose answer is longer than the pipe holds completes while every pool thread
+    // is blocked and the pool may add none. The ends start first, since a listening end accepts its connection on the pool. More work items block than the
+    // pool has threads, so a work item queued after them, as a completion of the pool would be, never runs: the last one says so.
+    [TestMethod]
+    public async Task AnAnswerLongerThanThePipeHolds_CompletesWhileThePoolIsStarved()
+    {
+        using var ends = await Ends.ConnectAsync();
+        ends.Serving.Handle<int, string>("column", rows => new string('1', rows));
+        ends.Start();
+
+        ThreadPool.GetMinThreads(out var minWorkers, out var minIo);
+        ThreadPool.GetMaxThreads(out var maxWorkers, out var maxIo);
+        using var release = new ManualResetEventSlim();
+        using var ranAfter = new ManualResetEventSlim();
+        Task<string> call;
+        bool answered;
+        try
+        {
+            Assert.IsTrue(ThreadPool.SetMinThreads(1, minIo));
+            Assert.IsTrue(ThreadPool.SetMaxThreads(Environment.ProcessorCount, maxIo));
+            for (var blocked = ThreadPool.ThreadCount + Environment.ProcessorCount + 1; blocked > 0; blocked--)
+            {
+                _ = ThreadPool.UnsafeQueueUserWorkItem(_ => release.Wait(), null);
+            }
+
+            _ = ThreadPool.UnsafeQueueUserWorkItem(_ => ranAfter.Set(), null);
+            call = OnAThreadOfItsOwn(() => ends.Calling.Call<int, string>("column", 4 * 1024 * 1024));
+            answered = call.Wait(Patience);
+            Assert.IsFalse(ranAfter.IsSet, "the pool was starved while the call was made");
+        }
+        finally
+        {
+            release.Set();
+            _ = ThreadPool.SetMaxThreads(maxWorkers, maxIo);
+            _ = ThreadPool.SetMinThreads(minWorkers, minIo);
+        }
+
+        Assert.IsTrue(answered, "the call completed while the pool was starved");
+        Assert.AreEqual(4 * 1024 * 1024, (await call.WaitAsync(Patience)).Length);
+    }
+
     // a frame that a failed write cut short leaves the other end waiting for the rest of it: the end that failed to write it closes the pipe, and the call
     // that waits for the answer fails.
     [TestMethod]
