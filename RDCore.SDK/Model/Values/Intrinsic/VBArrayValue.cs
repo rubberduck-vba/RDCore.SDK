@@ -391,6 +391,71 @@ public abstract record class VBArrayValue : VBTypedValue
     }
 
     /// <summary>
+    /// Copies the bytes of every element of this array, held as bytes (<see cref="ElementEncoding"/>), into <paramref name="destination"/> in one copy, as
+    /// <see cref="TryReadElementAt"/> reads one: no cell is made of an element and no value is boxed.
+    /// </summary>
+    /// <remarks>
+    /// Each element is <see cref="RecordShape.WidthOf"/> of <see cref="ElementEncoding"/> bytes wide, little-endian, at its flat index times that width:
+    /// the elements are in the order <see cref="ElementAt"/> reads them, the first subscript varying fastest, whatever the array's rank. Whether an element
+    /// is known is not read, and an element never written copies as zeros. An array of no element copies nothing into an empty
+    /// <paramref name="destination"/>.
+    /// </remarks>
+    /// <param name="destination">Where the bytes go: <see cref="Length"/> times the width of an element.</param>
+    /// <returns><see langword="false"/>, with nothing copied, when the elements are not held as bytes (an array of <c>Variant</c>, <c>String</c>, objects or
+    /// records), or <paramref name="destination"/> is not <see cref="Length"/> times the width of an element.</returns>
+    public bool TryCopyElementBytesTo(Span<byte> destination)
+    {
+        if (!_store.IsBytes || destination.Length != _length * _store.Width)
+        {
+            return false;
+        }
+
+        if (_store.BlockOrNone is { } block)
+        {
+            block.Bytes.AsSpan(0, destination.Length).CopyTo(destination);
+        }
+        else
+        {
+            destination.Clear();
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Let-assigns every element of this array, held as bytes (<see cref="ElementEncoding"/>), the bytes of <paramref name="source"/> in one copy, as
+    /// <see cref="TryWriteElementAt"/> lets one: every element is known, and a cell made of one reads what was written.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <paramref name="source"/> holds the elements as <see cref="TryCopyElementBytesTo"/> copies them: each <see cref="RecordShape.WidthOf"/> of
+    /// <see cref="ElementEncoding"/> bytes wide, little-endian, in the order <see cref="ElementAt"/> reads them, the first subscript varying fastest,
+    /// whatever the array's rank. An array of no element is let an empty <paramref name="source"/>, which writes nothing.
+    /// </para>
+    /// <para>
+    /// The bytes are stored as given: a <c>Boolean</c> element let <c>01 00</c> holds 1, where a let-coercion gives -1 or 0, so a caller that wants either
+    /// normalizes the bytes first. The array is neither resized nor checked for a lock, as <see cref="TryWriteElementAt"/> does not.
+    /// </para>
+    /// </remarks>
+    /// <param name="source">The bytes: <see cref="Length"/> times the width of an element.</param>
+    /// <returns><see langword="false"/>, with nothing written, when the elements are not held as bytes (an array of <c>Variant</c>, <c>String</c>, objects or
+    /// records), or <paramref name="source"/> is not <see cref="Length"/> times the width of an element.</returns>
+    public bool TryLetElementBytesFrom(ReadOnlySpan<byte> source)
+    {
+        if (!_store.IsBytes || source.Length != _length * _store.Width)
+        {
+            return false;
+        }
+
+        if (_length > 0)
+        {
+            _store.Block.LetBytes(source, _length);
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Gives this array the elements of <paramref name="source"/> that a <c>ReDim Preserve</c> keeps (<strong>MS-VBAL §5.4.3.3</strong>): this array is the
     /// one the statement makes, of <paramref name="source"/>'s element type and rank, and of its bounds but the last dimension's upper bound.
     /// </summary>
