@@ -434,7 +434,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// </para>
     /// <para>
     /// The bytes are stored as given: a <c>Boolean</c> element let <c>01 00</c> holds 1, where a let-coercion gives -1 or 0, so a caller that wants either
-    /// normalizes the bytes first. The array is neither resized nor checked for a lock, as <see cref="TryWriteElementAt"/> does not.
+    /// normalizes the bytes first. The array is neither resized nor checked for a lock, as with <see cref="TryWriteElementAt"/>.
     /// </para>
     /// </remarks>
     /// <param name="source">The bytes: <see cref="Length"/> times the width of an element.</param>
