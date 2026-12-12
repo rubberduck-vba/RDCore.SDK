@@ -139,8 +139,7 @@ public record class SdkExecutionPolicyOptions
         {
             if (policy.RuleFor(ExecutionCategory.LibraryImports, new ExecutionTarget(library, null)).Mode != ExecutionPolicyMode.Allow)
             {
-                found.Add(new(nameof(LibraryImports), library, ExecutionPolicyIssueKind.TrustNeverUsed,
-                    list: nameof(SdkLibraryImportsRuleOptions.TrustedLibraries)));
+                found.Add(new(nameof(LibraryImports), library, ExecutionPolicyIssueKind.TrustNeverUsed));
             }
         }
 

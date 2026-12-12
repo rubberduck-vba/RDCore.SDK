@@ -342,15 +342,6 @@ public sealed class ExecutionPolicyRulesTests
         Assert.AreEqual(trusted, policy.Trusts(Import("mylib", "Alias", alias: entryPoint)), "a Declare is matched by the entry point it calls");
     }
 
-    [TestMethod]
-    public void AWithdrawal_UnderTheTargetsOtherName_TakesTheTrust()
-    {
-        var (policy, _) = Bound("""{ "LibraryImports": { "TrustedLibraries": [ "mylib" ], "UntrustedFunctions": [ "other!add" ] } }""");
-
-        Assert.IsTrue(policy.Trusts(new ExecutionTarget("mylib", "add")));
-        Assert.IsFalse(policy.Trusts(new ExecutionTarget("mylib", "add"), new ExecutionTarget("other", "add")));
-    }
-
     // a built program runs under the stricter of the policy it was built with and the policy where it runs: neither can grant what the other doesn't.
     [TestMethod]
     public void TheStricterOfTwoPolicies_TrustsWhatBothTrust_AndWithdrawsWhatEitherWithdraws()

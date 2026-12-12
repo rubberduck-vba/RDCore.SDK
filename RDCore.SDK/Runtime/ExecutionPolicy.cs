@@ -262,34 +262,18 @@ public sealed record class ExecutionPolicy
 
     /// <summary>
     /// Whether a call of a procedure a <c>Declare</c> statement imports is trusted to run in the process that makes it, rather than in a host of its own:
-    /// its library is one the settings trust (<see cref="Server.Configuration.SdkLibraryImportsRuleOptions.TrustedLibraries"/>), and neither of its names
-    /// is a function, or a library, whose trust the settings withdraw (<see cref="Server.Configuration.SdkLibraryImportsRuleOptions.UntrustedFunctions"/>).
+    /// its library is one the settings trust (<see cref="Server.Configuration.SdkLibraryImportsRuleOptions.TrustedLibraries"/>), and neither its function
+    /// nor its library is one whose trust the settings withdraw (<see cref="Server.Configuration.SdkLibraryImportsRuleOptions.UntrustedFunctions"/>).
     /// </summary>
     /// <remarks>
     /// A grant is a permission, apart from the rules: it makes no call that the rules refuse, and <see cref="IsPassThrough"/> does not count it. Where it
     /// runs the call is the host's to decide.
     /// </remarks>
-    /// <param name="target">The call's target (<see cref="ExecutionTarget.Of(Abstract.Execution.ExternalCallRequest, out ExecutionTarget?)"/>).</param>
-    /// <param name="also">The other name of the call's target, or <see langword="null"/>.</param>
+    /// <param name="target">The call's target: its library and entry point (<see cref="ExecutionTarget.Of(Model.Symbols.Abstract.VBTypeMemberSymbol)"/>).</param>
     /// <returns><see langword="true"/> when the call is trusted.</returns>
-    public bool Trusts(ExecutionTarget target, ExecutionTarget? also = null)
-    {
-        if (!TrustedLibraries.Contains(target.Library))
-        {
-            return false;
-        }
-
-        foreach (var named in (ReadOnlySpan<ExecutionTarget?>)[target, also])
-        {
-            if (named is { } each && (UntrustedFunctions.Contains(each.Library)
-                || each.Member is not null && UntrustedFunctions.Contains(each.KeyIn(ExecutionCategory.LibraryImports))))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    public bool Trusts(ExecutionTarget target)
+        => TrustedLibraries.Contains(target.Library) && !UntrustedFunctions.Contains(target.Library)
+        && (target.Member is null || !UntrustedFunctions.Contains(target.KeyIn(ExecutionCategory.LibraryImports)));
 
     /// <summary>
     /// Whether every rule, <see cref="FileIO"/>'s included, makes every call and records none, and no category has rules for its libraries or members
