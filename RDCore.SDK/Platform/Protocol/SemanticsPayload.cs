@@ -103,6 +103,11 @@ public record class CompileErrorDto(RDCoreDiagnosticCode Code, SourceLocation Lo
 /// that it returns a <c>String</c> (<see cref="ExpressionFact.StringForm"/>); <see langword="null"/> otherwise.
 /// </param>
 /// <param name="LetValueIsArray">Whether the declared type of the value parameter of the <c>Property Let</c> is an array.</param>
+/// <param name="IsFixedSize">
+/// Whether its declared type is a fixed-size array, declared with bounds (<c>Dim f(1) As Row</c>, or a field <c>Fix(1) As Pair</c> of a user-defined type),
+/// rather than a resizable one, declared with an empty list of them (<c>Dim a() As Row</c>) or by a <c>ReDim</c> (<strong>MS-VBAL §5.2.3.1.3</strong>);
+/// see <see cref="ExpressionFact.DeclaredType"/>. <see langword="false"/> when it is not an array (<see cref="IsArray"/>), and when it is a resizable one.
+/// </param>
 public record class ExpressionFactDto(
     SyntaxNodeId Node,
     SourceLocation Location,
@@ -123,7 +128,8 @@ public record class ExpressionFactDto(
     NativeCallPlatforms? NativeCall = null,
     SetCoercionFact? SetCoercion = null,
     string? StringForm = null,
-    bool LetValueIsArray = false)
+    bool LetValueIsArray = false,
+    bool IsFixedSize = false)
 {
     /// <summary>
     /// Describes a fact for the wire.
@@ -136,7 +142,7 @@ public record class ExpressionFactDto(
         return new(fact.Node, fact.Location, DeclaredTypeKinds.NameOf(fact.DeclaredType), fact.Classification, fact.Binding?.Uri, fact.Flags,
             fact.Error is null ? null : CompileErrorDto.From(fact.Error), fact.Creates, kind, isArray, fact.ConstantValue,
             fact.Accessors, DeclaredTypeKinds.NameOf(fact.LetValueType), fact.DefaultMember, fact.IsLetCoerced, letKind, fact.NativeCall,
-            fact.SetCoercion, fact.StringForm, letIsArray);
+            fact.SetCoercion, fact.StringForm, letIsArray, DeclaredTypeKinds.IsFixedSize(fact.DeclaredType));
     }
 }
 
@@ -469,13 +475,18 @@ public record class ProcedureSemanticsDto(
 /// For a <c>Variant</c> automatic local, the subtypes its writes give it (<see cref="DeclarationFact.AssignedSubtypes"/>);
 /// <see langword="null"/> for any other declaration, and when that is not stated.
 /// </param>
+/// <param name="IsFixedSize">
+/// Whether it is declared as a fixed-size array, with bounds, rather than a resizable one (<see cref="DeclarationFact.IsFixedSize"/>,
+/// <strong>MS-VBAL §5.2.3.1.3</strong>); <see langword="false"/> when it is not an array.
+/// </param>
 public record class DeclarationFactDto(
     Uri Symbol, string Name, DeclarationKind Kind, AccessModifier Access, bool IsImplicit, SourceLocation Location, DeclarationReferences? References,
     DeclarationRole Role = DeclarationRole.None, LocalDeclarationKind? DeclaredBy = null, HiddenDeclaration? Hides = null,
     ImmutableArray<DeclarationReference>? ReferencedFrom = null, DeclaredTypeKind? TypeKind = null, bool IsArray = false, Uri? AutoInstantiates = null,
     CompiledPlatforms? CompiledOn = null, ImmutableArray<CompiledPlatforms>? StatementsCompiledOn = null, DeclarationBindingDto? Binding = null,
     bool IsUsedByReferencingProjects = false, bool? IsReferredToByABoundMember = null, bool? IsWrittenByABoundMember = null,
-    ImmutableArray<DeclaredClassFact>? DeclaredClasses = null, VariantSubtypes? AssignedSubtypes = null);
+    ImmutableArray<DeclaredClassFact>? DeclaredClasses = null, VariantSubtypes? AssignedSubtypes = null,
+    bool IsFixedSize = false);
 
 /// <summary>
 /// A <see cref="DeclarationBinding"/>, as it travels: the member it binds is the declaration it is the binding of, and its role is the declaration's
@@ -583,7 +594,8 @@ public record class ModuleSemanticsDto(
                     binding.Source.Uri, binding.Bound?.Uri, binding.BoundLibrary, binding.IsBoundInSourceProject, binding.IsSourceAControl)
                 : null,
             declaration.IsUsedByReferencingProjects, declaration.IsReferredToByABoundMember, declaration.IsWrittenByABoundMember,
-            declaration.DeclaredClasses.IsDefaultOrEmpty ? null : declaration.DeclaredClasses, declaration.AssignedSubtypes))],
+            declaration.DeclaredClasses.IsDefaultOrEmpty ? null : declaration.DeclaredClasses, declaration.AssignedSubtypes,
+            declaration.IsFixedSize))],
         model.Language,
         model.Class,
         model.Document,

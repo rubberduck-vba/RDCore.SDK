@@ -75,6 +75,23 @@ public sealed class DeclaredTypeKindsTests
     public void ADeclaredTypeThatTravels_IsWrittenAsAFunctionsResultWritesIt(string name, bool isArray, string written)
         => Assert.AreEqual(written, DeclaredTypeKinds.Written(name, isArray));
 
+    // MS-VBAL §5.2.3.1.3: declared with bounds is fixed-size, declared with an empty list of them is resizable.
+    [TestMethod]
+    [DataRow(true, true, DisplayName = "a fixed-size array")]
+    [DataRow(false, true, DisplayName = "a resizable array")]
+    [DataRow(false, false, DisplayName = "a type that is no array")]
+    public void AnExpressionsFact_TravelsWithWhetherItsDeclaredTypeIsAFixedSizeArray(bool isFixedSize, bool isArray)
+    {
+        VBType type = isFixedSize ? new VBFixedSizeArrayType(Point()) : isArray ? new VBResizableArrayType(Point()) : Point();
+        var fact = new ExpressionFact(new SyntaxNodeId("/Module1.bas", [2, 0]), new SourceLocation(Root, SourceRange.Empty), type,
+            ExpressionClassification.Variable, null, default);
+
+        var read = PlatformJson.Deserialize<ExpressionFactDto>(PlatformJson.Serialize(ExpressionFactDto.From(fact)));
+
+        Assert.AreEqual((isArray, isFixedSize), (read.IsArray, read.IsFixedSize));
+        Assert.AreEqual(isFixedSize, DeclaredTypeKinds.IsFixedSize(type));
+    }
+
     [TestMethod]
     public void AnExpressionsFact_TravelsWithTheKindOfItsDeclaredType()
     {

@@ -27,6 +27,23 @@ public sealed class DeclarationBindingWireTests
             .Declarations.Single();
     }
 
+    // whether an array is fixed-size travels with its declaration, beside whether it is an array (MS-VBAL §5.2.3.1.3).
+    [TestMethod]
+    [DataRow(true, true, DisplayName = "a fixed-size array")]
+    [DataRow(true, false, DisplayName = "a resizable array")]
+    [DataRow(false, false, DisplayName = "no array")]
+    public void WhetherADeclarationIsAFixedSizeArray_IsReadBackAsItWasWritten(bool isArray, bool isFixedSize)
+    {
+        var declaration = new DeclarationFact(new SemanticId(Handler), "f", DeclarationKind.Variable, AccessModifier.Private, false,
+            new SourceLocation(Module, SourceRange.Empty), null) { IsArray = isArray, IsFixedSize = isFixedSize };
+        var model = new ModuleSemanticModel(Module, [], []) { Declarations = [declaration] };
+
+        var read = PlatformJson.Deserialize<SemanticsPayload>(PlatformJson.Serialize(new SemanticsPayload([ModuleSemanticsDto.From(model)]))).Modules.Single()
+            .Declarations.Single();
+
+        Assert.AreEqual((isArray, isFixedSize), (read.IsArray, read.IsFixedSize));
+    }
+
     // every role travels, the program's entry point and an extension's alike: an analyzer tells them apart.
     [TestMethod]
     public void EveryRoleOfADeclaration_IsReadBackAsItWasWritten()
