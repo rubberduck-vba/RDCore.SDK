@@ -353,7 +353,8 @@ public sealed class VBArrayValueBlockTests
         Assert.AreEqual(1L, Payload(array, 0));
         Assert.AreEqual(-2L, Payload(array, 1));
         Assert.AreEqual(263, cell.Value.BoxedValue);
-        CollectionAssert.AreEqual(new[] { 2 }, array.MadeCells.Select(made => made.FlatIndex).ToArray());
+        Assert.IsFalse(array.MadeCells.Any(), "an element held as bytes keeps no cell");
+        Assert.IsTrue(array.IsCellOfAnElement(cell));
         Assert.IsTrue(IsKnown(array, 0) && IsKnown(array, 1) && IsKnown(array, 2));
     }
 
