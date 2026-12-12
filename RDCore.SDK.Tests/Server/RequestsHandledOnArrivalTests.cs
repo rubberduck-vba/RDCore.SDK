@@ -59,6 +59,9 @@ public sealed class RequestsHandledOnArrivalTests
         public TaskCompletionSource FirstCountLetGo { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public List<int> Counted { get; } = [];
+
+        // what each step said of itself, in the order said.
+        public List<string> Steps { get; } = [];
     }
 
     private sealed class CountHandler(Program program) : RDCoreRequestHandler<CountParams, int>
@@ -82,6 +85,40 @@ public sealed class RequestsHandledOnArrivalTests
     private sealed class EchoHandler : RDCoreRequestHandler<EchoParams, int>
     {
         protected override Task<int> HandleAsync(EchoParams request, CancellationToken token) => Task.FromResult(request.Value);
+    }
+
+    [Method("test/step", Direction.ClientToServer)]
+    public sealed record class StepParams : IRequest, IRequest<int>
+    {
+        public int Step { get; init; }
+
+        public bool Fails { get; init; }
+    }
+
+    // a step of a run of requests that are not marked: the first waits until the run is paused; each says when it begins and ends.
+    private sealed class StepHandler(Program program) : RDCoreRequestHandler<StepParams, int>
+    {
+        protected override async Task<int> HandleAsync(StepParams request, CancellationToken token)
+        {
+            lock (program.Steps)
+            {
+                program.Steps.Add($"begun {request.Step}");
+            }
+
+            if (request.Step == 1)
+            {
+                program.Started.TrySetResult();
+                await program.Paused.Task.WaitAsync(token);
+            }
+
+            await Task.Yield();
+            lock (program.Steps)
+            {
+                program.Steps.Add($"ended {request.Step}");
+            }
+
+            return request.Fails ? throw new InvalidOperationException($"step {request.Step} failed") : request.Step;
+        }
     }
 
     private sealed class RunHandler(Program program) : RDCoreRequestHandler<RunParams, string>
@@ -206,6 +243,29 @@ public sealed class RequestsHandledOnArrivalTests
         CollectionAssert.AreEqual(new[] { 1, 2 }, program.Counted);
     }
 
+    // a server handles the requests it is sent one at a time, in the order sent, when their handler is added with no options: a sender may send a run of them
+    // without waiting for each answer. A request that fails is answered its error, and the ones after it are handled.
+    [TestMethod]
+    public async Task RequestsNotMarked_AreHandledOneAtATime_InTheOrderSent_AndOneThatFailsStopsNoOther()
+    {
+        using var timeout = new CancellationTokenSource(Hung);
+        var program = new Program();
+        var (server, client) = await ConnectAsync(program, timeout.Token);
+        using var _server = server;
+        using var _client = client;
+
+        var first = client.SendRequest<int>(new StepParams { Step = 1 }, timeout.Token);
+        await program.Started.Task.WaitAsync(Hung);
+        var second = client.SendRequest<int>(new StepParams { Step = 2, Fails = true }, timeout.Token);
+        var third = client.SendRequest<int>(new StepParams { Step = 3 }, timeout.Token);
+        Assert.IsTrue(await client.SendRequest<bool>(new PauseParams(), timeout.Token).WaitAsync(Hung), "the steps after the first were read");
+
+        Assert.AreEqual(1, await first.WaitAsync(Hung));
+        _ = await Assert.ThrowsExactlyAsync<OmniSharp.Extensions.JsonRpc.Server.InternalErrorException>(() => second.WaitAsync(Hung));
+        Assert.AreEqual(3, await third.WaitAsync(Hung));
+        CollectionAssert.AreEqual(new[] { "begun 1", "ended 1", "begun 2", "ended 2", "begun 3", "ended 3" }, program.Steps);
+    }
+
     // a server that receives what it is sent as an RDCore server does.
     private static async Task<(OmniSharpLanguageServer Server, LanguageClient Client)> ConnectAsync(Program program, CancellationToken token)
     {
@@ -220,6 +280,7 @@ public sealed class RequestsHandledOnArrivalTests
             .AddHandler(new InOrderHandler(program))
             .AddHandler(new CountHandler(program))
             .AddHandler(new EchoHandler())
+            .AddHandler(new StepHandler(program))
             .AddHandler(new NoteHandler(program))
             .WithServices(services => services
                 .AddSingleton<ArrivalRequests>()
