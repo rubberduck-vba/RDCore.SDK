@@ -62,4 +62,27 @@ public sealed class CompositeLibrarySource(params IReadOnlyList<ILibrarySource> 
 
         return [];
     }
+
+    /// <summary>
+    /// Gets the descriptions of the libraries of a name that may have a class of a programmatic identifier, from the first source that has a library of the
+    /// name, as <see cref="DescriptionsOf(string)"/> does: a later source's libraries of the name are not given, even when the first has none with the class.
+    /// </summary>
+    /// <param name="name">The name of the libraries.</param>
+    /// <param name="progId">The identifier, as code writes it.</param>
+    /// <param name="candidates">The first source's descriptions that may have the class.</param>
+    /// <returns><see langword="false"/> when no source has a library of the name.</returns>
+    /// <exception cref="InvalidDataException">The first source that has one cannot read a description that may have the class.</exception>
+    bool ILibrarySource.TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
+    {
+        foreach (var source in Sources)
+        {
+            if (source.TryGetCandidates(name, progId, out candidates))
+            {
+                return true;
+            }
+        }
+
+        candidates = [];
+        return false;
+    }
 }
