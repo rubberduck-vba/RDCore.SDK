@@ -355,7 +355,9 @@ public sealed class CallChannel : IDisposable
     // pipe ends that wait, which fails the write (an IOException). The first frame's length prefix is that asynchronous write: nothing was written to the
     // pipe before it, so it completes at once. Gives how much of the frame it wrote. One race is left to .NET: the thread that watches the sockets reads
     // whether a socket's next send is synchronous without a lock, and when it reads it wrong it gives the wake to the thread pool instead
-    // (SocketAsyncContext.HandleSyncEventsSpeculatively, dotnet/runtime v11.0.1 SocketAsyncContext.Unix.cs:2228-2236): rare, and one wait at most.
+    // (SocketAsyncContext.HandleSyncEventsSpeculatively, dotnet/runtime v11.0.1 SocketAsyncContext.Unix.cs:2228-2236): rare, and then that wait waits for
+    // a pool thread, for as long as the pool is starved. On Linux, each wait also queues one work item to the pool that does nothing the writer waits on:
+    // the pipe's socket reads as readable on every edge, and its receive queue has no synchronous operation to settle (SocketAsyncEngine.Unix.cs:284-308).
     private int Prime(byte[] frame)
     {
         _primes = false;
