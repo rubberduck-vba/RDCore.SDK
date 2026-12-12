@@ -72,7 +72,7 @@ public sealed class CompositeLibrarySource(params IReadOnlyList<ILibrarySource> 
     /// <param name="candidates">The first source's descriptions that may have the class.</param>
     /// <returns><see langword="false"/> when no source has a library of the name.</returns>
     /// <exception cref="InvalidDataException">The first source that has one cannot read a description that may have the class.</exception>
-    public bool TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
+    bool ILibrarySource.TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
     {
         foreach (var source in Sources)
         {

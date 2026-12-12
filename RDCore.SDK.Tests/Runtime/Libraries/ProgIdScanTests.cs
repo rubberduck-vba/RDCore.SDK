@@ -6,7 +6,7 @@ namespace RDCore.Tests.Runtime.Libraries;
 
 /// <summary>
 /// A folder of description files looks a programmatic identifier up (<see cref="ILibrarySource.TryGetByProgId"/>) reading only the files whose text may
-/// hold it (<see cref="DirectoryLibrarySource.TryGetCandidates"/>): a file that cannot is not read, which shows when it is one that cannot be read, and a
+/// hold it (<see cref="ILibrarySource.TryGetCandidates"/>): a file that cannot is not read, which shows when it is one that cannot be read, and a
 /// class <see cref="ProgIds.Matches"/> finds is found still, however the file writes its identifier.
 /// </summary>
 [TestClass]
@@ -45,6 +45,7 @@ public sealed class ProgIdScanTests
     [DataRow("DAO\\u002EDBEngine.120", "DAO.DBEngine", DisplayName = "the file escapes a '.'")]
     [DataRow("\\u0044AO.DBEngine.120", "dao.dbengine", DisplayName = "the file escapes a letter")]
     [DataRow("\\u0064AO.DBEngine.120", "DAO.DBEngine", DisplayName = "the file escapes a letter in another case")]
+    [DataRow("Société.Chose.1", "société.chose", DisplayName = "an identifier of a character outside ASCII")]
     public void AClassTheIdentifierMatches_IsFound_HoweverTheFileWritesIt(string described, string written)
     {
         var (_, source) = Folder(("Jet.json", Library("Jet", "DBEngine", described)));
@@ -135,5 +136,13 @@ public sealed class ProgIdScanTests
     {
         var bytes = Encoding.UTF8.GetBytes(new string(' ', DirectoryLibrarySource.ScanBufferSize - 3) + text);
         Assert.IsFalse(DirectoryLibrarySource.MayHold(new MemoryStream(bytes), "dao.dbengine"));
+    }
+
+    // an identifier longer than any programmatic identifier is not scanned for: no text is shown not to hold it.
+    [TestMethod]
+    public void AnIdentifierLongerThanTheScannedLength_MayBeInAnyText()
+    {
+        Assert.IsTrue(DirectoryLibrarySource.MayHold(new MemoryStream("{}"u8.ToArray()), new string('a', DirectoryLibrarySource.MaxScannedLength + 1)));
+        Assert.IsFalse(DirectoryLibrarySource.MayHold(new MemoryStream("{}"u8.ToArray()), new string('a', DirectoryLibrarySource.MaxScannedLength)));
     }
 }

@@ -81,7 +81,7 @@ public interface ILibrarySource
     /// <param name="library">The description of the library; the first of its descriptions that has the class.</param>
     /// <param name="described">The class.</param>
     /// <returns><see langword="false"/> when no description of the source has a class of that identifier.</returns>
-    /// <exception cref="InvalidDataException">A description that may have the class (<see cref="TryGetCandidates"/>) cannot be read.</exception>
+    /// <exception cref="InvalidDataException">A description whose text may hold the identifier cannot be read.</exception>
     bool TryGetByProgId(string progId, [NotNullWhen(true)] out LibraryDescription? library, [NotNullWhen(true)] out ClassDescription? described)
     {
         foreach (var name in Names.Prepend(progId.Split('.')[0]).Distinct(StringComparer.OrdinalIgnoreCase))
@@ -120,7 +120,7 @@ public interface ILibrarySource
     /// <see langword="true"/> when it has one, even when it can tell that none has the class.
     /// </returns>
     /// <exception cref="InvalidDataException">A description that may have the class cannot be read.</exception>
-    bool TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
+    internal bool TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
     {
         candidates = [.. DescriptionsOf(name)];
         return candidates.Count > 0;
@@ -203,10 +203,11 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
     /// <param name="candidates">The descriptions that may have the class.</param>
     /// <returns><see langword="false"/> when the folder has no file of the name.</returns>
     /// <exception cref="InvalidDataException">A file that may have the class cannot be read.</exception>
-    public bool TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
+    bool ILibrarySource.TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
     {
         string[] files = string.IsNullOrWhiteSpace(name) ? [] : [.. Files().Where(path => string.Equals(LibraryNameOf(path), name, StringComparison.OrdinalIgnoreCase))];
-        candidates = [.. files.Where(file => MayHave(file, progId)).Select(file => Read(file, name))];
+        var identifier = progId.ToLowerInvariant();
+        candidates = [.. files.Where(file => MayHave(file, identifier)).Select(file => Read(file, name))];
         return files.Length > 0;
     }
 
@@ -221,13 +222,20 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
     /// </summary>
     internal const int ScanBufferSize = 1 << 16;
 
+    /// <summary>
+    /// The longest identifier a text is scanned for: longer than a programmatic identifier is (a COM one is 39 characters at most), and short enough to be
+    /// held on the stack.
+    /// </summary>
+    internal const int MaxScannedLength = 255;
+
     // a file may have a class of the identifier unless its text cannot hold the identifier: a class's identifier is a JSON string in the file, and one that
     // matches starts with the identifier the code writes (ProgIds.Matches), so its bytes are in the file, ignoring the case of ASCII letters, or one of its
     // characters is written as an escape (A). An identifier of other characters than ASCII letters, digits, '.', '_' and '-' is not scanned for: a
-    // JSON short escape (\/) could write one. A file already read is not scanned: its description says.
-    private bool MayHave(string file, string progId)
+    // JSON short escape (\/) could write one; nor is one longer than a programmatic identifier is (a COM one is 39 characters at most). A file already read is
+    // not scanned: its description says.
+    private bool MayHave(string file, string identifier)
     {
-        if (progId.Length == 0 || !progId.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-'))
+        if (identifier.Length is 0 or > MaxScannedLength || !identifier.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-'))
         {
             return true;
         }
@@ -239,7 +247,7 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
             return true;
         }
 
-        var key = (file, progId.ToLowerInvariant());
+        var key = (file, identifier);
         if (_scanned.TryGetValue(key, out var scanned) && scanned.WrittenUtc == writtenUtc && scanned.Length == length)
         {
             return scanned.May;
@@ -257,9 +265,15 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
     /// identifier's.
     /// </summary>
     /// <param name="text">The text, as UTF-8 bytes; disposed of.</param>
-    /// <param name="identifier">The identifier, in lower case.</param>
+    /// <param name="identifier">The identifier, in lower case; one longer than <see cref="MaxScannedLength"/> may be in any text.</param>
     internal static bool MayHold(Stream text, string identifier)
     {
+        if (identifier.Length > MaxScannedLength)
+        {
+            text.Dispose();
+            return true;
+        }
+
         Span<byte> wanted = stackalloc byte[identifier.Length];
         for (var index = 0; index < identifier.Length; index++)
         {
@@ -268,7 +282,7 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
 
         // a part keeps the end of the one before, so that an identifier or an escape that a part's end cuts is whole in the next.
         var keep = Math.Max(wanted.Length, 6) - 1;
-        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(ScanBufferSize + keep);
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(ScanBufferSize);
         try
         {
             using (text)
@@ -276,7 +290,8 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
                 var kept = 0;
                 var start = true;
                 int count;
-                while ((count = text.Read(buffer, kept, ScanBufferSize)) > 0)
+                // the first part is at least the longest byte order mark, unless the text is shorter.
+                while ((count = text.ReadAtLeast(buffer.AsSpan(kept, ScanBufferSize - kept), start ? 4 : 1, throwOnEndOfStream: false)) > 0)
                 {
                     var part = buffer.AsSpan(0, kept + count);
                     if (start && (part.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]) || part.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF])
