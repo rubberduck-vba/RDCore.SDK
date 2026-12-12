@@ -206,7 +206,8 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
     bool ILibrarySource.TryGetCandidates(string name, string progId, out IReadOnlyList<LibraryDescription> candidates)
     {
         string[] files = string.IsNullOrWhiteSpace(name) ? [] : [.. Files().Where(path => string.Equals(LibraryNameOf(path), name, StringComparison.OrdinalIgnoreCase))];
-        var identifier = progId.ToLowerInvariant();
+        // lowered only when it is ASCII: lowering maps a character outside ASCII to an ASCII one (the Kelvin sign to 'k'), which its file does not write.
+        var identifier = progId.All(char.IsAscii) ? progId.ToLowerInvariant() : progId;
         candidates = [.. files.Where(file => MayHave(file, identifier)).Select(file => Read(file, name))];
         return files.Length > 0;
     }

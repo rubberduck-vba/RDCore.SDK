@@ -46,6 +46,7 @@ public sealed class ProgIdScanTests
     [DataRow("\\u0044AO.DBEngine.120", "dao.dbengine", DisplayName = "the file escapes a letter")]
     [DataRow("\\u0064AO.DBEngine.120", "DAO.DBEngine", DisplayName = "the file escapes a letter in another case")]
     [DataRow("Société.Chose.1", "société.chose", DisplayName = "an identifier of a character outside ASCII")]
+    [DataRow("Kelvin.Thing.1", "Kelvin.Thing", DisplayName = "an identifier of a character outside ASCII that lowers to one in it")]
     public void AClassTheIdentifierMatches_IsFound_HoweverTheFileWritesIt(string described, string written)
     {
         var (_, source) = Folder(("Jet.json", Library("Jet", "DBEngine", described)));
