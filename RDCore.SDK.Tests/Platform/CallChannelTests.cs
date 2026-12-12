@@ -263,8 +263,11 @@ public sealed class CallChannelTests
     }
 
     // a call is woken by the system, with no thread-pool thread in between: one whose answer is longer than the pipe holds completes while every pool thread
-    // is blocked and the pool may add none. The ends start first, since a listening end accepts its connection on the pool. More work items block than the
-    // pool has threads, so a work item queued after them, as a completion of the pool would be, never runs: the last one says so.
+    // is blocked and the pool may add none. The ends start first, since a listening end accepts its connection on the pool. The pool's queue is first in,
+    // first out, and more work items that block are queued than the pool has threads or may add: while they block, the queue never reaches what comes
+    // after them. The work item queued last, where a completion of the pool would be queued, is checked once the call completes: it has not run, so no
+    // pool thread ran anything after the blocking ones. Nothing waits for it. Every work item is released, and the pool's limits restored, however the
+    // test ends.
     [TestMethod]
     public async Task AnAnswerLongerThanThePipeHolds_CompletesWhileThePoolIsStarved()
     {
@@ -274,8 +277,9 @@ public sealed class CallChannelTests
 
         ThreadPool.GetMinThreads(out var minWorkers, out var minIo);
         ThreadPool.GetMaxThreads(out var maxWorkers, out var maxIo);
-        using var release = new ManualResetEventSlim();
-        using var ranAfter = new ManualResetEventSlim();
+        // not disposed: the work items read them after the test returns.
+        var release = new ManualResetEventSlim();
+        var ranAfter = new ManualResetEventSlim();
         Task<string> call;
         bool answered;
         try

@@ -353,7 +353,9 @@ public sealed class CallChannel : IDisposable
     // macOS, neither the write nor the pipe's disposal ends until the other end reads or goes. The pipe's asynchronous write sets its socket
     // non-blocking, once: its synchronous write then waits in .NET, woken by the thread that watches the sockets with no pool thread, and disposing the
     // pipe ends that wait, which fails the write (an IOException). The first frame's length prefix is that asynchronous write: nothing was written to the
-    // pipe before it, so it completes at once. Gives how much of the frame it wrote.
+    // pipe before it, so it completes at once. Gives how much of the frame it wrote. One race is left to .NET: the thread that watches the sockets reads
+    // whether a socket's next send is synchronous without a lock, and when it reads it wrong it gives the wake to the thread pool instead
+    // (SocketAsyncContext.HandleSyncEventsSpeculatively, dotnet/runtime v11.0.1 SocketAsyncContext.Unix.cs:2228-2236): rare, and one wait at most.
     private int Prime(byte[] frame)
     {
         _primes = false;
