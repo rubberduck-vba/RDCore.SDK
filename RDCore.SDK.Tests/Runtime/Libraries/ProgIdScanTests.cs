@@ -53,6 +53,23 @@ public sealed class ProgIdScanTests
         Assert.AreEqual("DBEngine", found.Name);
     }
 
+    // a description is read in the encoding its byte order mark says, so its bytes are not the identifier's UTF-8 ones.
+    [TestMethod]
+    [DataRow("utf-16")]
+    [DataRow("utf-16BE")]
+    [DataRow("utf-32BE")]
+    public void AClassOfADescriptionInAnotherEncoding_IsFound(string encoding)
+    {
+        var text = Encoding.GetEncoding(encoding);
+        var files = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [Path.Combine(Symbols, "Jet.json")] = new([.. text.GetPreamble(), .. text.GetBytes(Library("Jet", "DBEngine", "DAO.DBEngine.120"))]),
+        });
+
+        Assert.IsTrue(((ILibrarySource)new DirectoryLibrarySource(files, Symbols)).TryGetByProgId("DAO.DBEngine", out var library, out _));
+        Assert.AreEqual("Jet", library.Name);
+    }
+
     [TestMethod]
     public void AFileThatCannotHaveTheClass_IsNotRead()
     {

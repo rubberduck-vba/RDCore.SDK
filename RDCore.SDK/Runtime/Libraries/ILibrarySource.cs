@@ -252,7 +252,9 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
 
     /// <summary>
     /// Whether a JSON text may hold an identifier of ASCII letters, digits, <c>.</c>, <c>_</c> and <c>-</c> in a string: it holds its bytes, ignoring the case
-    /// of ASCII letters, or an escape (<c>\uXXXX</c>) of one of its characters. The text is read through a pooled buffer, and is not decoded.
+    /// of ASCII letters, or an escape (<c>\uXXXX</c>) of one of its characters. The text is read through a pooled buffer, and is not decoded. A text that
+    /// starts with the byte order mark of UTF-16 or UTF-32 may hold it: a description is read in the encoding its mark says, and its bytes are not the
+    /// identifier's.
     /// </summary>
     /// <param name="text">The text, as UTF-8 bytes; disposed of.</param>
     /// <param name="identifier">The identifier, in lower case.</param>
@@ -272,10 +274,18 @@ public sealed class DirectoryLibrarySource(IFileSystem fileSystem, string direct
             using (text)
             {
                 var kept = 0;
+                var start = true;
                 int count;
                 while ((count = text.Read(buffer, kept, ScanBufferSize)) > 0)
                 {
                     var part = buffer.AsSpan(0, kept + count);
+                    if (start && (part.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]) || part.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF])
+                        || part.StartsWith((ReadOnlySpan<byte>)[0x00, 0x00, 0xFE, 0xFF])))
+                    {
+                        return true;
+                    }
+
+                    start = false;
                     foreach (ref var each in part[kept..])
                     {
                         each = each is >= (byte)'A' and <= (byte)'Z' ? (byte)(each | 0x20) : each;
