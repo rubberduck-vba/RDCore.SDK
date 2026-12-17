@@ -418,7 +418,7 @@ public sealed record class ClassDescription
     /// <para>
     /// <see cref="LibrarySymbolReader"/> reads each as one of the class symbol's <see cref="Model.Symbols.VBClassModuleSymbol.ImplementedInterfaces"/>,
     /// after its <see cref="DefaultInterface"/>, and the class's type has the type of each among its
-    /// <see cref="Model.Types.Complex.VBClassType.Supertypes"/>, whatever the order of the libraries it is given: the classes named are read first. A name
+    /// <see cref="Model.Types.Complex.VBClassType.Supertypes"/>, whatever the order of the libraries it is given. A name
     /// that names none of the classes read, or names the class itself, is left out, and a class named twice is there once.
     /// </para>
     /// <para>

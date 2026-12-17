@@ -18,46 +18,64 @@ namespace RDCore.SDK.Model.Types.Complex;
 public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTypeMemberSymbol> Members, bool IsHidden = false)
     : VBType(Symbol.Name, IsHidden), IVBMemberOwnerType
 {
-    // set by Bind, once, for a type that is declared before its class is read; every other is made with them.
+    // fields, not automatic properties, for Bind alone: it gives them to a type that members were declared as before its class was read.
     private VBClassModuleSymbol _symbol = Symbol;
     private ImmutableArray<VBTypeMemberSymbol> _members = Members;
     private VBType[] _supertypes = [VBObjectType.TypeInfo];
     private VBTypeMemberSymbol? _defaultMember;
 
-    /// <summary>The class module.</summary>
+    /// <summary>
+    /// The class module the type is of.
+    /// </summary>
     public VBClassModuleSymbol Symbol { get => _symbol; init => _symbol = value; }
 
-    /// <summary>The members of the class's default interface.</summary>
+    /// <summary>
+    /// The members of the class's default interface, which a member access on an object of the class names (<strong>MS-VBAL §5.6.12</strong>).
+    /// </summary>
     public ImmutableArray<VBTypeMemberSymbol> Members { get => _members; init => _members = value; }
 
     /// <summary>
-    /// The type of a class that is not read yet, known by its name and its library: members can be declared as it, the class's own among them, before
+    /// The type of a class that is known only by its name and its library: members can be declared as it, the class's own among them, before
     /// <see cref="Bind"/> makes it the type of the class.
     /// </summary>
+    /// <param name="identity">A class module of the class's name and address, with no members.</param>
+    /// <returns>A type with no members, no default member and no supertype but <see cref="VBObjectType"/>.</returns>
     internal static VBClassType Declare(VBClassModuleSymbol identity) => new(identity, []);
 
     /// <summary>
-    /// Makes this the type of <paramref name="classModule"/>, as <see cref="FromClassModule(VBClassModuleSymbol)"/> builds it and returns it from then on.
+    /// Makes this the type of <paramref name="classModule"/>: it has what <see cref="FromClassModule(VBClassModuleSymbol)"/> gives the type of a class, and
+    /// is what that method returns for the class module.
     /// </summary>
     /// <remarks>
-    /// Called once, by the reader that declared the type, before anything else sees it.
+    /// This is the one change ever made to a type. The caller is the reader that declared the type (<see cref="Declare"/>), which binds it once, before it
+    /// returns a symbol that holds it; nothing else has the type until then.
     /// </remarks>
+    /// <param name="classModule">The class module, with its members and the interfaces it implements.</param>
+    /// <returns><paramref name="classModule"/>.</returns>
     internal VBClassModuleSymbol Bind(VBClassModuleSymbol classModule)
     {
         var read = FromClassModule(classModule, [classModule.Uri.AbsoluteUri]);
-        (_symbol, _members, _supertypes, _defaultMember) = (classModule, classModule.DefaultInterfaceMembers, read.Supertypes, read.DefaultMember);
+        (_symbol, _members, _supertypes, _defaultMember) = (classModule, read.Members, read.Supertypes, read.DefaultMember);
         Built.AddOrUpdate(classModule, this);
         return classModule;
     }
 
     /// <summary>
-    /// The hash code of the class the type is of: a class whose default member returns the class is a type that holds itself.
+    /// A hash code of the class's address and <see cref="VBType.IsHidden"/>: equal types have the same one.
     /// </summary>
+    /// <remarks>
+    /// The default member is left out, because it can return the class itself (<c>Range.Item</c>), or a class whose own default member returns this one.
+    /// </remarks>
     public override int GetHashCode() => HashCode.Combine(EqualityContract, Symbol.SemanticId, IsHidden);
 
     /// <summary>
-    /// Prints the type's name and its class's address, and not its members, which can be declared as the class itself.
+    /// Prints the type's name and its class's address for <see cref="object.ToString"/>.
     /// </summary>
+    /// <remarks>
+    /// The members are left out, because one can be declared as the class itself.
+    /// </remarks>
+    /// <param name="builder">What the text is appended to.</param>
+    /// <returns><see langword="true"/>: something was printed.</returns>
     protected override bool PrintMembers(StringBuilder builder)
     {
         base.PrintMembers(builder);

@@ -1,10 +1,13 @@
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Symbols.Completion;
 using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
+using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Runtime.Libraries;
+using System.Collections.Immutable;
 
 namespace RDCore.Tests.Runtime.Libraries;
 
@@ -125,19 +128,173 @@ public sealed class LibraryTypesFromTheStartTests
         Assert.AreEqual(name, Assert.IsInstanceOfType<VBUnresolvedType>(ReturnOf(ClassOf(symbols, "Node"), member)).DeclaredName);
     }
 
-    // the default member of Node returns a Node, so its type holds itself.
+    // A's Node raises Moved and its default interface does not: the class is what raises an event (MS-VBAL §5.3.1.8), and only INode's members are the
+    // interface's.
     [TestMethod]
-    public void ATypeThatHoldsItself_IsHashed_Compared_AndPrinted()
+    public void TheTypeOfADefaultInterface_HasTheClassesMembers_AndNotItsEvents()
     {
-        var type = TypeOf(new LibrarySymbolReader(Root, true).Read([A, B]), "Node");
-        var readAgain = TypeOf(new LibrarySymbolReader(Root, true).Read([A, B]), "Node");
+        var symbols = ReadAll();
 
-        Assert.AreEqual(type, type with { });
-        Assert.AreEqual(type.GetHashCode(), (type with { }).GetHashCode());
+        var members = ((VBClassType)ReturnOf(ClassOf(symbols, "Node"), "Bare")).Members.Select(member => member.Name).ToArray();
+
+        CollectionAssert.Contains(members, "Parent");
+        CollectionAssert.DoesNotContain(members, "Moved");
+        CollectionAssert.Contains(TypeOf(symbols, "Node").Members.Select(member => member.Name).ToArray(), "Moved");
+    }
+
+    // Host depends on Editor, which has an Application too, and Host's own is listed after the class that returns it: a name is the library's own first.
+    [TestMethod]
+    public void ANameThatIsAClassOfTheLibraryAndOfOneItDependsOn_IsTheLibrarysOwn()
+    {
+        var editor = new LibraryDescription { Name = "Editor", Classes = [new ClassDescription { Name = "Application" }] };
+        var host = new LibraryDescription
+        {
+            Name = "Host",
+            DependsOn = [new LibraryIdentity("Editor")],
+            Classes =
+            [
+                new ClassDescription { Name = "Application", Members = [new MemberDescription { Name = "Sheet", Type = "Sheet" }] },
+                new ClassDescription { Name = "Sheet", Members = [new MemberDescription { Name = "Application", Type = "Application" }] },
+            ],
+        };
+
+        var symbols = new LibrarySymbolReader(Root, true).Read([editor, host]);
+
+        var own = symbols.OfType<VBClassModuleSymbol>().Single(symbol => symbol.Name == "Application" && symbol.GetProperty(SymbolProperties.Library) == "Host");
+        Assert.AreSame(VBClassType.FromClassModule(own), ReturnOf(ClassOf(symbols, "Sheet"), "Application"));
+    }
+
+    // Node's default member returns a Node, and First's and Second's return each other: a type that holds itself, and two that hold one another.
+    private static readonly LibraryDescription Pair = new()
+    {
+        Name = "Pair",
+        Classes = [.. new[] { ("First", "Second"), ("Second", "First") }.Select(pair => new ClassDescription
+        {
+            Name = pair.Item1,
+            Members = [new MemberDescription { Name = "Item", Kind = MemberKind.PropertyGet, Type = pair.Item2, DispId = 0 }],
+        })],
+    };
+
+    private static ImmutableArray<Symbol> ReadAll() => new LibrarySymbolReader(Root, true).Read([A, B, Pair]);
+
+    [TestMethod]
+    [DataRow("Node", "Node")]
+    [DataRow("First", "Second")]
+    public void ATypeWhoseDefaultMemberLeadsBackToIt_IsEqualToItsCopy_AndNotToTheTypeOfAnotherRead(string name, string returned)
+    {
+        var type = TypeOf(ReadAll(), name);
+        var copy = type with { };
+        var readAgain = TypeOf(ReadAll(), name);
+
+        Assert.AreEqual(returned, Assert.IsInstanceOfType<VBClassType>(type.DefaultMember!.ResolvedType).Name);
+        Assert.AreEqual(type, copy);
+        Assert.AreEqual(type.GetHashCode(), copy.GetHashCode());
         Assert.AreNotEqual(type, type with { IsHidden = true });
-        Assert.AreEqual(type.Symbol.SemanticId, readAgain.Symbol.SemanticId);
-        _ = type.Equals(readAgain);
-        StringAssert.Contains(type.ToString(), "Node");
-        StringAssert.Contains(type.DefaultMember!.ToString(), "Parent");
+
+        // a type is of the class module it was made from, and each read makes its own.
+        Assert.AreNotEqual(type, readAgain);
+        Assert.AreNotEqual(type.Symbol, readAgain.Symbol);
+        Assert.AreNotEqual(type.DefaultMember, readAgain.DefaultMember);
+    }
+
+    [TestMethod]
+    [DataRow("Node")]
+    [DataRow("First")]
+    public void ATypeWhoseDefaultMemberLeadsBackToIt_IsAKey_AndSoIsTheMember(string name)
+    {
+        var type = TypeOf(ReadAll(), name);
+        var readAgain = TypeOf(ReadAll(), name);
+
+        var types = new HashSet<VBType> { type, type with { }, readAgain };
+        var members = new HashSet<Symbol> { type.DefaultMember!, type.DefaultMember! with { }, readAgain.DefaultMember! };
+
+        Assert.HasCount(2, types);
+        Assert.HasCount(2, members);
+        Assert.Contains(type, types);
+        Assert.Contains(readAgain.DefaultMember!, members);
+    }
+
+    [TestMethod]
+    [DataRow("Node")]
+    [DataRow("First")]
+    public void ATypeWhoseDefaultMemberLeadsBackToIt_IsPrinted_AndSoAreItsSymbolAndItsMember(string name)
+    {
+        var type = TypeOf(ReadAll(), name);
+
+        StringAssert.Contains(type.ToString(), name);
+        StringAssert.Contains(type.Symbol.ToString(), name);
+        StringAssert.Contains(type.DefaultMember!.ToString(), type.DefaultMember!.Name);
+    }
+
+    // what a client is sent of a type is made from the type: the schema of its JSON, and the signature of a call of the object, which follows its default
+    // member.
+    [TestMethod]
+    [DataRow("Node")]
+    [DataRow("First")]
+    public void ATypeWhoseDefaultMemberLeadsBackToIt_HasAJsonSchema_AndASignature(string name)
+    {
+        var type = TypeOf(ReadAll(), name);
+
+        Assert.AreEqual("""{"type":"null"}""", new JsonSchemaSet(_ => null).SchemaOf(type)!.ToJsonString());
+        Assert.IsNull(SignatureDescription.OfCall(type.Symbol, null));
+        Assert.IsNull(SignatureDescription.OfCall(type.DefaultMember, null));
+        StringAssert.EndsWith(SignatureDescription.Of(type.DefaultMember!)!.Label, AsClauses.OfResult(type.DefaultMember!.ResolvedType));
+    }
+
+    [TestMethod]
+    public void ACopyOfABoundType_HasWhatTheTypeHas_AndLeavesTheTypeAsItIs()
+    {
+        var node = ClassOf(ReadAll(), "Node");
+        var type = VBClassType.FromClassModule(node);
+        var members = type.Members;
+
+        var copy = type with { IsHidden = true };
+        var without = (VBClassType)type.WithMembers([]);
+
+        Assert.AreSame(node, copy.Symbol);
+        Assert.AreEqual(members, copy.Members);
+        Assert.AreSame(type.DefaultMember, copy.DefaultMember);
+        Assert.AreSame(type.Supertypes, copy.Supertypes);
+        Assert.IsEmpty(without.Members);
+        Assert.AreSame(type.DefaultMember, without.DefaultMember);
+
+        Assert.IsFalse(type.IsHidden);
+        Assert.AreEqual(members, type.Members);
+        Assert.AreSame(type, VBClassType.FromClassModule(node));
+    }
+
+    // a member that names a class has the type of the class of its own read, with that class's members, whatever the other read has done so far.
+    [TestMethod]
+    public void TwoReadsAtOnce_OfOneReader_EachDeclareTheirOwnTypes()
+    {
+        const int Reads = 2;
+        const int Rounds = 50;
+        var reader = new LibrarySymbolReader(Root, true);
+        using var start = new Barrier(Reads);
+        var read = new ImmutableArray<Symbol>[Reads][];
+        var threads = Enumerable.Range(0, Reads).Select(index => new Thread(() =>
+        {
+            read[index] = new ImmutableArray<Symbol>[Rounds];
+            for (var round = 0; round < Rounds; round++)
+            {
+                start.SignalAndWait();
+                read[index][round] = reader.Read([A, B, Pair]);
+            }
+        })).ToArray();
+
+        Array.ForEach(threads, thread => thread.Start());
+        Array.ForEach(threads, thread => thread.Join());
+
+        foreach (var symbols in read.SelectMany(rounds => rounds))
+        {
+            var node = ClassOf(symbols, "Node");
+            Assert.AreSame(TypeOf(symbols, "Node"), ReturnOf(node, "Parent"));
+            Assert.AreSame(TypeOf(symbols, "Tree"), ReturnOf(node, "Owner"));
+            Assert.AreSame(TypeOf(symbols, "Leaf"), ReturnOf(node, "Other"));
+            Assert.AreSame(TypeOf(symbols, "First"), ReturnOf(ClassOf(symbols, "Second"), "Item"));
+            Assert.AreSame(node, ((VBClassType)ReturnOf(node, "Parent")).Symbol);
+        }
+
+        Assert.HasCount(Reads * Rounds, read.SelectMany(rounds => rounds).Select(symbols => ClassOf(symbols, "Node")).ToHashSet(ReferenceEqualityComparer.Instance));
     }
 }

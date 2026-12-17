@@ -236,6 +236,36 @@ public sealed class LibraryClassImplementsTests
         }
     }
 
+    // Out names a class of the cycle, and is listed before its classes or after them: the walk of the classes' own symbols that starts at Out, or at any of
+    // the three, ends, and has been to each of the three.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AWalkOfTheInterfacesOfThreeClassesInACycle_ReachesEach_FromOutsideTheCycleToo(bool isOutsideFirst)
+    {
+        ClassDescription[] cycle =
+        [
+            new() { Name = "X", DefaultInterface = "IX", Implements = ["Y"] },
+            new() { Name = "Y", Implements = ["Z"] },
+            new() { Name = "Z", Implements = ["X"] },
+        ];
+        var outside = new ClassDescription { Name = "Out", Implements = ["Y"] };
+        var library = new LibraryDescription { Name = "L", Classes = isOutsideFirst ? [outside, .. cycle] : [.. cycle, outside] };
+
+        var symbols = new LibrarySymbolReader(Root, true).Read([library]);
+
+        string[] expected = [.. new[] { "X", "Y", "Z", "IX" }.Select(name => ClassOf(symbols, "L", name).Uri.AbsoluteUri)];
+        foreach (var start in new[] { "X", "Y", "Z", "Out" })
+        {
+            CollectionAssert.IsSubsetOf(expected, WalkOf(ClassOf(symbols, "L", start)), $"the interfaces from {start}");
+            CollectionAssert.IsSubsetOf(expected, Reached(VBClassType.FromClassModule(ClassOf(symbols, "L", start))), $"the supertypes from {start}");
+        }
+    }
+
+    // every symbol a walk of the interfaces comes to, each visited: the walk has no set of those it has been to, so it ends only where the symbols do.
+    private static string[] WalkOf(VBClassModuleSymbol start)
+        => [.. start.ImplementedInterfaces.SelectMany(WalkOf).Prepend(start.Uri.AbsoluteUri).Distinct()];
+
     // the classes a walk of a class type's supertypes reaches, the class itself among them.
     private static string[] Reached(VBClassType start)
     {

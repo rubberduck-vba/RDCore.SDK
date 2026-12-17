@@ -34,7 +34,7 @@ namespace RDCore.SDK.Runtime.Libraries;
 /// and a call to it is dispatched to whatever can reach the library.
 /// </para>
 /// <para>
-/// The types of a library name one another - a worksheet has ranges, and a range has a worksheet - so every type of every library is declared before any member
+/// The types of a library name one another (a worksheet has ranges, and a range has a worksheet), so every type of every library is declared before any member
 /// is read. A member, a parameter or an event declared as a class of the libraries read has the type of that class, the one every declaration of the class has
 /// (<see cref="VBClassType.FromClassModule(VBClassModuleSymbol)"/>), whatever the order they are listed in. A name that none of them declares is a
 /// <see cref="VBUnresolvedType"/>.
