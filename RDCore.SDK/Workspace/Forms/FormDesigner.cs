@@ -280,10 +280,13 @@ public static partial class FormDesigner
 
     /// <summary>
     /// What the form module <paramref name="source"/> declares, as <see cref="Read(string, ReadOnlyMemory{byte})"/> reads it, or <c>null</c> when it is not a
-    /// form module or its designer data cannot be read, which <paramref name="problem"/> then says.
+    /// form module. <paramref name="problem"/> says what could not be read.
     /// </summary>
     /// <remarks>
-    /// A form whose designer data cannot be read declares nothing, so its module is loaded as one whose form has no controls.
+    /// A UserForm whose designer data cannot be read (its companion file is missing, the data is not where the module says, or it is corrupt) is still a form:
+    /// the descriptor has the name, class and properties the module's text declares, with no controls and an empty <see cref="FormDescriptor.State"/>
+    /// (<see cref="FormDescriptor.IsMissingState"/>). A designer block that is not terminated declares nothing: the result is <see langword="null"/>, with
+    /// its problem.
     /// </remarks>
     /// <param name="source">The form module's source.</param>
     /// <param name="companion">The content of the module's companion file (<see cref="ReadCompanion"/>).</param>
@@ -296,10 +299,13 @@ public static partial class FormDesigner
 
     /// <summary>
     /// What the form module at <paramref name="modulePath"/> declares, as <see cref="Read(string?, string?, ReadOnlyMemory{byte})"/> reads it, or <c>null</c>
-    /// when it is not a form module or its designer data cannot be read, which <paramref name="problem"/> then says.
+    /// when it is not a form module. <paramref name="problem"/> says what could not be read.
     /// </summary>
     /// <remarks>
-    /// A form whose designer data cannot be read declares nothing, so its module is loaded as one whose form has no controls.
+    /// A UserForm whose designer data cannot be read (its companion file is missing, the data is not where the module says, or it is corrupt) is still a form:
+    /// the descriptor has the name, class and properties the module's text declares, with no controls and an empty <see cref="FormDescriptor.State"/>
+    /// (<see cref="FormDescriptor.IsMissingState"/>). A designer block that is not terminated declares nothing: the result is <see langword="null"/>, with
+    /// its problem, as it is for an RDForms form whose document cannot be read.
     /// </remarks>
     /// <param name="modulePath">The path or relative URI of the module's file, or <see langword="null"/> for a module that has no file.</param>
     /// <param name="source">The form module's source.</param>
@@ -313,7 +319,7 @@ public static partial class FormDesigner
         problem = null;
         try
         {
-            return Read(modulePath, source, companion);
+            return ProjectModuleKinds.IsRDFormsModule(modulePath) ? Read(modulePath, source, companion) : ReadWithProblem(source, companion, out problem);
         }
         catch (FormDesignerFormatException exception)
         {
@@ -371,6 +377,14 @@ public static partial class FormDesigner
     /// a companion file and <paramref name="companion"/> is empty, or that designer data cannot be read.</exception>
     public static FormDescriptor? Read(string? source, ReadOnlyMemory<byte> companion = default)
     {
+        var descriptor = ReadWithProblem(source, companion, out var problem);
+        return problem is null ? descriptor : throw problem;
+    }
+
+    // a UserForm whose designer data cannot be read keeps what its text declares: the problem is out, not thrown, and the controls are unknown.
+    private static FormDescriptor? ReadWithProblem(string? source, ReadOnlyMemory<byte> companion, out FormDesignerFormatException? problem)
+    {
+        problem = null;
         if (ReadSource(source) is not { } designer)
         {
             return null;
@@ -384,14 +398,16 @@ public static partial class FormDesigner
         string? text = null;
         if (kind == FormDesignerKind.MSForms && CompanionOf(designer) is { } reference)
         {
-            state = BlobAt(companion, reference.Offset);
             try
             {
+                state = BlobAt(companion, reference.Offset);
                 controls = [.. MSFormsReader.Read(state.Span).Form.Children.Select(ToDescriptor)];
             }
-            catch (MSFormsFormatException exception)
+            catch (Exception exception) when (exception is FormDesignerFormatException or MSFormsFormatException)
             {
-                throw new FormDesignerFormatException(exception);
+                problem = exception as FormDesignerFormatException ?? new FormDesignerFormatException((MSFormsFormatException)exception);
+                state = ReadOnlyMemory<byte>.Empty;
+                controls = [];
             }
         }
         else if (kind == FormDesignerKind.VisualBasic6)

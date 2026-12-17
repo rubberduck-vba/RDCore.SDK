@@ -200,6 +200,18 @@ public sealed record class FormDescriptor(
             ? Class
             : null;
 
+    /// <summary>
+    /// Whether the form is a UserForm whose designer data, in its <c>.frx</c>, could not be read: its controls are not known, and there is no state to host it
+    /// from.
+    /// </summary>
+    /// <remarks>
+    /// The file is missing, the data is not where the module says, or it is corrupt:
+    /// <see cref="FormDesigner.Read(string?, ReadOnlyMemory{byte}, out FormDesignerFormatException?)"/> says which. The form's name, class and properties are
+    /// known, since the module's text declares them. A form host given an empty <see cref="State"/> makes a blank form, so a caller that runs the form checks
+    /// this first.
+    /// </remarks>
+    public bool IsMissingState => Kind == FormDesignerKind.MSForms && State.IsEmpty && Properties.ContainsKey("OleObjectBlob");
+
     private const string VisualBasicLibrary = "VB";
 
     private static readonly string[] BaseClassNames = ["UserControl", "PropertyPage", "UserDocument"];

@@ -708,12 +708,59 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
-    public void Read_WithTheProblem_OfAUserFormWithoutItsFrx_IsNull_WithTheProblem()
+    public void Read_WithTheProblem_OfAUserFormWithoutItsFrx_IsTheFormWithNoControls_WithTheProblem()
     {
         var form = FormDesigner.Read(Text("ExampleView.frm"), ReadOnlyMemory<byte>.Empty, out var problem);
 
-        Assert.IsNull(form);
         Assert.AreEqual(FormDesignerFormatProblem.MissingCompanion, problem?.Problem);
+        AssertFormWithoutState(form);
+    }
+
+    [TestMethod]
+    public void Read_WithTheProblem_OfABlobPastTheFrx_IsTheFormWithNoControls_WithTheProblem()
+    {
+        var form = FormDesigner.Read(Text("ExampleView.frm").Replace(".frx\":0000", ".frx\":FFFF"), Fixture("ExampleView.frx"), out var problem);
+
+        Assert.AreEqual(FormDesignerFormatProblem.BlobOutOfRange, problem?.Problem);
+        AssertFormWithoutState(form);
+    }
+
+    [TestMethod]
+    public void Read_WithTheProblem_OfACorruptCompoundFile_IsTheFormWithNoControls_WithTheProblem()
+    {
+        var form = FormDesigner.Read(Text("ExampleView.frm"), AsFrx(new byte[1024]), out var problem);
+
+        Assert.AreEqual(FormDesignerFormatProblem.NotACompoundFile, problem?.Problem);
+        AssertFormWithoutState(form);
+    }
+
+    private static void AssertFormWithoutState(FormDescriptor? form)
+    {
+        Assert.IsNotNull(form);
+        Assert.AreEqual("ExampleView", form.Name);
+        Assert.AreEqual(FormDesignerKind.MSForms, form.Kind);
+        Assert.AreEqual("MSForms.UserForm", form.Class.ToString());
+        Assert.AreEqual("ExampleView", form.Caption);
+        Assert.AreEqual(0, form.AllControls().Count());
+        Assert.IsTrue(form.State.IsEmpty);
+        Assert.IsTrue(form.IsMissingState);
+    }
+
+    [TestMethod]
+    public void IsMissingState_IsFalse_WhereTheStateWasRead_OrNoneIsCited_OrTheFormKeepsNoneInAFrx()
+    {
+        Assert.IsFalse(FormDesigner.Read(Text("ExampleView.frm"), Fixture("ExampleView.frx"))!.IsMissingState);
+        Assert.IsFalse(FormDesigner.Read(Text("ExampleView.frm").Replace("   OleObjectBlob   =   \"ExampleView.frx\":0000\r\n", string.Empty))!.IsMissingState);
+        Assert.IsFalse(FormDesigner.Read(VisualBasic6ModuleWithPictures, ReadOnlyMemory<byte>.Empty, out _)!.IsMissingState);
+    }
+
+    [TestMethod]
+    public void Read_WithTheProblem_OfAnUnterminatedBlock_IsNull_WithTheProblem()
+    {
+        var form = FormDesigner.Read("VERSION 5.00\r\nBegin VB.Form Form1\r\n   Begin VB.Label Label1\r\n   End\r\n", ReadOnlyMemory<byte>.Empty, out var problem);
+
+        Assert.IsNull(form);
+        Assert.AreEqual(FormDesignerFormatProblem.UnterminatedBlock, problem?.Problem);
     }
 
     [TestMethod]
