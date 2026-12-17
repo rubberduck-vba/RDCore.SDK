@@ -732,6 +732,9 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     private static VBTypedValue Fresh(VBTypedValue value) => value switch
     {
         VBArrayValue array => array with { },
+        // a field is a variable, whose cell holds a reference: a Set writes the object into this cell, which a VBNothingValue would still say is the
+        // Nothing literal.
+        VBNothingValue nothing => new VBObjectValue(nothing.Value),
         { Handle: ValueBindingHandle } scalar => scalar.WithRuntimeValue(scalar.RuntimeValue),
         var other => other,
     };

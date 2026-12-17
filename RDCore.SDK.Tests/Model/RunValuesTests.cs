@@ -1,6 +1,7 @@
 using RDCore.SDK.Model.Values;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Intrinsic;
+using RDCore.SDK.Model.Values.Runtime;
 using RDCore.SDK.Platform.Protocol;
 
 namespace RDCore.Tests.Model;
@@ -48,6 +49,10 @@ public sealed class RunValuesTests
         Assert.AreEqual(value.GetType(), read.GetType());
         Assert.AreEqual(written, read.ToRunValue());
     }
+
+    [TestMethod]
+    public void AnObjectVariableThatIsNothing_TravelsAsNothing_AsTheLiteralDoes()
+        => Assert.AreEqual(new RunValue("Object", null), new VBObjectValue(default(VBRuntimeObjectId)).ToRunValue());
 
     [TestMethod]
     public void AVariant_IsWrittenAsTheValueItHolds()
