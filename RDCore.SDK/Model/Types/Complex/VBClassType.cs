@@ -32,6 +32,10 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// <summary>
     /// The members of the class's default interface, which a member access on an object of the class names (<strong>MS-VBAL §5.6.12</strong>).
     /// </summary>
+    /// <remarks>
+    /// The type of a member, of one of its parameters or of its result can be this class, or one that leads back to it (<c>Range.Cells</c> returns a
+    /// <c>Range</c>). Code that follows these types keeps track of the classes it has visited.
+    /// </remarks>
     public ImmutableArray<VBTypeMemberSymbol> Members { get => _members; init => _members = value; }
 
     /// <summary>
@@ -158,6 +162,8 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// included too: see <see cref="FromClassModule(VBClassModuleSymbol)"/>). Left at the default
     /// <c>[VBObjectType.TypeInfo]</c> for a <see cref="VBClassType"/> built any other way than through
     /// <see cref="FromClassModule(VBClassModuleSymbol)"/>.
+    /// Nothing prevents two classes from implementing one another, so code that follows the supertypes of a supertype keeps track of the classes it has
+    /// visited.
     /// </remarks>
     public VBType[] Supertypes { get => _supertypes; init => _supertypes = value; }
     /// <summary>
@@ -165,6 +171,9 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// </summary>
     /// <remarks>
     /// Controlled by the <c>VB_UserMemId</c> attribute or <c>@DefaultMember</c> annotation.
+    /// The type of the default member can be this class, or a class whose own default member leads back to it: DAO's <c>User</c> does through other
+    /// classes, and Excel's <c>Range.Item</c> returns a <c>Range</c>. Code that follows default members keeps track of the classes it has visited, and ends
+    /// when it comes back to one.
     /// </remarks>
     public VBTypeMemberSymbol? DefaultMember { get => _defaultMember; init => _defaultMember = value; }
 
