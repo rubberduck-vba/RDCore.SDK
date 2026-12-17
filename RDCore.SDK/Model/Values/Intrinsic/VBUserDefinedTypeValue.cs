@@ -293,16 +293,7 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     /// <param name="floating">The payload of an encoding of a <c>Single</c> or a <c>Double</c>.</param>
     /// <returns><see langword="false"/> when there is no field there, or it is not held as bytes encoded as <paramref name="encoding"/>.</returns>
     public bool TryReadBytesField(int place, RecordFieldEncoding encoding, out long integral, out double floating)
-    {
-        if (!_shape.IsBytesAt(place, encoding, out var offset))
-        {
-            (integral, floating) = (0, 0);
-            return false;
-        }
-
-        BlockBytesCell.Read(_block.Bytes.AsSpan(_offset + offset), encoding, out integral, out floating);
-        return true;
-    }
+        => _shape.TryReadBytes(_block.Bytes.AsSpan(_offset), place, encoding, out integral, out floating);
 
     /// <summary>
     /// Let-assigns a payload to the field at <paramref name="place"/>, held as bytes encoded as <paramref name="encoding"/>, as
@@ -323,12 +314,11 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     /// <exception cref="OverflowException"><paramref name="integral"/> is out of the range of <paramref name="encoding"/>.</exception>
     public bool TryWriteBytesField(int place, RecordFieldEncoding encoding, long integral, double floating)
     {
-        if (!_shape.IsBytesAt(place, encoding, out var offset))
+        if (!_shape.TryWriteBytes(_block.Bytes.AsSpan(_offset), place, encoding, integral, floating))
         {
             return false;
         }
 
-        BlockBytesCell.Write(_block.Bytes.AsSpan(_offset + offset), encoding, integral, floating);
         var at = _place + place;
         if (_block.MadeAt(at) is VBTypedValue { Handle: BlockBytesCell cell })
         {

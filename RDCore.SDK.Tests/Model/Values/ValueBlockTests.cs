@@ -118,6 +118,31 @@ public sealed class ValueBlockTests
         Assert.IsTrue(record.Block.Bytes.All(each => each == 0));
     }
 
+    // the bytes of a record, held with no record made of them, are read and written by its shape as the record's are: a field of a record it nests too, and
+    // none of another encoding.
+    [TestMethod]
+    public void TheBytesOfARecord_AreReadAndWrittenByItsShape_AsTheRecordsAre()
+    {
+        var record = new VBUserDefinedTypeValue(Nesting());
+        var shape = record.Shape;
+        var bytes = new byte[shape.ByteSize];
+        var place = shape.PlaceOf([1, 1, 2]);
+
+        Assert.IsTrue(shape.TryWriteBytes(bytes, place, RecordFieldEncoding.Double, 0, 7.5));
+        Assert.IsTrue(shape.TryWriteBytes(bytes, 0, RecordFieldEncoding.Int32, 42, 0));
+        Assert.IsFalse(shape.TryWriteBytes(bytes, 2, RecordFieldEncoding.Int32, 5, 0));
+
+        Assert.IsTrue(record.TryWriteBytesField(place, RecordFieldEncoding.Double, 0, 7.5));
+        Assert.IsTrue(record.TryWriteBytesField(0, RecordFieldEncoding.Int32, 42, 0));
+        CollectionAssert.AreEqual(record.Block.Bytes, bytes);
+
+        Assert.IsTrue(shape.TryReadBytes(bytes, place, RecordFieldEncoding.Double, out _, out var floating));
+        Assert.AreEqual(7.5, floating);
+        Assert.IsTrue(shape.TryReadBytes(bytes, 0, RecordFieldEncoding.Int32, out var integral, out _));
+        Assert.AreEqual(42L, integral);
+        Assert.IsFalse(shape.TryReadBytes(bytes, 0, RecordFieldEncoding.Int16, out _, out _));
+    }
+
     private static VBUserDefinedType Nesting()
     {
         var inner = Udt("TInner", ("X", VBLongType.TypeInfo), ("S", VBStringType.TypeInfo), ("D", VBDoubleType.TypeInfo));
