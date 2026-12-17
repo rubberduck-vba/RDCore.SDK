@@ -251,6 +251,7 @@ public sealed class RecordShape
     /// </summary>
     /// <param name="encoding">The encoding of a bytes field.</param>
     /// <returns>The field's width in bytes; 0 for <see cref="RecordFieldEncoding.None"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int WidthOf(RecordFieldEncoding encoding) => encoding switch
     {
         RecordFieldEncoding.Byte => 1,

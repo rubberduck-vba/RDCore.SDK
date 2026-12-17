@@ -4,6 +4,7 @@ using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace RDCore.SDK.Model.Values.Intrinsic;
 
@@ -257,6 +258,7 @@ public sealed class BlockBytesCell : IKnowledgeBinding
     internal void Reread() => _read = null;
 
     // the payload of a field's bytes: an integer, a Boolean's -1 or 0 or a Currency's ten-thousandths as a long; a Single or a Double as a double.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Read(ReadOnlySpan<byte> bytes, RecordFieldEncoding encoding, out long integral, out double floating)
     {
         (integral, floating) = encoding switch
@@ -272,6 +274,7 @@ public sealed class BlockBytesCell : IKnowledgeBinding
     }
 
     // a payload written to a field's bytes, as Read reads it.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static void Write(Span<byte> bytes, RecordFieldEncoding encoding, long integral, double floating)
     {
         switch (encoding)

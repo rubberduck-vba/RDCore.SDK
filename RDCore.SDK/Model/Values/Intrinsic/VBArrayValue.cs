@@ -9,6 +9,7 @@ using RDCore.SDK.Runtime.Shared;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace RDCore.SDK.Model.Values.Intrinsic;
 
@@ -38,6 +39,11 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// The elements of an array of a user-defined type are records of one <see cref="ValueBlock"/>, laid end to end in the same order. An element's cell holds a
 /// view of the block at the element's offsets (<see cref="VBUserDefinedTypeValue"/>), made as other cells are and kept, and a copy of the array
 /// (<see cref="DataCopy"/>) copies each record into the copy's block.
+/// </para>
+/// <para>
+/// An element of an array of <c>Variant</c>s that was let a number, a <c>Boolean</c> or a <c>Date</c> by <see cref="TryWriteVariantAt"/> is held in place,
+/// side by side with the others: its type and its 8 bytes. It has no cell until something needs one, as an element that holds its type's default value has
+/// none; the cell then holds the value, and holds the element from there on.
 /// </para>
 /// </remarks>
 public abstract record class VBArrayValue : VBTypedValue
@@ -114,7 +120,8 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <remarks>
     /// Each element is a copy in a cell of its own, deep through what a <c>Variant</c> element holds, and the copy is bound to no storage: it is
     /// whichever variable it is assigned to that gives it an address. Elements held as bytes (<see cref="ElementEncoding"/>) are a copy of the bytes, and
-    /// of what is known of them, with no cell made.
+    /// of what is known of them, with no cell made. An element of an array of <c>Variant</c>s held in place (<see cref="TryReadVariantAt"/>) is held in
+    /// place in the copy.
     /// </remarks>
     public VBArrayValue DataCopy()
     {
@@ -128,12 +135,13 @@ public abstract record class VBArrayValue : VBTypedValue
             return copy;
         }
 
+        copy._store.VariantsFrom(_store, _length);
         if (!AnyMade)
         {
             return copy;
         }
 
-        // an element whose cell is not made holds the default value, as the copy's own element does until its cell is made.
+        // an element whose cell is not made holds the default value or a Variant's held in place, as the copy's own element does until its cell is made.
         for (var index = 0; index < _length; index++)
         {
             if (MadeCell(index) is { } cell)
@@ -177,13 +185,15 @@ public abstract record class VBArrayValue : VBTypedValue
             return true;
         }
 
-        if (AnyMade || source.AnyMade)
+        if (AnyMade || source.AnyMade || _store.AnyVariant || source._store.AnyVariant)
         {
             for (var index = 0; index < _length; index++)
             {
-                // two elements whose cells are not made both hold the default value: there is nothing to write, but what is known of it (below).
+                // two elements whose cells are not made both hold the default value, or a Variant's held in place: there is nothing else to write, but what is
+                // known of the default (below).
                 if (MadeCell(index) is null && source.MadeCell(index) is null)
                 {
+                    _store.VariantFrom(source._store, index);
                     continue;
                 }
 
@@ -225,6 +235,7 @@ public abstract record class VBArrayValue : VBTypedValue
         if (ItemType is not VBUserDefinedType)
         {
             _store.Unmade = UnmadeKnowledge.Known;
+            _store.ClearVariants();
         }
 
         if (!AnyMade)
@@ -335,6 +346,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <param name="floating">The payload of an encoding of a <c>Single</c> or a <c>Double</c>.</param>
     /// <returns><see langword="false"/> when there is no element at the index, or the elements are not held as bytes encoded as
     /// <paramref name="encoding"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryReadElementAt(int flatIndex, RecordFieldEncoding encoding, out long integral, out double floating)
     {
         if (encoding == RecordFieldEncoding.None || encoding != _store.Encoding || flatIndex < 0 || flatIndex >= _length)
@@ -349,7 +361,8 @@ public abstract record class VBArrayValue : VBTypedValue
             return true;
         }
 
-        BlockBytesCell.Read(block.Bytes.AsSpan(flatIndex * _store.Width), encoding, out integral, out floating);
+        // the encoding is the store's: a caller that knows it when it is compiled reads the bytes with no look at it.
+        BlockBytesCell.Read(block.Bytes.AsSpan(flatIndex * RecordShape.WidthOf(encoding)), encoding, out integral, out floating);
         return true;
     }
 
@@ -368,6 +381,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <returns><see langword="false"/> when there is no element at the index, or the elements are not held as bytes encoded as <paramref name="encoding"/>:
     /// nothing is written.</returns>
     /// <exception cref="OverflowException"><paramref name="integral"/> is out of the range of <paramref name="encoding"/>.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWriteElementAt(int flatIndex, RecordFieldEncoding encoding, long integral, double floating)
     {
         if (encoding == RecordFieldEncoding.None || encoding != _store.Encoding || flatIndex < 0 || flatIndex >= _length)
@@ -376,11 +390,55 @@ public abstract record class VBArrayValue : VBTypedValue
         }
 
         var block = _store.Block;
-        BlockBytesCell.Write(block.Bytes.AsSpan(flatIndex * _store.Width), encoding, integral, floating);
+        BlockBytesCell.Write(block.Bytes.AsSpan(flatIndex * RecordShape.WidthOf(encoding)), encoding, integral, floating);
         block.Know(flatIndex, isKnown: true);
         block.Written();
         return true;
     }
+
+    /// <summary>
+    /// Reads the element at a flat index of an array of <c>Variant</c>s, when it is held in place: the number, <c>Boolean</c> or <c>Date</c> that
+    /// <see cref="TryWriteVariantAt"/> wrote. No cell is made of the element and no value is boxed.
+    /// </summary>
+    /// <param name="flatIndex">From 0 to <see cref="Length"/> - 1, in the order <see cref="ElementAt"/> reads the elements.</param>
+    /// <param name="type">The type of the value, the <c>Variant</c>'s subtype.</param>
+    /// <param name="bits">The value, as <see cref="TryWriteVariantAt"/> is given it.</param>
+    /// <returns><see langword="false"/> when there is no element at the index, or it is not held in place: it has a cell (<see cref="CellAt"/>), it was never
+    /// assigned, or the array is not one of <c>Variant</c>s. A value held in place is known, whatever the array is
+    /// (<see cref="VBTypedValue.IsIndeterminate"/>).</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryReadVariantAt(int flatIndex, [NotNullWhen(true)] out VBType? type, out long bits)
+    {
+        if (_store.Variants is { } variants && (uint)flatIndex < (uint)variants.Length && _own?[flatIndex] is null)
+        {
+            ref readonly var element = ref variants[flatIndex];
+            (type, bits) = (element.Type, element.Bits);
+            return type is not null;
+        }
+
+        (type, bits) = (null, 0);
+        return false;
+    }
+
+    /// <summary>
+    /// Let-assigns a number, a <c>Boolean</c> or a <c>Date</c> to the element at a flat index of an array of <c>Variant</c>s, which then holds it in place: a
+    /// <c>Let</c> to a <c>Variant</c> keeps the value's type (<strong>MS-VBAL §5.5.1.2.12</strong>).
+    /// </summary>
+    /// <remarks>
+    /// No cell is made of the element and no value is boxed. An element that has a cell is not written here, since the cell may hold an object, or be the one
+    /// a <c>ByRef</c> parameter is bound to (<strong>MS-VBAL §5.3.1.11</strong>): the caller writes that cell.
+    /// </remarks>
+    /// <param name="flatIndex">From 0 to <see cref="Length"/> - 1, in the order <see cref="ElementAt"/> reads the elements.</param>
+    /// <param name="type">The type of the value: <c>Byte</c>, <c>Integer</c>, <c>Boolean</c>, <c>Long</c>, <c>LongLong</c>, <c>Single</c>, <c>Double</c>,
+    /// <c>Currency</c> or <c>Date</c>, as its shared instance (<see cref="VBLongType.TypeInfo"/>).</param>
+    /// <param name="bits">The value: an integer, a <c>Boolean</c> as its -1 or 0 and a <c>Currency</c> as its ten-thousandths; a <c>Single</c>, a
+    /// <c>Double</c> or the serial of a <c>Date</c> as the bits of a <c>Double</c> (<see cref="BitConverter.DoubleToInt64Bits"/>). It is in the range of
+    /// <paramref name="type"/>, which is not checked here.</param>
+    /// <returns><see langword="false"/> when nothing is written: there is no element at the index, it has a cell, the array is not one of <c>Variant</c>s, or
+    /// <paramref name="type"/> is another type.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryWriteVariantAt(int flatIndex, VBType type, long bits)
+        => (uint)flatIndex < (uint)_length && MadeCell(flatIndex) is null && _store.TryWriteVariant(flatIndex, type, bits);
 
     /// <summary>
     /// Copies the bytes of every element of this array, held as bytes (<see cref="ElementEncoding"/>), into <paramref name="destination"/> in one copy, as
@@ -457,9 +515,10 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <paramref name="source"/>, and the kept elements are the first of either array. An element this array gains holds its type's default value.
     /// </para>
     /// <para>
-    /// Elements held as bytes are copied, with what is known of them, and no cell is made. Otherwise each cell made of a kept element becomes the cell of
-    /// this array's element; when the elements of <paramref name="source"/> that have no cell are not known, each kept element is given its cell, so that
-    /// what is not known of it is kept.
+    /// Elements held as bytes are copied, with what is known of them, and no cell is made, and so are the values an array of <c>Variant</c>s holds in place
+    /// (<see cref="TryReadVariantAt"/>). Otherwise each cell made of a kept element becomes the cell of this array's element; when the elements of
+    /// <paramref name="source"/> that have no cell are not known, each kept element that holds its type's default value is given its cell, so that what is
+    /// not known of it is kept.
     /// </para>
     /// </remarks>
     /// <param name="source">The array the <c>ReDim Preserve</c> resizes.</param>
@@ -481,6 +540,8 @@ public abstract record class VBArrayValue : VBTypedValue
             return true;
         }
 
+        _store.VariantsFrom(source._store, kept);
+
         if (!source.AnyMade && !source._store.Unmade.IsForgotten)
         {
             return true;
@@ -494,7 +555,7 @@ public abstract record class VBArrayValue : VBTypedValue
             {
                 _store.Adopt(index, cell);
             }
-            else if (unmadeForgotten && source.Cell(index) is { } forgotten)
+            else if (unmadeForgotten && !source._store.IsVariantAt(index) && source.Cell(index) is { } forgotten)
             {
                 _store.Adopt(index, forgotten);
             }
@@ -613,7 +674,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// The most elements an array holds in RD-VBA: 16,777,216 (2<sup>24</sup>), in every dimension together.
     /// </summary>
     /// <remarks>
-    /// An element of an array of a type other than a fixed-width intrinsic one is a cell of its own (<see cref="IBindingHandle"/>), where an element of an
+    /// An element of an array of a type other than a fixed-width intrinsic one can be a cell of its own (<see cref="IBindingHandle"/>), where an element of an
     /// MS-VBA array is the bytes of its data type in one block of memory: MS-VBA (64-bit) allocates <c>ReDim b(2147483647) As Byte</c> as long as the
     /// memory is there, and RD-VBA refuses an array that size, of any element type, before making a cell or a byte of it. A <c>ReDim</c> of more elements
     /// is run-time error 7, <em>Out of memory</em> (<strong>RD-VBAL §5.4.3.3</strong>).
@@ -699,6 +760,15 @@ public abstract record class VBArrayValue : VBTypedValue
             return;
         }
 
+        // a Variant's value held in place is known: an element that is forgotten is held in its cell.
+        for (var index = 0; _store.AnyVariant && index < _length; index++)
+        {
+            if (_store.IsVariantAt(index))
+            {
+                _ = _store.Made(index);
+            }
+        }
+
         // an element whose cell is not made holds the default, as a cell made now would: it is forgotten as that cell would be, once it is made.
         _store.Unmade = _store.Unmade.Forget(assigned);
         if (!AnyMade)
@@ -770,8 +840,9 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <para>
     /// An element is given its cell the first time it is read, written or given to a caller (the indexer, <see cref="ElementAt"/>, <see cref="CellAt"/>,
     /// <see cref="GetElementHandle"/>, <see cref="TryLetElementAt"/>, <see cref="TrySetElementAt"/>), and keeps it. An element without a cell holds the
-    /// default value of <see cref="ItemType"/>, which holds no object, and nothing is bound to it: a caller that walks every element for what it holds,
-    /// or for what is bound to it, walks these instead and makes no cell for the others.
+    /// default value of <see cref="ItemType"/>, or a number, a <c>Boolean</c> or a <c>Date</c> in an array of <c>Variant</c>s
+    /// (<see cref="TryReadVariantAt"/>). It holds no object, and nothing is bound to it: a caller that looks for the objects the elements hold, or for what
+    /// is bound to them, walks these instead and makes no cell for the others.
     /// </para>
     /// <para>
     /// An element held as bytes (<see cref="ElementEncoding"/>) keeps no cell, so none is yielded for it: it holds what its bytes hold
@@ -1006,9 +1077,111 @@ public abstract record class VBArrayValue : VBTypedValue
 
         // the block of the elements held as bytes, or of the records, made on first need: an array none of whose elements is written holds zero bytes, each
         // known.
-        public ValueBlock Block => _block ??= Records is { } shape ? new ValueBlock(shape, length) : new ValueBlock(length, Width);
+        public ValueBlock Block => _block ?? MakeBlock();
+
+        private ValueBlock MakeBlock() => _block = Records is { } shape ? new ValueBlock(shape, length) : new ValueBlock(length, Width);
 
         public ValueBlock? BlockOrNone => _block;
+
+        // the Variants held in place, by flat index, made on the first write of one: an element with no type is held in its cell, or holds the default where
+        // it has none. An element never has both a cell and a value here.
+        public VariantElement[]? Variants { get; private set; }
+
+        public bool AnyVariant => Variants is not null;
+
+        // the last type written that a Variant's element is held in place as, where Variants is made: an array's elements are mostly of one type.
+        private VBType? _writtenType;
+
+        public bool IsVariantAt(int index) => Variants?[index].Type is not null;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool TryWriteVariant(int index, VBType type, long bits)
+        {
+            if (!ReferenceEquals(type, _writtenType) && !TryHoldInPlace(type))
+            {
+                return false;
+            }
+
+            ref var element = ref Variants![index];
+            if (!ReferenceEquals(element.Type, type))
+            {
+                element.Type = type;
+            }
+
+            element.Bits = bits;
+            return true;
+        }
+
+        // the types whose values a Variant's element is held in place as, the most common first.
+        private static readonly VBType[] HeldInPlace =
+        [
+            VBDoubleType.TypeInfo, VBLongType.TypeInfo, VBIntegerType.TypeInfo, VBDateType.TypeInfo, VBCurrencyType.TypeInfo, VBBooleanType.TypeInfo,
+            VBSingleType.TypeInfo, VBByteType.TypeInfo, VBLongLongType.TypeInfo,
+        ];
+
+        // whether a Variant's element that holds a value of a type is held in place: the next one of that type is, with no look at it.
+        private bool TryHoldInPlace(VBType type)
+        {
+            if (itemType is not VBVariantType)
+            {
+                return false;
+            }
+
+            foreach (var held in HeldInPlace)
+            {
+                if (ReferenceEquals(held, type))
+                {
+                    Variants ??= new VariantElement[length];
+                    _writtenType = type;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void ClearVariants() => (Variants, _writtenType) = (null, null);
+
+        // the first elements held in place as those of another store are: only of a store none of whose elements was used.
+        public void VariantsFrom(ElementStore source, int count)
+        {
+            if (source.Variants is { } variants)
+            {
+                Variants = new VariantElement[length];
+                Array.Copy(variants, Variants, count);
+            }
+        }
+
+        // an element with no cell in either store let what the other holds: a value held in place, or the default.
+        public void VariantFrom(ElementStore source, int index)
+        {
+            if (source.IsVariantAt(index))
+            {
+                (Variants ??= new VariantElement[length])[index] = source.Variants![index];
+            }
+            else if (Variants is not null)
+            {
+                Variants[index] = default;
+            }
+        }
+
+        // the cell of an element held in place, which holds its value from now on.
+        private IBindingHandle CellOfVariant(ref VariantElement element)
+        {
+            var type = element.Type!;
+            var encoding = RecordShape.EncodingOf(type);
+            Span<byte> bytes = stackalloc byte[sizeof(long)];
+            BlockBytesCell.Write(bytes, encoding, element.Bits, BitConverter.Int64BitsToDouble(element.Bits));
+            element = default;
+            var value = new VBRuntimeVariantValue(type.VarType(), type.CreateValue(new ValueBindingHandle(BlockBytesCell.Decode(bytes, encoding))));
+            if ((_making as Func<IBindingHandle>)?.Invoke() is not IKnowledgeBinding cell)
+            {
+                return new ValueBindingHandle(value);
+            }
+
+            cell.Store(value, isKnown: true);
+            return cell;
+        }
 
         // what is known of the elements not made yet, which a cell made from now on is told.
         public UnmadeKnowledge Unmade { get; set; } = UnmadeKnowledge.Known;
@@ -1028,6 +1201,11 @@ public abstract record class VBArrayValue : VBTypedValue
             var made = _made ??= new IBindingHandle?[length];
             if (made[index] is not { } cell)
             {
+                if (IsVariantAt(index))
+                {
+                    return made[index] = CellOfVariant(ref Variants![index]);
+                }
+
                 cell = made[index] = Records is { } shape
                     ? RecordCell(RecordAt(index, shape), isKnown: true)
                     : (_making as Func<IBindingHandle>)?.Invoke() ?? CreateDefaultCell(itemType);
@@ -1056,7 +1234,14 @@ public abstract record class VBArrayValue : VBTypedValue
             => BindingKnowledge.NewCell(new VBRuntimeValue<VBRuntimeUserDefinedTypeValue>(new VBRuntimeUserDefinedTypeValue(record)), isKnown);
 
         // keeps a cell made elsewhere as the one at an index: the copy of an element of another array.
-        public void Adopt(int index, IBindingHandle cell) => (_made ??= new IBindingHandle?[length])[index] = cell;
+        public void Adopt(int index, IBindingHandle cell)
+        {
+            (_made ??= new IBindingHandle?[length])[index] = cell;
+            if (Variants is not null)
+            {
+                Variants[index] = default;
+            }
+        }
 
         // keeps a copy of the cell of another array's element as the one at an index, as DataValues.CopyCell makes it: a record of the source's shape is
         // copied into this store's block.
@@ -1073,6 +1258,13 @@ public abstract record class VBArrayValue : VBTypedValue
 
         // a store of the same length and element type, none of whose cells is made, which knows of its elements what this one knows of those not made.
         public ElementStore Fresh() => new(length, itemType, elementDefault, _making as Func<IBindingHandle>) { Unmade = Unmade, _making = _making };
+    }
+
+    // a Variant held in place: its type, and its value as TryWriteVariantAt is given it. No type where the element is held otherwise.
+    private struct VariantElement
+    {
+        public VBType? Type;
+        public long Bits;
     }
 
     // the shape of an array's records, and the record each of them starts as (elementDefault), made once, when the first element is: an array's copies
