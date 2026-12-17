@@ -750,7 +750,7 @@ public sealed class FormDesignerTests
     public void IsMissingState_IsFalse_WhereTheStateWasRead_OrNoneIsCited_OrTheFormKeepsNoneInAFrx()
     {
         Assert.IsFalse(FormDesigner.Read(Text("ExampleView.frm"), Fixture("ExampleView.frx"))!.IsMissingState);
-        Assert.IsFalse(FormDesigner.Read(Text("ExampleView.frm").Replace("   OleObjectBlob   =   \"ExampleView.frx\":0000\r\n", string.Empty))!.IsMissingState);
+        Assert.IsFalse(FormDesigner.Read(Text("ExampleView.frm").Replace("   OleObjectBlob   =   \"ExampleView.frx\":0000", string.Empty))!.IsMissingState);
         Assert.IsFalse(FormDesigner.Read(VisualBasic6ModuleWithPictures, ReadOnlyMemory<byte>.Empty, out _)!.IsMissingState);
     }
 
