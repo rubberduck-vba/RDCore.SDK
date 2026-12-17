@@ -72,6 +72,69 @@ public static class CompletionRules
         return Statement(tree, resolver, origin, site, tokens, placement, language, snippets) ?? Expression(tree, resolver, origin, site, tokens, language);
     }
 
+    /// <summary>
+    /// Whether the statement being written cannot end where it is, and goes on with one of a short list of words or names: the type after an <c>As</c> or a
+    /// <c>New</c>, the word after an <c>Exit</c>, an <c>On Error</c>, an <c>Option</c>, the label after a <c>GoTo</c>, and the like.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A client can open its list by itself when a space is typed here. Anywhere else the list would be in the way. Where the statement may end (<c>Dim x </c>,
+    /// <c>Do </c>, <c>End </c>), ending the line would take the selected item. A new name (<c>Dim </c>, <c>Sub </c>) has nothing to offer, and where any name can
+    /// be written (<c>x = </c>, <c>If </c>), the whole list would open at every space.
+    /// </para>
+    /// <para>
+    /// It reads <paramref name="site"/> only, so it can be asked before any workspace is composed; <see cref="At"/> says what is offered there. It is
+    /// <see langword="false"/> for a name that is being written (<see cref="CompletionSite.Prefix"/>), for a member or a qualified type name, and after the
+    /// <c>As</c> of an <c>Open</c> or a <c>Name</c> statement, where a file number or a file name comes.
+    /// </para>
+    /// </remarks>
+    /// <param name="site">What is being written, read off the line before the cursor (<see cref="CompletionSite.Read(string)"/>).</param>
+    public static bool IsWordRequired(CompletionSite site)
+    {
+        // a name is being typed, or is after a `.`: the list is asked for by the letters typed, or by the `.`.
+        if (site.Prefix.Length > 0 || site.Qualifier.Length > 0)
+        {
+            return false;
+        }
+
+        if (site.Kind is CompletionSiteKind.Type or CompletionSiteKind.NewType)
+        {
+            // `Open p For Output As ` and `Name a As ` go on with a file number or a file name, which is not a type; `Name As ` is a field of a Type.
+            return site.Tokens is not [var head, _, _, ..] || !(head.Is("Open") || head.Is("Name"));
+        }
+
+        if (site.Kind != CompletionSiteKind.Name)
+        {
+            return false;
+        }
+
+        var tokens = site.Tokens;
+        if (tokens.Count == 0)
+        {
+            return false;
+        }
+
+        var first = tokens[0];
+        var last = tokens[^1];
+        return tokens.Count switch
+        {
+            _ when first.Is("Open") => last.Is("For"),
+            _ when last.Is("Is") => tokens.Any(token => token.Is("TypeOf")),
+            1 => first.Is("Exit") || first.Is("GoTo") || first.Is("GoSub") || first.Is("Implements") || first.Is("RaiseEvent") || first.Is("Select") || first.Is("Option")
+                || first.Is("Property") || first.Is("Declare"),
+            2 => first.Is("Option") && (last.Is("Compare") || last.Is("Private"))
+                || first.Is("On") && last.Is("Error")
+                || first.Is("Declare") && last.Is("PtrSafe")
+                || IsModifier(first) && (last.Is("Property") || last.Is("Declare")),
+            3 => first.Is("On") && tokens[1].Is("Error") && (last.Is("GoTo") || last.Is("Resume"))
+                || first.Is("For") && tokens[1].Is("Each")
+                || IsModifier(first) && tokens[1].Is("Declare") && last.Is("PtrSafe"),
+            _ => false,
+        };
+    }
+
+    private static bool IsModifier(string word) => word.Is("Public") || word.Is("Private") || word.Is("Friend") || word.Is("Global") || word.Is("Static");
+
     // a declaration of the module's declarations section: what can be declared there, and nothing else is written there.
     private static IReadOnlyList<CompletionCandidate> DeclarationStart(CompletionPlacement placement, CompletionLanguage language, CompletionSnippets? snippets)
     {
