@@ -218,6 +218,21 @@ public sealed class LibraryTypesFromTheStartTests
         Assert.IsInstanceOfType<VBUnresolvedType>(ReturnOf(ClassOf(symbols, "Screen"), "Owner"));
     }
 
+    // what shadows what is read off each name of the project, a default interface's among them: the library listed first ranks highest.
+    [TestMethod]
+    public void EachNameOfALibrary_HasTheRankOfTheLibrary()
+    {
+        var symbols = ReadAll();
+
+        foreach (var symbol in symbols)
+        {
+            var expected = symbol.GetProperty(SymbolProperties.Library) switch { "A" => 1, "B" => 2, _ => 3 };
+            Assert.AreEqual(expected, symbol.GetProperty(SymbolProperties.LibraryPriority), symbol.Name);
+        }
+
+        CollectionAssert.IsSubsetOf(new[] { "INode", "Node", "Leaf", "Trees", "Plant" }, symbols.Select(symbol => symbol.Name).ToArray());
+    }
+
     // Node's default member returns a Node, and First's and Second's return each other: a type that holds itself, and two that hold one another.
     private static readonly LibraryDescription Pair = new()
     {
