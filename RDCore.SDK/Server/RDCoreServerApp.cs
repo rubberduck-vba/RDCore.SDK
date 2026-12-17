@@ -743,9 +743,31 @@ public abstract class RDCoreServerApp(
             LogIfEnabled(LogLevel.Information, $"The server declares its assistant tools ({RDCorePlatformProtocol.ChatToolsCapability}).");
         }
 
+        WithholdStaticDiagnosticProvider(request, response);
+
         await OnLanguageServerInitializedAsync(server, request, response, cancellationToken);
         StartupTimeline.Mark("server: initialize answered");
     }
+
+    /// <summary>
+    /// Removes the static <c>diagnosticProvider</c> from the answer of a client that registers document pulls dynamically.
+    /// </summary>
+    /// <remarks>
+    /// OmniSharp 0.19.9 fills the answer from the first handler that has diagnostic options, and which one is first depends on the order of a hash set. When
+    /// it is the workspace handler, whose client capability has no dynamic registration, the answer announces the provider, and the registration of the
+    /// document handler that follows announces it again: the client makes two lists of findings, and pulls the workspace twice. That registration has the same
+    /// options, <c>workspaceDiagnostics</c> included. A client that does not register dynamically keeps the static announcement, the only one it gets.
+    /// </remarks>
+    /// <param name="request">What the client sent, with its capabilities.</param>
+    /// <param name="response">The answer, changed in place.</param>
+    internal static void WithholdStaticDiagnosticProvider(InitializeParams request, InitializeResult response)
+    {
+        if (request.Capabilities?.TextDocument?.Diagnostic.Value?.DynamicRegistration == true)
+        {
+            response.Capabilities.DiagnosticProvider = null;
+        }
+    }
+
     /// <summary>
     /// Gives your class or handler an opportunity to interact with the <see cref="InitializeParams" /> and <see cref="InitializeResult" /> after it is processed by the server but before it is sent to the client
     /// </summary>
