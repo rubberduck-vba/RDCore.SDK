@@ -8,6 +8,7 @@ using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace RDCore.SDK.Model.Types.Complex;
 
@@ -17,6 +18,53 @@ namespace RDCore.SDK.Model.Types.Complex;
 public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTypeMemberSymbol> Members, bool IsHidden = false)
     : VBType(Symbol.Name, IsHidden), IVBMemberOwnerType
 {
+    // set by Bind, once, for a type that is declared before its class is read; every other is made with them.
+    private VBClassModuleSymbol _symbol = Symbol;
+    private ImmutableArray<VBTypeMemberSymbol> _members = Members;
+    private VBType[] _supertypes = [VBObjectType.TypeInfo];
+    private VBTypeMemberSymbol? _defaultMember;
+
+    /// <summary>The class module.</summary>
+    public VBClassModuleSymbol Symbol { get => _symbol; init => _symbol = value; }
+
+    /// <summary>The members of the class's default interface.</summary>
+    public ImmutableArray<VBTypeMemberSymbol> Members { get => _members; init => _members = value; }
+
+    /// <summary>
+    /// The type of a class that is not read yet, known by its name and its library: members can be declared as it, the class's own among them, before
+    /// <see cref="Bind"/> makes it the type of the class.
+    /// </summary>
+    internal static VBClassType Declare(VBClassModuleSymbol identity) => new(identity, []);
+
+    /// <summary>
+    /// Makes this the type of <paramref name="classModule"/>, as <see cref="FromClassModule(VBClassModuleSymbol)"/> builds it and returns it from then on.
+    /// </summary>
+    /// <remarks>
+    /// Called once, by the reader that declared the type, before anything else sees it.
+    /// </remarks>
+    internal VBClassModuleSymbol Bind(VBClassModuleSymbol classModule)
+    {
+        var read = FromClassModule(classModule, [classModule.Uri.AbsoluteUri]);
+        (_symbol, _members, _supertypes, _defaultMember) = (classModule, classModule.DefaultInterfaceMembers, read.Supertypes, read.DefaultMember);
+        Built.AddOrUpdate(classModule, this);
+        return classModule;
+    }
+
+    /// <summary>
+    /// The hash code of the class the type is of: a class whose default member returns the class is a type that holds itself.
+    /// </summary>
+    public override int GetHashCode() => HashCode.Combine(EqualityContract, Symbol.SemanticId, IsHidden);
+
+    /// <summary>
+    /// Prints the type's name and its class's address, and not its members, which can be declared as the class itself.
+    /// </summary>
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        base.PrintMembers(builder);
+        builder.Append(", Symbol = ").Append(Symbol.Uri);
+        return true;
+    }
+
     /// <summary>
     /// Builds the class's own default interface: its <c>Public</c>, implicitly-public, and
     /// <c>Friend</c> members, the surface visible to a member-access expression typed against this
@@ -93,14 +141,14 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// <c>[VBObjectType.TypeInfo]</c> for a <see cref="VBClassType"/> built any other way than through
     /// <see cref="FromClassModule(VBClassModuleSymbol)"/>.
     /// </remarks>
-    public VBType[] Supertypes { get; init; } = [VBObjectType.TypeInfo];
+    public VBType[] Supertypes { get => _supertypes; init => _supertypes = value; }
     /// <summary>
     /// The default member of the class, if any.
     /// </summary>
     /// <remarks>
     /// Controlled by the <c>VB_UserMemId</c> attribute or <c>@DefaultMember</c> annotation.
     /// </remarks>
-    public VBTypeMemberSymbol? DefaultMember { get; init; }
+    public VBTypeMemberSymbol? DefaultMember { get => _defaultMember; init => _defaultMember = value; }
 
     private readonly static Lazy<VBObjectValue> _defaultValue = new(() => VBObjectValue.Nothing, LazyThreadSafetyMode.PublicationOnly);
     public override VBObjectValue DefaultValue => _defaultValue.Value;

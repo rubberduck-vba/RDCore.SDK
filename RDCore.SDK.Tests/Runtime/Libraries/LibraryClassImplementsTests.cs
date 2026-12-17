@@ -192,7 +192,7 @@ public sealed class LibraryClassImplementsTests
     }
 
     [TestMethod]
-    public void AMemberTypedAsAClassThatWaitsForAnother_IsResolvedByItsName()
+    public void AMemberTypedAsAClassThatNamesThisOneAsWell_HasTheTypeOfTheClass()
     {
         var partnerOfX = new MemberDescription { Name = "Partner", Kind = MemberKind.PropertyGet, Type = "Y" };
         var library = new LibraryDescription
@@ -205,10 +205,10 @@ public sealed class LibraryClassImplementsTests
             ],
         };
 
-        var x = ClassOf(new LibrarySymbolReader(Root, true).Read([library]), "L", "X");
+        var symbols = new LibrarySymbolReader(Root, true).Read([library]);
 
-        var partner = (VBUnresolvedType)x.Members.OfType<VBPropertyGetMemberSymbol>().Single().ResolvedType;
-        Assert.AreEqual("L.Y", partner.DeclaredName);
+        var partner = ClassOf(symbols, "L", "X").Members.OfType<VBPropertyGetMemberSymbol>().Single().ResolvedType;
+        Assert.AreSame(VBClassType.FromClassModule(ClassOf(symbols, "L", "Y")), partner);
     }
 
     [TestMethod]
