@@ -111,7 +111,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
 
             foreach (var description in library.Classes.Where(description => !IsApplicationModule(library, description)))
             {
-                foreach (var name in new[] { description.Name, description.DefaultInterface }.OfType<string>().Where(name => name.Length > 0))
+                foreach (var name in new[] { description.Name, description.DefaultInterface }.OfType<string>())
                 {
                     classes.TryAdd((library.Name, name), VBClassType.Declare(ClassSymbolOf(library, name)));
                 }
@@ -202,7 +202,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
         public VBClassModuleSymbol SymbolOf((string Library, string Name) key) => Give(key, new(TypeKeyComparer.Instance), out _);
 
         // a class the walk has been to already closes a cycle of classes that name one another, and is there without its interfaces: a class whose
-        // interfaces lack some is not kept, and is made again where a walk of its own starts.
+        // interfaces lack some is not kept, and is made again by each walk that comes to it.
         private VBClassModuleSymbol Give((string Library, string Name) key, HashSet<(string Library, string Name)> visited, out bool isWhole)
         {
             isWhole = true;
@@ -212,7 +212,6 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
             }
 
             var (symbol, implemented) = _read[key];
-            var isStart = visited.Count == 0;
             if (implemented.IsEmpty || !visited.Add(key))
             {
                 isWhole = implemented.IsEmpty;
@@ -233,7 +232,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
                 symbol = symbol with { ImplementedInterfaces = interfaces.ToImmutable() };
             }
 
-            if (isWhole || isStart)
+            if (isWhole)
             {
                 _given[key] = symbol;
             }

@@ -61,12 +61,12 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     }
 
     /// <summary>
-    /// A hash code of the class's address and <see cref="VBType.IsHidden"/>: equal types have the same one.
+    /// The hash code of the class's address: equal types are of one class.
     /// </summary>
     /// <remarks>
     /// The default member is left out, because it can return the class itself (<c>Range.Item</c>), or a class whose own default member returns this one.
     /// </remarks>
-    public override int GetHashCode() => HashCode.Combine(EqualityContract, Symbol.SemanticId, IsHidden);
+    public override int GetHashCode() => Symbol.SemanticId.GetHashCode();
 
     /// <summary>
     /// Prints the type's name and its class's address for <see cref="object.ToString"/>.

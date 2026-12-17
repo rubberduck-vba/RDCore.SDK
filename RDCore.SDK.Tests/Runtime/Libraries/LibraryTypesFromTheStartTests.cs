@@ -164,6 +164,60 @@ public sealed class LibraryTypesFromTheStartTests
         Assert.AreSame(VBClassType.FromClassModule(own), ReturnOf(ClassOf(symbols, "Sheet"), "Application"));
     }
 
+    // Two classes can have one default interface, which can be a class the library lists as well, after them; and a list can have a class twice. Each name
+    // is one class, the first of its name, and every declaration of the name has its type.
+    [TestMethod]
+    [DataRow("IShared", "Left")]
+    [DataRow("IListed", "Own")]
+    [DataRow("Twice", "FirstOfTwo")]
+    public void AClassNamedMoreThanOnce_IsReadOnce_AndHasTheMembersOfTheFirst(string name, string member)
+    {
+        static ClassDescription Class(string name, string member, string? defaultInterface = null) => new()
+        {
+            Name = name,
+            DefaultInterface = defaultInterface,
+            Members = [new MemberDescription { Name = member, Type = name }],
+        };
+        var library = new LibraryDescription
+        {
+            Name = "L",
+            Classes =
+            [
+                Class("A", "Left", "IShared"), Class("B", "Right", "IShared"),
+                Class("C", "Other", "IListed"), Class("IListed", "Own"),
+                Class("Twice", "FirstOfTwo"), Class("Twice", "SecondOfTwo"),
+            ],
+        };
+        var user = new LibraryDescription { Name = "U", Classes = [new ClassDescription { Name = "User", Members = [new MemberDescription { Name = "Use", Type = $"L.{name}" }] }] };
+
+        var symbols = new LibrarySymbolReader(Root, true).Read([user, library]);
+
+        Assert.AreEqual(member, ClassOf(symbols, name).Members.Single().Name);
+        Assert.AreSame(TypeOf(symbols, name), ReturnOf(ClassOf(symbols, "User"), "Use"));
+    }
+
+    // Visual Basic's Global is a standard module of its library: Screen is a name of the project, and Global names no type.
+    [TestMethod]
+    public void TheApplicationObjectOfVisualBasic_IsAModule_AndNoType()
+    {
+        var library = new LibraryDescription
+        {
+            Name = "VB",
+            Origin = new LibraryOrigin { Guid = "{FCFB3D2E-A0FA-1068-A738-08002B3371B5}" },
+            Classes =
+            [
+                new ClassDescription { Name = "Global", IsApplication = true, Members = [new MemberDescription { Name = "Screen", Kind = MemberKind.PropertyGet, Type = "Screen" }] },
+                new ClassDescription { Name = "Screen", Members = [new MemberDescription { Name = "Owner", Type = "Global" }] },
+            ],
+        };
+
+        var symbols = new LibrarySymbolReader(Root, true).Read([library]);
+
+        Assert.IsInstanceOfType<VBStandardModuleSymbol>(symbols.Single(symbol => symbol.Name == "Global"));
+        Assert.AreSame(TypeOf(symbols, "Screen"), symbols.OfType<VBPropertyGetMemberSymbol>().Single(symbol => symbol.Name == "Screen").ResolvedType);
+        Assert.IsInstanceOfType<VBUnresolvedType>(ReturnOf(ClassOf(symbols, "Screen"), "Owner"));
+    }
+
     // Node's default member returns a Node, and First's and Second's return each other: a type that holds itself, and two that hold one another.
     private static readonly LibraryDescription Pair = new()
     {
