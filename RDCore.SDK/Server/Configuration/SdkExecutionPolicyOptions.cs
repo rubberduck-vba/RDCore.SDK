@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Microsoft.Extensions.Configuration;
 using RDCore.SDK.Runtime;
 
 namespace RDCore.SDK.Server.Configuration;
@@ -57,6 +58,32 @@ public record class SdkExecutionPolicyOptions
     /// Whether a session has a file system at all (<see cref="ExecutionPolicy.FileIO"/>).
     /// </summary>
     public SdkExecutionRuleOptions FileIO { get; set; } = new();
+
+    /// <summary>
+    /// The execution policy a platform settings file says, read the way the platform reads its own: for a host that runs a program under the policy of the
+    /// platform it is deployed with.
+    /// </summary>
+    /// <remarks>
+    /// A file that is not there gives a policy that allows everything (<see cref="ExecutionPolicy.Default"/>). So does a file that cannot be read, such as one
+    /// that is not valid JSON, and nothing in <paramref name="issues"/> says so: a caller that needs to know checks the file itself. The file is read when this
+    /// is called, and a later change to it has no effect on the policy.
+    /// </remarks>
+    /// <param name="settingsPath">The full path of the file (<see cref="Platform.IPlatformEnvironment.SettingsPath"/>). A relative path is resolved from the
+    /// application's base folder.</param>
+    /// <param name="issues">What is wrong with the rules of the file (<see cref="ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/>). Empty when nothing is
+    /// wrong, and when the file is not there or cannot be read.</param>
+    /// <returns>The policy.</returns>
+    /// <exception cref="ArgumentException"><paramref name="settingsPath"/> is empty.</exception>
+    /// <exception cref="InvalidOperationException">A setting of the file has a value that is not of its type, such as a <c>Mode</c> that is not an
+    /// <see cref="ExecutionPolicyMode"/>.</exception>
+    public static ExecutionPolicy ReadFrom(string settingsPath, out IReadOnlyList<ExecutionPolicyIssue> issues)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(settingsPath);
+        var bound = new SdkAppOptions();
+        new ConfigurationBuilder().AddPlatformSettings(settingsPath, SettingsSchema.Platform).Build()
+            .GetSection(SettingsSchema.Root).Bind(bound);
+        return bound.Environment.ExecutionPolicy.ToPolicy(out issues);
+    }
 
     /// <summary>
     /// The policy these options say, without what is wrong with them: the rules of libraries and members that are ignored are left out as
