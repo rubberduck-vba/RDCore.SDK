@@ -215,9 +215,10 @@ public static class Annotations
     /// literal.
     /// </returns>
     /// <remarks>
-    /// It reads no declaration: a null is the same for a missing argument and for one of another kind, and an argument after the last parameter is read as
-    /// any other. Read an annotation against its declaration instead (<see cref="AnnotationDeclaration.Bind"/>, <see cref="AnnotationCatalogue.Bind"/>),
-    /// which reads each argument by the kind its parameter takes and reports every mismatch (<see cref="BoundAnnotation.Mismatches"/>).
+    /// It reads no declaration: a null is the same for a missing argument, for one of another kind, and for a name (<c>'@HttpGet orders</c>), which is
+    /// the same text as the string; an argument after the last parameter is read as any other. Read an annotation against its declaration instead
+    /// (<see cref="AnnotationDeclaration.Bind"/>, <see cref="AnnotationCatalogue.Bind"/>), which reads each argument by the kind its parameter takes and
+    /// reports every mismatch (<see cref="BoundAnnotation.Mismatches"/>).
     /// </remarks>
     [Obsolete(ObsoleteArgumentReader)]
     public static string? GetStringArgument(this AnnotationTriviaNode annotation, int index = 0)
@@ -236,8 +237,8 @@ public static class Annotations
     /// argument is neither a simple name nor a string literal (a number, a member access).
     /// </returns>
     /// <remarks>
-    /// It reads no declaration: a null is the same for a missing argument and for one of another kind, a name and a string read alike whatever the
-    /// parameter takes, and an argument after the last parameter is read as any other. Read an annotation against its declaration instead
+    /// It reads no declaration: a null is the same for a missing argument and for one of another kind, a name and a string read alike where a number
+    /// is declared, and an argument after the last parameter is read as any other. Read an annotation against its declaration instead
     /// (<see cref="AnnotationDeclaration.Bind"/>, <see cref="AnnotationCatalogue.Bind"/>), which reads each argument by the kind its parameter takes and
     /// reports every mismatch (<see cref="BoundAnnotation.Mismatches"/>).
     /// </remarks>

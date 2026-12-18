@@ -9,8 +9,10 @@ namespace RDCore.SDK.Extensibility.Annotations;
 /// </summary>
 /// <remarks>
 /// The arguments go to the parameters by position; an argument after the last parameter goes to it when it repeats, and is superfluous otherwise. A
-/// consumer reads them by parameter (<see cref="ArgumentOf"/>, <see cref="ArgumentsOf"/>) only when they match the declaration (<see cref="IsValid"/>), and
-/// reports each mismatch otherwise (<see cref="Mismatches"/>). A tool that works on what is written, mismatches included, reads <see cref="Arguments"/>.
+/// superfluous argument is ignored, as the rest of a comment is: it is listed (<see cref="Mismatches"/>), for an editor to point at, and the annotation is
+/// valid without it. A consumer reads the arguments by parameter (<see cref="ArgumentOf"/>, <see cref="ArgumentsOf"/>) only when none is missing or of the
+/// wrong kind (<see cref="IsValid"/>), and reports each of its <see cref="Errors"/> otherwise. A tool that works on what is written, mismatches included, reads
+/// <see cref="Arguments"/>.
 /// </remarks>
 public sealed class BoundAnnotation
 {
@@ -36,6 +38,7 @@ public sealed class BoundAnnotation
         }
 
         Mismatches = mismatches.ToImmutable();
+        Errors = [.. Mismatches.Where(mismatch => mismatch.Kind is not AnnotationArgumentMismatchKind.Superfluous)];
     }
 
     /// <summary>
@@ -60,9 +63,19 @@ public sealed class BoundAnnotation
     public ImmutableArray<AnnotationArgumentMismatch> Mismatches { get; }
 
     /// <summary>
-    /// Whether the arguments match the declaration: none is missing, superfluous or of the wrong kind (<see cref="Mismatches"/> is empty).
+    /// The mismatches that make the annotation invalid (<see cref="IsValid"/>): each missing argument and each argument of the wrong kind, in the order of
+    /// <see cref="Mismatches"/>, superfluous arguments left out (they are ignored, as the rest of a comment is). Empty when the arguments can be read.
     /// </summary>
-    public bool IsValid => Mismatches.IsEmpty;
+    /// <remarks>
+    /// A consumer that refuses an invalid annotation reports these; an editor that points at every difference reports <see cref="Mismatches"/>.
+    /// </remarks>
+    public ImmutableArray<AnnotationArgumentMismatch> Errors { get; }
+
+    /// <summary>
+    /// Whether the arguments can be read by parameter: none is missing or of the wrong kind (<see cref="Errors"/> is empty). A superfluous argument is
+    /// ignored: it is a mismatch an editor can report, and the annotation is still valid.
+    /// </summary>
+    public bool IsValid => Errors.IsEmpty;
 
     /// <summary>
     /// The argument of a parameter that does not repeat.
@@ -72,7 +85,7 @@ public sealed class BoundAnnotation
     /// <exception cref="ArgumentException">
     /// The declaration has no parameter of that name, or the parameter repeats, whose arguments <see cref="ArgumentsOf"/> gives.
     /// </exception>
-    /// <exception cref="InvalidOperationException">The arguments do not match the declaration (<see cref="IsValid"/>).</exception>
+    /// <exception cref="InvalidOperationException">An argument is missing or of the wrong kind (<see cref="IsValid"/>).</exception>
     public AnnotationArgument? ArgumentOf(string parameter)
     {
         var position = PositionOf(parameter);
@@ -90,7 +103,7 @@ public sealed class BoundAnnotation
     /// </summary>
     /// <param name="parameter">The name of the parameter, as the declaration writes it (<see cref="AnnotationParameter.Name"/>); case matters.</param>
     /// <exception cref="ArgumentException">The declaration has no parameter of that name.</exception>
-    /// <exception cref="InvalidOperationException">The arguments do not match the declaration (<see cref="IsValid"/>).</exception>
+    /// <exception cref="InvalidOperationException">An argument is missing or of the wrong kind (<see cref="IsValid"/>).</exception>
     public ImmutableArray<AnnotationArgument> ArgumentsOf(string parameter) => ArgumentsAt(PositionOf(parameter));
 
     // the arguments passed to the parameter at a position: the one written there, and every one after it when it repeats (it is the last: the declaration
@@ -100,7 +113,7 @@ public sealed class BoundAnnotation
         if (!IsValid)
         {
             throw new InvalidOperationException(
-                $"The arguments of '@{Annotation.Name} do not match its declaration ({Mismatches.Length} mismatch(es)): report its Mismatches instead.");
+                $"An argument of '@{Annotation.Name} is missing or of the wrong kind: report its Errors instead.");
         }
 
         return Declaration.Parameters[position].Repeats ? Arguments[Math.Min(position, Arguments.Length)..]

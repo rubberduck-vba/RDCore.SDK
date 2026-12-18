@@ -33,9 +33,7 @@ public sealed class AnnotationArgument
         Parameter = parameter;
         MatchesKind = parameter?.Takes switch
         {
-            AnnotationArgumentKind.Text => TryText(node, out _text),
-            AnnotationArgumentKind.Identifier => TryName(node, out _text),
-            AnnotationArgumentKind.DiagnosticCode => TryName(node, out _text) || TryText(node, out _text),
+            AnnotationArgumentKind.Text or AnnotationArgumentKind.Identifier or AnnotationArgumentKind.DiagnosticCode => TryText(node, out _text),
             AnnotationArgumentKind.Number => TryNumber(node, out _value),
             AnnotationArgumentKind.Literal => TryLiteral(node, out _value),
             AnnotationArgumentKind.ErrorNumber => TryErrorNumber(node, out _errorNumber),
@@ -71,12 +69,11 @@ public sealed class AnnotationArgument
     /// <remarks>
     /// <list type="table">
     /// <listheader><term>The parameter takes</term><description>The argument is written as</description></listheader>
-    /// <item><term><see cref="AnnotationArgumentKind.Text"/></term><description>a string literal: <c>"/orders"</c>.</description></item>
-    /// <item><term><see cref="AnnotationArgumentKind.Identifier"/></term><description>a name: <c>VB_UserMemId</c>.</description></item>
     /// <item>
-    /// <term><see cref="AnnotationArgumentKind.DiagnosticCode"/></term>
-    /// <description>a name, or a string literal: <c>RDC00315</c>, <c>"RDC00315"</c>, a legacy inspection's name. Which diagnostic it names is for the
-    /// consumer to resolve.</description>
+    /// <term><see cref="AnnotationArgumentKind.Text"/>, <see cref="AnnotationArgumentKind.Identifier"/>,
+    /// <see cref="AnnotationArgumentKind.DiagnosticCode"/></term>
+    /// <description>a string literal or a name, which are the same argument: <c>'@HttpGet orders</c> is <c>'@HttpGet("orders")</c>, and
+    /// <c>'@Ignore RDC00315</c> is <c>'@Ignore "RDC00315"</c>. Which diagnostic a code names is for the consumer to resolve.</description>
     /// </item>
     /// <item>
     /// <term><see cref="AnnotationArgumentKind.Number"/></term>
@@ -97,9 +94,9 @@ public sealed class AnnotationArgument
     public bool MatchesKind { get; }
 
     /// <summary>
-    /// The text of an argument of a parameter that takes <see cref="AnnotationArgumentKind.Text"/> (the string the literal writes),
-    /// <see cref="AnnotationArgumentKind.Identifier"/> (the name, without brackets) or <see cref="AnnotationArgumentKind.DiagnosticCode"/> (the name, or
-    /// the string the literal writes).
+    /// The text of an argument of a parameter that takes <see cref="AnnotationArgumentKind.Text"/>, <see cref="AnnotationArgumentKind.Identifier"/> or
+    /// <see cref="AnnotationArgumentKind.DiagnosticCode"/>: the string a string literal writes, or a name, without its brackets or its type-declaration
+    /// character.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The argument does not match its parameter's kind (<see cref="MatchesKind"/>), is superfluous, or its parameter takes another kind.
@@ -136,15 +133,15 @@ public sealed class AnnotationArgument
             ? $"Parameter '{Parameter.Name}' takes {Parameter.Takes}, which {accessor} does not read."
             : $"Argument {Index} of the annotation is not written as parameter '{Parameter.Name}' takes it ({Parameter.Takes}), so it has no {accessor}.");
 
+    // a name and a string literal are one argument written two ways: '@HttpGet orders is '@HttpGet("orders").
     private static bool TryText(SyntaxNode node, out string? text)
     {
-        text = node is LiteralExpressionNode { StaticValue: VBStringValue value } ? value.Value : null;
-        return text is not null;
-    }
-
-    private static bool TryName(SyntaxNode node, out string? text)
-    {
-        text = node is SimpleNameExpressionNode name ? name.IdentifierName : null;
+        text = node switch
+        {
+            LiteralExpressionNode { StaticValue: VBStringValue value } => value.Value,
+            SimpleNameExpressionNode name => name.IdentifierName,
+            _ => null,
+        };
         return text is not null;
     }
 

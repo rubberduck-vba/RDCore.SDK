@@ -62,16 +62,25 @@ public sealed class BoundAnnotationTests
         Required("Attribute", AnnotationArgumentKind.Identifier), Required("Values", AnnotationArgumentKind.Literal) with { Repeats = true });
 
     [TestMethod]
-    public void ATextArgument_IsTheStringTheLiteralWrites()
+    [DataRow(AnnotationArgumentKind.Text, true, DisplayName = "Text: '@Annotation(\"orders\")")]
+    [DataRow(AnnotationArgumentKind.Text, false, DisplayName = "Text: '@Annotation orders")]
+    [DataRow(AnnotationArgumentKind.Identifier, true, DisplayName = "Identifier: '@Annotation(\"orders\")")]
+    [DataRow(AnnotationArgumentKind.Identifier, false, DisplayName = "Identifier: '@Annotation orders")]
+    [DataRow(AnnotationArgumentKind.DiagnosticCode, true, DisplayName = "DiagnosticCode: '@Annotation(\"orders\")")]
+    [DataRow(AnnotationArgumentKind.DiagnosticCode, false, DisplayName = "DiagnosticCode: '@Annotation orders")]
+    public void ANameAndAStringThatWritesIt_AreTheSameTextArgument(AnnotationArgumentKind takes, bool asString)
     {
-        var bound = Authorize.Bind(Annotation("Authorize", Str("Admins")));
+        var declared = Declared("Annotation", Required("Value", takes));
+
+        var bound = declared.Bind(Annotation("Annotation", asString ? Str("orders") : Name("orders")));
 
         Assert.IsTrue(bound.IsValid);
-        Assert.AreEqual("Admins", bound.ArgumentOf("Policy")!.Text);
+        Assert.IsEmpty(bound.Mismatches);
+        Assert.AreEqual("orders", bound.ArgumentOf("Value")!.Text);
     }
 
     [TestMethod]
-    public void AnIdentifierArgument_IsTheName_AndARepeatedLiteralParameter_TakesEveryArgumentAfterIt()
+    public void ARepeatedLiteralParameter_TakesEveryArgumentAfterIt()
     {
         var bound = MemberAttribute.Bind(Annotation("MemberAttribute", Name("VB_UserMemId"), Lit(new VBIntegerValue(-4)), Lit(VBBooleanValue.True)));
 
@@ -79,19 +88,6 @@ public sealed class BoundAnnotationTests
         Assert.AreEqual("VB_UserMemId", bound.ArgumentOf("Attribute")!.Text);
         CollectionAssert.AreEqual(new VBTypedValue[] { new VBIntegerValue(-4), VBBooleanValue.True },
             bound.ArgumentsOf("Values").Select(argument => argument.Value).ToArray());
-    }
-
-    [TestMethod]
-    [DataRow("name", DisplayName = "a name: RDC00315")]
-    [DataRow("string", DisplayName = "a string: \"RDC00315\"")]
-    public void ADiagnosticCodeArgument_IsTheCodeAsWritten_AsANameOrAString(string written)
-    {
-        var ignore = Declared("Ignore", Optional("Codes", AnnotationArgumentKind.DiagnosticCode) with { Repeats = true });
-
-        var bound = ignore.Bind(Annotation("Ignore", written == "name" ? Name("RDC00315") : Str("RDC00315")));
-
-        Assert.IsTrue(bound.IsValid);
-        Assert.AreEqual("RDC00315", bound.ArgumentsOf("Codes").Single().Text);
     }
 
     [TestMethod]
@@ -141,9 +137,8 @@ public sealed class BoundAnnotationTests
     }
 
     [TestMethod]
-    [DataRow(AnnotationArgumentKind.Text, "name", DisplayName = "Text: a name ('@Authorize Admins)")]
-    [DataRow(AnnotationArgumentKind.Text, "number", DisplayName = "Text: a number")]
-    [DataRow(AnnotationArgumentKind.Identifier, "string", DisplayName = "Identifier: a string")]
+    [DataRow(AnnotationArgumentKind.Text, "number", DisplayName = "Text: a number ('@Authorize 42)")]
+    [DataRow(AnnotationArgumentKind.Text, "sum of a string", DisplayName = "Text: an expression")]
     [DataRow(AnnotationArgumentKind.Identifier, "member", DisplayName = "Identifier: a member access")]
     [DataRow(AnnotationArgumentKind.DiagnosticCode, "number", DisplayName = "DiagnosticCode: a number")]
     [DataRow(AnnotationArgumentKind.Number, "string", DisplayName = "Number: a string")]
@@ -189,17 +184,30 @@ public sealed class BoundAnnotationTests
     }
 
     [TestMethod]
-    public void AnArgumentAfterTheLastParameter_IsSuperfluous_AtItsRange()
+    public void AnArgumentAfterTheLastParameter_IsSuperfluous_AtItsRange_AndIgnored()
     {
-        var bound = Authorize.Bind(Annotation("Authorize", Str(""), Str("Admins"), Str("Users")));
+        var bound = Authorize.Bind(Annotation("Authorize", Str(""), Str("Admins"), Lit(new VBIntegerValue(42))));
 
         CollectionAssert.AreEqual(new[] { AnnotationArgumentMismatchKind.Superfluous, AnnotationArgumentMismatchKind.Superfluous },
-            bound.Mismatches.Select(mismatch => mismatch.Kind).ToArray());
+            bound.Mismatches.Select(mismatch => mismatch.Kind).ToArray(), "a superfluous argument of any form is superfluous, and of no kind");
         CollectionAssert.AreEqual(new[] { RangeOf(1), RangeOf(2) }, bound.Mismatches.Select(mismatch => mismatch.Range).ToArray());
         Assert.IsTrue(bound.Mismatches.All(mismatch => mismatch.Parameter is null));
         Assert.IsNull(bound.Arguments[1].Parameter);
         Assert.ThrowsExactly<InvalidOperationException>(() => bound.Arguments[1].Text);
-        Assert.ThrowsExactly<InvalidOperationException>(() => bound.ArgumentOf("Policy"), "'@Authorize(\"\", \"Admins\") is never read as the default policy");
+        Assert.IsTrue(bound.IsValid, "the rest of the comment is ignored");
+        Assert.IsEmpty(bound.Errors);
+        Assert.AreEqual(string.Empty, bound.ArgumentOf("Policy")!.Text, "'@Authorize(\"\", \"Admins\") is '@Authorize(\"\")");
+    }
+
+    [TestMethod]
+    public void AWrongKindArgument_IsAnError_AndASuperfluousOne_IsNot()
+    {
+        var bound = Authorize.Bind(Annotation("Authorize", Lit(new VBIntegerValue(42)), Str("Admins")));
+
+        CollectionAssert.AreEqual(new[] { AnnotationArgumentMismatchKind.WrongKind, AnnotationArgumentMismatchKind.Superfluous },
+            bound.Mismatches.Select(mismatch => mismatch.Kind).ToArray());
+        Assert.AreSame(bound.Mismatches[0], bound.Errors.Single());
+        Assert.IsFalse(bound.IsValid);
     }
 
     [TestMethod]
@@ -213,6 +221,9 @@ public sealed class BoundAnnotationTests
             && mismatch.Range == annotation.SourceLocation.Range));
         CollectionAssert.AreEqual(MemberAttribute.Parameters, bound.Mismatches.Select(mismatch => mismatch.Parameter).ToArray(),
             "a required parameter that repeats needs one argument too");
+        Assert.IsFalse(bound.IsValid);
+        CollectionAssert.AreEqual(bound.Mismatches, bound.Errors, "a missing argument makes the annotation invalid");
+        Assert.ThrowsExactly<InvalidOperationException>(() => bound.ArgumentOf("Attribute"));
     }
 
     [TestMethod]
