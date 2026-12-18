@@ -56,6 +56,22 @@ public sealed class ExecutionPolicyTests
     }
 
     [TestMethod]
+    [DynamicData(nameof(RuledCategories))]
+    public void ARuleOfACategory_MakesThePolicyOneThatHasSomethingToDo(ExecutionCategory category)
+        => Assert.IsFalse(OnlyRuling(category, new ExecutionRule(ExecutionPolicyMode.Allow, ExecutionAuditLevel.Refused)).IsPassThrough);
+
+    [TestMethod]
+    [DynamicData(nameof(RuledCategories))]
+    public void TheStricterOfTwoPolicies_HasTheStricterModeAndAuditOfEachCategory(ExecutionCategory category)
+    {
+        var blocking = OnlyRuling(category, new ExecutionRule(ExecutionPolicyMode.Block, ExecutionAuditLevel.All));
+        var halting = OnlyRuling(category, new ExecutionRule(ExecutionPolicyMode.Halt, ExecutionAuditLevel.None));
+
+        Assert.AreEqual(new ExecutionRule(ExecutionPolicyMode.Halt, ExecutionAuditLevel.All), blocking.Stricter(halting)[category]);
+        Assert.AreEqual(new ExecutionRule(ExecutionPolicyMode.Halt, ExecutionAuditLevel.All), halting.Stricter(blocking)[category]);
+    }
+
+    [TestMethod]
     public void TheWorkspacesOwnCode_HasNoRule_WhateverThePolicySays()
     {
         var policy = new SdkExecutionPolicyOptions

@@ -61,6 +61,13 @@ public enum ExecutionCategory
     /// The environment variables of the process: <c>Environ</c>, <c>Environ$</c>.
     /// </summary>
     Environment,
+
+    /// <summary>
+    /// What reaches a server over the network: a request to a web server, a connection to a database server. A server reached through a local socket counts,
+    /// since it is outside the session whichever way it is reached. A library's provider says which of its members do
+    /// (<see cref="Abstract.Execution.IExternalCallProvider.CategoryOf(Abstract.Execution.ExternalCallRequest)"/>).
+    /// </summary>
+    Network,
 }
 
 /// <summary>
@@ -220,6 +227,11 @@ public sealed record class ExecutionPolicy
     public ExecutionRule Environment { get; init; }
 
     /// <summary>
+    /// The rule of <see cref="ExecutionCategory.Network"/>.
+    /// </summary>
+    public ExecutionRule Network { get; init; }
+
+    /// <summary>
     /// Whether the session has a file system: <see cref="ExecutionPolicyMode.Allow"/> gives it one, and any other mode none, every file statement and member
     /// refusing with that mode. Its audit level says which file operations the audit log records.
     /// </summary>
@@ -241,6 +253,7 @@ public sealed record class ExecutionPolicy
         ExecutionCategory.FileSystemRead => FileSystemRead,
         ExecutionCategory.Registry => Registry,
         ExecutionCategory.Environment => Environment,
+        ExecutionCategory.Network => Network,
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, null),
     };
 
@@ -280,7 +293,8 @@ public sealed record class ExecutionPolicy
     /// (<see cref="HasRules"/>): the policy then needs nothing done for any call.
     /// </summary>
     public bool IsPassThrough => LibraryImports.IsPassThrough && Automation.IsPassThrough && ProcessLaunch.IsPassThrough && Keystrokes.IsPassThrough
-        && FileSystemWrite.IsPassThrough && FileSystemRead.IsPassThrough && Registry.IsPassThrough && Environment.IsPassThrough && FileIO.IsPassThrough
+        && FileSystemWrite.IsPassThrough && FileSystemRead.IsPassThrough && Registry.IsPassThrough && Environment.IsPassThrough && Network.IsPassThrough
+        && FileIO.IsPassThrough
         && Rules.IsEmpty;
 
     /// <summary>
@@ -442,6 +456,7 @@ public sealed record class ExecutionPolicy
             FileSystemRead = FileSystemRead.Stricter(other.FileSystemRead),
             Registry = Registry.Stricter(other.Registry),
             Environment = Environment.Stricter(other.Environment),
+            Network = Network.Stricter(other.Network),
             FileIO = FileIO.Stricter(other.FileIO),
             Rules = Merged(Rules, other.Rules),
         };
