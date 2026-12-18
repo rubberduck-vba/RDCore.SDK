@@ -8,6 +8,7 @@ using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Shared;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 namespace RDCore.SDK.Model.Values.Intrinsic;
 
@@ -327,6 +328,43 @@ public record class VBUserDefinedTypeValue : VBTypedValue
 
         _block.Know(at, isKnown: true);
         return true;
+    }
+
+    /// <summary>
+    /// The bytes of the field at <paramref name="place"/>, held as bytes encoded as <paramref name="encoding"/>, when the field can be read and written in
+    /// them as a variable is: it is known, and no cell was made of it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A field is a variable of the record, written in place (<strong>MS-VBAL §2.1</strong>, <strong>§5.4.3.8</strong>): a caller that is given its bytes
+    /// reads the field's payload in them, and lets the field a payload of its type by writing them, little-endian, as <see cref="TryWriteBytesField"/>
+    /// writes them, and with nothing else to do. The field is known before the write and after it, and no cell reads it.
+    /// </para>
+    /// <para>
+    /// The answer holds until a cell is made of the field (<see cref="StoredFieldAt"/>, <see cref="GetFieldHandle"/>), or the field is told to forget its
+    /// value; a caller asks again for each access. When the answer is <see langword="false"/>, <see cref="TryReadBytesField"/> and
+    /// <see cref="TryWriteBytesField"/> read and write the field, the cell and whether the field is known included.
+    /// </para>
+    /// </remarks>
+    /// <param name="place">
+    /// The field's place in the record (<see cref="RecordShape.PlaceOf"/>): its position in declaration order for a field of the record itself.
+    /// </param>
+    /// <param name="encoding">How the field's value is encoded, which the caller expects.</param>
+    /// <param name="bytes">The field's bytes, as many as its encoding is wide (<see cref="RecordShape.WidthOf"/>); empty when the answer is
+    /// <see langword="false"/>.</param>
+    /// <returns><see langword="false"/> when there is no field there, it is not held as bytes encoded as <paramref name="encoding"/>, it is not known, or a
+    /// cell was made of it.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryGetPlainField(int place, RecordFieldEncoding encoding, out Span<byte> bytes)
+    {
+        if (_shape.IsBytesAt(place, encoding, out var offset) && _block.IsPlain(_place + place))
+        {
+            bytes = _block.Bytes.AsSpan(_offset + offset, RecordShape.WidthOf(encoding));
+            return true;
+        }
+
+        bytes = default;
+        return false;
     }
 
     private bool IsField(int index) => index >= 0 && index < _shape.Fields.Length;

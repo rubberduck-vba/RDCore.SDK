@@ -125,6 +125,10 @@ public sealed class ValueBlock
     // what is made of the fields, on first need: a block whose fields are not read one by one makes none of it.
     internal object? MadeAt(int place) => _made?[place];
 
+    // whether the field or element at place is known and nothing was made of it: its bytes are all there is of it, and writing them is all a write does.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool IsPlain(int place) => (_forgotten is null || !_forgotten[place]) && (_made is null || _made[place] is null);
+
     internal void Keep(int place, object made) => (_made ??= new object?[_placeCount])[place] = made;
 
     // a block of an array's elements that holds what this one holds, and knows what it knows; nothing made of it.
@@ -257,9 +261,22 @@ public sealed class BlockBytesCell : IKnowledgeBinding
     // the field's bytes were written other than through this cell: it decodes them on its next read.
     internal void Reread() => _read = null;
 
-    // the payload of a field's bytes: an integer, a Boolean's -1 or 0 or a Currency's ten-thousandths as a long; a Single or a Double as a double.
+    /// <summary>
+    /// The payload <paramref name="bytes"/> encode as <paramref name="encoding"/>, little-endian: an integer, a <c>Boolean</c> as its -1 or 0 and a
+    /// <c>Currency</c> as its ten-thousandths in <paramref name="integral"/>; a <c>Single</c>, a <c>Double</c> or the serial of a <c>Date</c> in
+    /// <paramref name="floating"/>, the other being 0.
+    /// </summary>
+    /// <remarks>
+    /// The payload of a field's bytes that <see cref="VBUserDefinedTypeValue.TryGetPlainField"/> gives, read with no value boxed: what
+    /// <see cref="VBUserDefinedTypeValue.TryReadBytesField"/> reads.
+    /// </remarks>
+    /// <param name="bytes">The field's or the element's bytes, from its offset.</param>
+    /// <param name="encoding">How the value is encoded.</param>
+    /// <param name="integral">The payload of an encoding of an integer, a <c>Boolean</c> or a <c>Currency</c>.</param>
+    /// <param name="floating">The payload of an encoding of a <c>Single</c> or a <c>Double</c>.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="encoding"/> is <see cref="RecordFieldEncoding.None"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void Read(ReadOnlySpan<byte> bytes, RecordFieldEncoding encoding, out long integral, out double floating)
+    public static void Read(ReadOnlySpan<byte> bytes, RecordFieldEncoding encoding, out long integral, out double floating)
     {
         (integral, floating) = encoding switch
         {
@@ -273,9 +290,21 @@ public sealed class BlockBytesCell : IKnowledgeBinding
         };
     }
 
-    // a payload written to a field's bytes, as Read reads it.
+    /// <summary>
+    /// Writes a payload to <paramref name="bytes"/>, encoded as <paramref name="encoding"/>, as <see cref="Read"/> reads it.
+    /// </summary>
+    /// <remarks>
+    /// Only the bytes are written. Written in the bytes <see cref="VBUserDefinedTypeValue.TryGetPlainField"/> gives, a payload of the field's type is a Let
+    /// of the field, as <see cref="VBUserDefinedTypeValue.TryWriteBytesField"/> writes it.
+    /// </remarks>
+    /// <param name="bytes">The field's or the element's bytes, from its offset.</param>
+    /// <param name="encoding">How the value is encoded.</param>
+    /// <param name="integral">The payload of an encoding of an integer, a <c>Boolean</c> or a <c>Currency</c>.</param>
+    /// <param name="floating">The payload of an encoding of a <c>Single</c> or a <c>Double</c>.</param>
+    /// <exception cref="OverflowException"><paramref name="integral"/> is out of the range of <paramref name="encoding"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="encoding"/> is <see cref="RecordFieldEncoding.None"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void Write(Span<byte> bytes, RecordFieldEncoding encoding, long integral, double floating)
+    public static void Write(Span<byte> bytes, RecordFieldEncoding encoding, long integral, double floating)
     {
         switch (encoding)
         {
