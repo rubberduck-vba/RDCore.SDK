@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Server.Configuration;
 
 namespace RDCore.SDK.Extensibility.Annotations;
@@ -70,6 +71,25 @@ public sealed class AnnotationCatalogue
     /// <param name="name">The name written after <c>'@</c>.</param>
     /// <returns>The annotation, or <see langword="null"/> when no extension declares one of that name.</returns>
     public AnnotationDeclaration? Find(string name) => _annotations.FirstOrDefault(annotation => annotation.Declaration.IsCalled(name)).Declaration;
+
+    /// <summary>
+    /// Reads an annotation of the code against the catalogue's declaration of it (<see cref="Find"/>, <see cref="AnnotationDeclaration.Bind"/>): its
+    /// arguments by parameter and kind, and every way they differ from the declaration.
+    /// </summary>
+    /// <param name="annotation">The annotation, as the parser reads it.</param>
+    /// <returns>
+    /// The annotation and its arguments, as its declaration reads them; <see langword="null"/> when no extension declares an annotation of its name, whose
+    /// arguments nothing says how to read.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="annotation"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// The declaration's parameters are not in the order a declaration requires (<see cref="AnnotationDeclaration.IsWellFormed"/>).
+    /// </exception>
+    public BoundAnnotation? Bind(AnnotationTriviaNode annotation)
+    {
+        ArgumentNullException.ThrowIfNull(annotation);
+        return Find(annotation.Name)?.Bind(annotation);
+    }
 
     /// <summary>
     /// The annotations legal at a place: of a target there, in a kind of module.

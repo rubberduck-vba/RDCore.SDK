@@ -14,7 +14,7 @@ public enum AnnotationArgumentKind
     Text,
 
     /// <summary>
-    /// A numeric literal.
+    /// A numeric literal, with or without a minus sign: <c>42</c>, <c>-4</c>.
     /// </summary>
     Number,
 
@@ -24,12 +24,13 @@ public enum AnnotationArgumentKind
     Identifier,
 
     /// <summary>
-    /// The code of a diagnostic, written without quotes: <c>'@Ignore RDC01001</c>.
+    /// The code of a diagnostic, written without quotes: <c>'@Ignore RDC01001</c>. A string literal that writes one is read as the same code
+    /// (<c>'@Ignore "RDC01001"</c>).
     /// </summary>
     DiagnosticCode,
 
     /// <summary>
-    /// Any literal (<strong>MS-VBAL §3.3</strong>).
+    /// Any literal (<strong>MS-VBAL §3.3</strong>), a number with a minus sign included: <c>-4</c>, <c>"text"</c>, <c>True</c>.
     /// </summary>
     Literal,
 
