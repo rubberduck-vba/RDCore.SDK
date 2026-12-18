@@ -40,7 +40,8 @@ public sealed class BoundAnnotationTests
     private static Func<SourceLocation, ExpressionNode> Member(string owner, string member)
         => at => new MemberAccessExpressionNode(Id(), at, new SimpleNameExpressionNode(Id(), at, owner), new SimpleNameExpressionNode(Id(), at, member));
 
-    private static Func<SourceLocation, ExpressionNode> Binary(string token, Func<SourceLocation, ExpressionNode> left, Func<SourceLocation, ExpressionNode> right)
+    private static Func<SourceLocation, ExpressionNode> Binary(
+        string token, Func<SourceLocation, ExpressionNode> left, Func<SourceLocation, ExpressionNode> right)
         => at => new VBBinaryOperatorExpressionNode(token, Id(), at, [left(at), right(at)]);
 
     private static Func<SourceLocation, ExpressionNode> Unary(string token, Func<SourceLocation, ExpressionNode> operand)
@@ -217,7 +218,8 @@ public sealed class BoundAnnotationTests
     [TestMethod]
     public void AnOptionalParameterLeftOut_HasNoArgument_AndARepeatedOptionalOne_HasNone()
     {
-        var service = Declared("Service", Optional("Name", AnnotationArgumentKind.Text), Optional("Lifetimes", AnnotationArgumentKind.Text) with { Repeats = true });
+        var service = Declared("Service",
+            Optional("Name", AnnotationArgumentKind.Text), Optional("Lifetimes", AnnotationArgumentKind.Text) with { Repeats = true });
 
         var bound = service.Bind(Annotation("Service"));
 

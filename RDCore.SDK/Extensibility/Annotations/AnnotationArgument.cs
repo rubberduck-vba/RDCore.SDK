@@ -155,7 +155,7 @@ public sealed class AnnotationArgument
         return value is not null;
     }
 
-    // a literal whose value the parser could not read (an overflowing number) is no value.
+    // a literal whose value the parser could not read (an overflowing number) is not a value.
     private static bool TryLiteral(SyntaxNode node, out VBTypedValue? value)
     {
         value = node is LiteralExpressionNode { StaticValue: not VBUnknownValue and var literal } ? literal : null;
@@ -190,8 +190,7 @@ public sealed class AnnotationArgument
     {
         LiteralExpressionNode { StaticValue: VBNumericTypedValue } or SimpleNameExpressionNode => true,
         VBUnaryOperatorExpressionNode unary => IsConstantExpression(unary.Operand),
-        VBBinaryOperatorExpressionNode binary when binary.Token is not (OperatorSymbolNames.BinaryMemberAccessOp or OperatorSymbolNames.BinaryDictionaryAccessOp)
-            => IsConstantExpression(binary.Left) && IsConstantExpression(binary.Right),
+        VBBinaryOperatorExpressionNode binary => IsConstantExpression(binary.Left) && IsConstantExpression(binary.Right),
         _ => false,
     };
 
