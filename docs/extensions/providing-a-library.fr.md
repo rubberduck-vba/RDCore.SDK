@@ -97,8 +97,9 @@ internal sealed class AssertCallProvider(IExtensionRuntime runtime) : IExternalC
 
 - L'hôte d'environnement crée un fournisseur par session d'exécution : ce qu'un fournisseur conserve appartient à cette session.
 - Le pipeline de la session interroge d'abord les fournisseurs de la plateforme, puis les bibliothèques des extensions, puis les serveurs d'automatisation. Un appel d'une bibliothèque d'extension n'atteint jamais un serveur d'automatisation.
-- Les appels d'un fournisseur sont dans `ExecutionCategory.Workspace`, que la politique d'exécution ne refuse jamais, sauf si son `CategoryOf` en décide autrement.
+- Les appels d'un fournisseur sont dans `ExecutionCategory.Workspace`, que la politique d'exécution ne refuse jamais, sauf si son `CategoryOf` en décide autrement. Un membre qui joint un serveur, par un socket local aussi, répond `ExecutionCategory.Network`.
 - Une exception levée par la fabrique ou le fournisseur est une erreur interne de l'appel, et la session continue.
+- Un appel qui attend quelque chose hors de la session lui passe le `Cancellation` de la requête. Quand ce jeton met fin à l'attente, le fournisseur appelle `session.Halt.Request(RuntimeHaltKind.Break, request.CallSite)` et renvoie son erreur : l'appel se termine en arrêt, et aucun gestionnaire d'erreurs ne s'exécute.
 
 ## 3. Ce que le fournisseur peut utiliser de RD-VBA
 
@@ -110,6 +111,11 @@ La fabrique reçoit un [IExtensionRuntime](xref:RDCore.SDK.Extensibility.Librari
 | `Compare.Is(left, right)` | `left Is right` ([**MS-VBAL §5.6.9.7**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/4730e541-8747-4259-ae76-128c7024b3b8)). | 424 Object required, pour un opérande qui n'est pas un objet |
 | `LetCoerce(value, type)` | Convertit une valeur vers un type déclaré, comme le fait une affectation ([**MS-VBAL §5.5.1.2**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/3e5fb49f-eb20-4562-a6bd-4a26dc5fa733)). | 6 Overflow, 13 Type mismatch |
 | `Report(kind, message, callSite)` | Rapporte un résultat à l'exécutant de la session d'exécution, dans la réponse de l'exécution (`HostRunSessionExecuteResult.Reports`). Un rapport fait hors d'une session d'exécution est ignoré. | Aucune |
+| `Error(number, location, verbose)` | L'erreur d'exécution `number`, avec la description que RD-VBA lui donne. | L'erreur elle-même |
+| `Error(number, description, source, location, verbose)` | Une erreur propre à la bibliothèque : `Err.Description` et `Err.Source` sont ceux donnés, ou la description de RD-VBA et le nom du projet là où ils sont `null`. | L'erreur elle-même |
+| `Json.ToJson(value, typedLeaves, site, out json)` | La valeur JSON d'une valeur RD-VBA, comme `JsonValue.Serialize` la lit. Avec `typedLeaves`, une feuille est une valeur .NET du type de la valeur (un `Date` en `DateTime`). | 13 Type mismatch, ou l'erreur levée par un membre qu'elle lit |
+| `Json.FromJson(json, declared, site)` | La valeur d'un type déclaré qu'est une valeur JSON, comme `JsonValue.Deserialize` la donne. | 6, 13, 94, ou l'erreur levée par un membre |
+| `Json.FromJson(json, into, options, site)` | Remplit une instance de classe à partir d'un objet JSON, comme le fait `JsonValue.Deserialize(json, Into, Options)`. | 13, 438, 449, 451, 457, ou l'erreur levée par un membre |
 
 Un rapport ne met fin à rien : le code continue après l'appel. Une assertion rapporte ce qu'elle a constaté, là où une erreur d'exécution mettrait fin au test, ou serait ignorée par un `On Error Resume Next`.
 
@@ -120,7 +126,8 @@ Un rapport ne met fin à rien : le code continue après l'appel. Une assertion r
 ```
 
 - L'attribut s'applique à l'assembly de l'extension, celle qui accompagne son exécutable et que lit `rdc describe-ext`.
-- La fabrique est une classe publique dotée d'un constructeur public sans paramètre. Elle peut se trouver dans une autre assembly du dossier de l'extension.
+- La fabrique est une classe publique dotée d'un constructeur public. Les services de l'hôte en donnent les paramètres, comme l'`IConfiguration` et l'`ILoggerFactory` de l'hôte. Un hôte sans services, comme un programme compilé, ne crée qu'une fabrique dotée d'un constructeur sans paramètre. La fabrique peut se trouver dans une autre assembly du dossier de l'extension.
+- Une fabrique `IDisposable` ou `IAsyncDisposable` est libérée avec les bibliothèques des extensions ([ExtensionLibraries](xref:RDCore.SDK.Extensibility.Libraries.ExtensionLibraries)), que les services d'un hôte libèrent quand l'hôte se termine : l'endroit où fermer ce que la fabrique garde pour toutes les sessions, comme un pool de connexions.
 - `Description` nomme un autre fichier de description, relatif au dossier de l'extension, avec `/` entre ses dossiers.
 - Une assembly peut fournir plusieurs bibliothèques. Deux attributs qui nomment la même bibliothèque sont une erreur de `rdc describe-ext`.
 

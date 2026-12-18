@@ -1,3 +1,4 @@
+using RDCore.SDK.Model.Errors.Abstract;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Values.Abstract;
@@ -5,6 +6,8 @@ using RDCore.SDK.Model.Values.Intrinsic;
 using RDCore.SDK.Model.Values.Runtime;
 using RDCore.SDK.Runtime.Shared;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace RDCore.SDK.Extensibility.Libraries;
 
@@ -90,6 +93,33 @@ public interface IExtensionRuntime
     RuntimeSemanticsEvaluationResult Error(int number, SourceLocation location, string verbose);
 
     /// <summary>
+    /// Gets a run-time error of the library's own: <c>Err.Number</c> is <paramref name="number"/>, <c>Err.Description</c> is
+    /// <paramref name="description"/>, and <c>Err.Source</c> is <paramref name="source"/>, as an error that an automation object raises has its own.
+    /// </summary>
+    /// <remarks>
+    /// The number can be any <c>Long</c>, one that RD-VBA does not describe included: a library's errors are usually numbered from <c>vbObjectError</c>
+    /// (<strong>MS-VBAL §6.1.2.2</strong>), or as the system it wraps numbers them. A handler traps it as any other run-time error.
+    /// </remarks>
+    /// <param name="number">The number of the error, <c>Err.Number</c>.</param>
+    /// <param name="description">
+    /// What <c>Err.Description</c> says, in the language of the user interface; <see langword="null"/> for the description RD-VBA gives
+    /// <paramref name="number"/>, as <see cref="Error(int, SourceLocation, string)"/> gives it.
+    /// </param>
+    /// <param name="source">
+    /// What <c>Err.Source</c> says: the library's name, usually; <see langword="null"/> for the name of the project whose code runs, which every error
+    /// RD-VBA raises has.
+    /// </param>
+    /// <param name="location">Where it is raised: the call's site (<see cref="Runtime.Abstract.Execution.ExternalCallRequest.CallSite"/>).</param>
+    /// <param name="verbose">What the library says of it, beyond the description; <see cref="string.Empty"/> for nothing.</param>
+    /// <returns>The error, for the call to return.</returns>
+    RuntimeSemanticsEvaluationResult Error(int number, string? description, string? source, SourceLocation location, string verbose);
+
+    /// <summary>
+    /// RD-VBA's conversions between its values and JSON values: the ones its <c>JsonValue</c> functions make, with the same rules and the same errors.
+    /// </summary>
+    IExtensionJson Json { get; }
+
+    /// <summary>
     /// Reports an outcome of the library's call to the runner of the run session the call is made in, which the answer of the run carries
     /// (<see cref="Platform.Components.HostRunSessionExecuteResult.Reports"/>), in the order of the calls. A report made outside a run session is dropped.
     /// </summary>
@@ -101,6 +131,65 @@ public interface IExtensionRuntime
     /// <param name="message">What the library says of it; <see langword="null"/> for nothing.</param>
     /// <param name="callSite">The call the report is made for (<see cref="Runtime.Abstract.Execution.ExternalCallRequest.CallSite"/>).</param>
     void Report(string kind, string? message, SourceLocation callSite);
+}
+
+/// <summary>
+/// RD-VBA's conversions between its values and JSON values (<see cref="IExtensionRuntime.Json"/>): what its <c>JsonValue.Serialize</c> and
+/// <c>JsonValue.Deserialize</c> do, without the JSON text, so that a library that hands values to RD-VBA or takes them from it converts them by the same rules
+/// and raises the same errors.
+/// </summary>
+/// <remarks>
+/// A JSON value's leaf is either parsed JSON (a <see cref="JsonValue"/> of a <see cref="JsonElement"/>), converted by the rules for JSON text, or a .NET
+/// value (<see cref="JsonValue.Create{T}(T, JsonNodeOptions?)"/>), converted by its .NET type: a <see cref="DateTime"/> is a <c>Date</c>, an
+/// <see langword="int"/> a <c>Long</c>, a <see langword="byte"/> array a <c>Byte()</c>.
+/// </remarks>
+public interface IExtensionJson
+{
+    /// <summary>
+    /// Gets the JSON value of <paramref name="value"/>: a class instance's public members, a <c>Dictionary</c>'s keys, an extension object's described
+    /// <c>Property Get</c>s, an array's elements or a <c>Collection</c>'s members, each read as <c>JsonValue.Serialize</c> reads it.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="typedLeaves">
+    /// <see langword="true"/> for leaves that are .NET values of the value's type (a <c>Date</c> as a <see cref="DateTime"/>, a <c>Currency</c> as a
+    /// <see langword="decimal"/>); <see langword="false"/> for the leaves JSON text writes (a <c>Date</c> as ISO 8601 text), as <c>JsonValue.Serialize</c>
+    /// writes them.
+    /// </param>
+    /// <param name="site">Where the error is raised: the call's site (<see cref="Runtime.Abstract.Execution.ExternalCallRequest.CallSite"/>).</param>
+    /// <param name="json">The JSON value, <see langword="null"/> for <c>Empty</c>, <c>Null</c> and <c>Nothing</c>, and when there is an error.</param>
+    /// <returns>
+    /// <see langword="null"/>; or the run-time error the value is instead (13 for a value that has no JSON value, such as a UDT or an object that holds
+    /// itself), or the error a member it reads raised, as the member raised it.
+    /// </returns>
+    IVBRaisableError? ToJson(VBTypedValue value, bool typedLeaves, SourceLocation site, out JsonNode? json);
+
+    /// <summary>
+    /// Gets the value of the declared type <paramref name="declared"/> that <paramref name="json"/> is, as <c>JsonValue.Deserialize</c> gives it: in a
+    /// <c>Variant</c>, a JSON object is a <c>Dictionary</c> and a JSON array a <c>Variant()</c> from 0; into any other type, the value is let-coerced
+    /// (<strong>MS-VBAL §5.5.1.2</strong>).
+    /// </summary>
+    /// <param name="json">The JSON value; <see langword="null"/> for JSON's <c>null</c>.</param>
+    /// <param name="declared">The declared type of the value, <c>Variant</c> for any.</param>
+    /// <param name="site">Where the error is raised: the call's site.</param>
+    /// <returns>The value, or the run-time error the conversion raises (6, 13, 94), or the error a member it gives a value to raised.</returns>
+    RuntimeSemanticsEvaluationResult FromJson(JsonNode? json, VBType declared, SourceLocation site);
+
+    /// <summary>
+    /// Fills <paramref name="into"/>, an object of a class of the workspace, from <paramref name="json"/>, a JSON object, as
+    /// <c>JsonValue.Deserialize(json, Into, Options)</c> does: each key gives its value to the member it names, and a member no key names keeps its value.
+    /// </summary>
+    /// <param name="json">The JSON object.</param>
+    /// <param name="into">The object to fill.</param>
+    /// <param name="options">
+    /// A <c>JsonSerializationOptions</c> object, whose rules say what a key that names no member, or a member that no key names, raises;
+    /// <see langword="null"/> or <c>Nothing</c> for the rules' defaults.
+    /// </param>
+    /// <param name="site">Where the error is raised: the call's site.</param>
+    /// <returns>
+    /// <paramref name="into"/>, or the run-time error the conversion raises (13 for any other object or JSON value, 438, 449, 451, 457 by the rules), or the
+    /// error a member it gives a value to raised.
+    /// </returns>
+    RuntimeSemanticsEvaluationResult FromJson(JsonNode? json, VBObjectValue into, VBTypedValue? options, SourceLocation site);
 }
 
 /// <summary>

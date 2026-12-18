@@ -97,8 +97,9 @@ internal sealed class AssertCallProvider(IExtensionRuntime runtime) : IExternalC
 
 - The environment host makes one provider per runtime session: what a provider keeps belongs to that session.
 - The session's pipeline asks the platform's own providers first, then the extensions' libraries, then the automation servers. A call of an extension's library never reaches an automation server.
-- A provider's calls are in `ExecutionCategory.Workspace`, which the execution policy never refuses, unless its `CategoryOf` says otherwise.
+- A provider's calls are in `ExecutionCategory.Workspace`, which the execution policy never refuses, unless its `CategoryOf` says otherwise. A member that reaches a server, through a local socket included, answers `ExecutionCategory.Network`.
 - An exception that the factory or the provider throws is an internal error of the call, and the session goes on.
+- A call that waits on something outside the session passes the request's `Cancellation` to it. When that token ends the wait, the provider calls `session.Halt.Request(RuntimeHaltKind.Break, request.CallSite)` and returns its error: the call ends as a break, and no error handler runs.
 
 ## 3. What the provider may use of RD-VBA
 
@@ -110,6 +111,11 @@ The factory receives an [IExtensionRuntime](xref:RDCore.SDK.Extensibility.Librar
 | `Compare.Is(left, right)` | `left Is right` ([**MS-VBAL §5.6.9.7**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/4730e541-8747-4259-ae76-128c7024b3b8)). | 424 Object required, for an operand that is not an object |
 | `LetCoerce(value, type)` | Coerces a value to a declared type, as an assignment does ([**MS-VBAL §5.5.1.2**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/3e5fb49f-eb20-4562-a6bd-4a26dc5fa733)). | 6 Overflow, 13 Type mismatch |
 | `Report(kind, message, callSite)` | Reports an outcome to the runner of the run session, in the answer of the run (`HostRunSessionExecuteResult.Reports`). A report made outside a run session is dropped. | None |
+| `Error(number, location, verbose)` | The run-time error `number`, with RD-VBA's description of it. | The error itself |
+| `Error(number, description, source, location, verbose)` | An error of the library's own: `Err.Description` and `Err.Source` are the ones given, or RD-VBA's description and the project's name where they are `null`. | The error itself |
+| `Json.ToJson(value, typedLeaves, site, out json)` | The JSON value of an RD-VBA value, as `JsonValue.Serialize` reads it. With `typedLeaves`, a leaf is a .NET value of the value's type (a `Date` as a `DateTime`). | 13 Type mismatch, or the error a member it reads raised |
+| `Json.FromJson(json, declared, site)` | The value of a declared type that a JSON value is, as `JsonValue.Deserialize` gives it. | 6, 13, 94, or the error a member raised |
+| `Json.FromJson(json, into, options, site)` | Fills a class instance from a JSON object, as `JsonValue.Deserialize(json, Into, Options)` does. | 13, 438, 449, 451, 457, or the error a member raised |
 
 A report ends nothing: the code goes on after the call. An assertion reports what it found, where a run-time error would end the test, or be ignored by an `On Error Resume Next`.
 
@@ -120,7 +126,8 @@ A report ends nothing: the code goes on after the call. An assertion reports wha
 ```
 
 - The attribute goes on the extension's assembly, the one beside its executable that `rdc describe-ext` reads.
-- The factory is a public class with a public parameterless constructor. It may be in another assembly of the extension's folder.
+- The factory is a public class with a public constructor. The host's services give its parameters, such as the host's `IConfiguration` and `ILoggerFactory`. A host with no services, such as a built program, makes only a factory with a parameterless constructor. The factory may be in another assembly of the extension's folder.
+- A factory that is `IDisposable` or `IAsyncDisposable` is disposed of with the extensions' libraries ([ExtensionLibraries](xref:RDCore.SDK.Extensibility.Libraries.ExtensionLibraries)), which a host's services dispose of as the host ends: the place to close what the factory holds for every session, such as a connection pool.
 - `Description` names another description file, relative to the extension's folder, with `/` between its folders.
 - An assembly may provide several libraries. Two attributes that name one library are an error of `rdc describe-ext`.
 
