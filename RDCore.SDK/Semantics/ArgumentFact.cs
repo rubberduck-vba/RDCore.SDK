@@ -49,7 +49,7 @@ public sealed record class ArgumentFact(
 {
     /// <summary>
     /// Whether the parameter is meant to be given a constant expression (<strong>MS-VBAL §5.6.16</strong>): a parameter of a library's member whose
-    /// description says so (<see cref="Runtime.Libraries.ParameterDescription.IsConstant"/>, <see cref="Model.Symbols.Abstract.SymbolProperties.ConstantOnly"/>).
+    /// description says so (<see cref="RDCore.SDK.Runtime.Libraries.ParameterDescription.IsConstant"/>, <see cref="Model.Symbols.Abstract.SymbolProperties.ConstantOnly"/>).
     /// <see langword="false"/> unless the static pass says otherwise.
     /// </summary>
     public bool IsConstantOnly { get; init; }
