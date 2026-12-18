@@ -103,6 +103,84 @@ public sealed class ValueBlockTests
         Assert.AreEqual((integral, floating), (readIntegral, readFloating));
     }
 
+    // a plain field's bytes are the field: what is written in them is what the record reads, as a write of the payload through the record writes it, and
+    // the bytes given are the field's alone, of a field of the record and of a field of a record it nests, from the record and from a view of the nested one.
+    [TestMethod]
+    [DataRow("Byte", 200L, 0d)]
+    [DataRow("Integer", -1234L, 0d)]
+    [DataRow("Boolean", -1L, 0d)]
+    [DataRow("Long", -123456789L, 0d)]
+    [DataRow("LongLong", 1L << 40, 0d)]
+    [DataRow("Single", 0L, 1.5d)]
+    [DataRow("Double", 0L, -2.25d)]
+    [DataRow("Currency", 123456L, 0d)]
+    [DataRow("Date", 0L, 45000.5d)]
+    public void APlainFieldsBytes_AreTheField_AsItsPayloadIsWrittenInThem(string type, long integral, double floating)
+    {
+        var (fieldType, value) = Sample(type);
+        var inner = Udt("TIn", ("A", VBByteType.TypeInfo), ("F", fieldType), ("Z", VBByteType.TypeInfo));
+        var written = new VBUserDefinedTypeValue(Udt("TOut", ("S", VBStringType.TypeInfo), ("F", fieldType), ("In", inner)));
+        var expected = new VBUserDefinedTypeValue((VBUserDefinedType)written.TypeInfo);
+        var encoding = written.Shape.Fields[1].Encoding;
+        var nestedPlace = written.Shape.PlaceOf([2, 1]);
+        var view = (VBUserDefinedTypeValue)written.StoredFieldAt(2)!;
+
+        Assert.IsTrue(written.TryGetPlainField(1, encoding, out var own));
+        Assert.IsTrue(written.TryGetPlainField(nestedPlace, encoding, out var nested));
+        Assert.IsTrue(view.TryGetPlainField(1, encoding, out var throughView));
+        Assert.AreEqual(RecordShape.WidthOf(encoding), own.Length);
+        Assert.IsTrue(nested.Overlaps(throughView, out var apart) && apart == 0 && nested.Length == throughView.Length, "the view gives the same bytes");
+        BlockBytesCell.Write(own, encoding, integral, floating);
+        BlockBytesCell.Write(nested, encoding, integral, floating);
+        Assert.IsTrue(expected.TryWriteBytesField(1, encoding, integral, floating));
+        Assert.IsTrue(expected.TryWriteBytesField(nestedPlace, encoding, integral, floating));
+
+        CollectionAssert.AreEqual(expected.Block.Bytes, written.Block.Bytes, "nothing but the two fields was written");
+        Assert.AreEqual(value.RuntimeValue, written.FieldAt(1)!.RuntimeValue);
+        Assert.AreEqual(value.RuntimeValue, view.FieldAt(1)!.RuntimeValue);
+    }
+
+    // a field whose cell was made is not plain: the cell keeps what it read, which only a write through the record tells it to read again. Neither is a field
+    // whose value is not known, which only a write through the record makes known: a record let one, with no cell made of its own field, says so too.
+    [TestMethod]
+    public void AFieldWithACell_OrNotKnown_IsNotPlain()
+    {
+        var type = Udt("T", ("N", VBLongType.TypeInfo), ("M", VBLongType.TypeInfo));
+        var record = new VBUserDefinedTypeValue(type);
+        Assert.IsTrue(record.TryGetPlainField(0, RecordFieldEncoding.Int32, out _), "the premise: a field nothing was made of is plain");
+        _ = record.GetFieldHandle("N");
+
+        Assert.IsFalse(record.TryGetPlainField(0, RecordFieldEncoding.Int32, out var none));
+        Assert.IsTrue(none.IsEmpty);
+        Assert.IsTrue(record.TryGetPlainField(1, RecordFieldEncoding.Int32, out _), "the other field is plain still");
+
+        var forgetting = new VBUserDefinedTypeValue(type);
+        ((IKnowledgeBinding)forgetting.GetFieldHandle("M")!).Forget();
+        var unknown = new VBUserDefinedTypeValue(type);
+        Assert.IsTrue(unknown.TryLetFrom(forgetting));
+        Assert.IsFalse(unknown.Block.IsKnown(1), "the premise: the record let it does not know the field");
+
+        Assert.IsFalse(unknown.TryGetPlainField(1, RecordFieldEncoding.Int32, out _));
+        Assert.IsTrue(unknown.TryGetPlainField(0, RecordFieldEncoding.Int32, out _));
+        Assert.IsTrue(unknown.TryWriteBytesField(1, RecordFieldEncoding.Int32, 5, 0));
+        Assert.IsTrue(unknown.TryGetPlainField(1, RecordFieldEncoding.Int32, out _), "a write through the record makes it known");
+    }
+
+    // a place that is not a bytes field of the encoding expected has no plain bytes.
+    [TestMethod]
+    public void APlaceThatIsNotABytesFieldOfTheEncoding_IsNotPlain()
+    {
+        var record = new VBUserDefinedTypeValue(Nesting());
+        var shape = record.Shape;
+
+        Assert.IsFalse(record.TryGetPlainField(0, RecordFieldEncoding.Int16, out _), "another encoding");
+        Assert.IsFalse(record.TryGetPlainField(0, RecordFieldEncoding.None, out _));
+        Assert.IsFalse(record.TryGetPlainField(shape.PlaceOf([1]), RecordFieldEncoding.Int32, out _), "a nested record");
+        Assert.IsFalse(record.TryGetPlainField(shape.PlaceOf([1, 1, 1]), RecordFieldEncoding.Int32, out _), "a String field");
+        Assert.IsFalse(record.TryGetPlainField(shape.PlaceCount, RecordFieldEncoding.Int32, out _), "past the last place");
+        Assert.IsFalse(record.TryGetPlainField(-1, RecordFieldEncoding.Int32, out _));
+    }
+
     // a payload is written only to a bytes field of the encoding the caller expects; nothing is written otherwise.
     [TestMethod]
     public void ABytesFieldsPayload_IsNotWritten_ToAFieldOfAnotherEncodingOrKind()

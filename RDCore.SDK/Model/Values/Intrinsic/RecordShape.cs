@@ -181,7 +181,8 @@ public sealed class RecordShape
     }
 
     // the offset of the bytes field at place, when it is one encoded as encoding.
-    private bool IsBytesAt(int place, RecordFieldEncoding encoding, out int offset)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool IsBytesAt(int place, RecordFieldEncoding encoding, out int offset)
     {
         offset = place >= 0 && place < _bytesAt.Length && encoding != RecordFieldEncoding.None && _bytesAt[place].Encoding == encoding
             ? _bytesAt[place].Offset
