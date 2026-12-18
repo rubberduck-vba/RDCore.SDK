@@ -213,9 +213,9 @@ public sealed class ProcessMainThread
     /// </exception>
     /// <remarks>
     /// What <paramref name="setUp"/> throws is thrown here, with the stack it was thrown with, and the loop is not run. The thread is made by
-    /// <see cref="LargeStackThread.NewThread"/>: its stack is <see cref="LargeStackThread.StackSize"/>, so that a handler of the window's events recurses as deep as
-    /// a program does, and <see cref="LargeStackThread.IsCurrent"/> is true on it, so a handler's <see cref="LargeStackThread.Run{T}"/> runs where it is. On Windows the thread is in a single-threaded apartment, which a window's
-    /// drag and drop, clipboard and accessibility need.
+    /// <see cref="LargeStackThread.NewThread"/>: its stack is <see cref="LargeStackThread.StackSize"/>, so that a handler of the window's events recurses as
+    /// deep as a program does, and <see cref="LargeStackThread.IsCurrent"/> is true on it, so a handler's <see cref="LargeStackThread.Run{T}"/> runs where it
+    /// is. On Windows the thread is in a single-threaded apartment, which a window's drag and drop, clipboard and accessibility need.
     /// </remarks>
     public static T StartLoopOnANewThread<T>(string name, Func<T> setUp, Action<T, CancellationToken> loop)
     {
