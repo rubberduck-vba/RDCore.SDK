@@ -1,5 +1,6 @@
 using System.IO.Abstractions;
 using System.Runtime.Loader;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -26,6 +27,28 @@ public sealed class ExtensionLibrariesTests
     {
         /// <inheritdoc/>
         public IExternalCallProvider Create(IRuntimeSession session, IExtensionRuntime runtime) => throw new NotSupportedException();
+    }
+
+    /// <summary>
+    /// A factory whose constructor asks the host for its configuration, and that has something to dispose of.
+    /// </summary>
+    public sealed class ConfiguredLibraryFactory(Microsoft.Extensions.Configuration.IConfiguration configuration) : IExtensionLibraryFactory, IDisposable
+    {
+        /// <summary>
+        /// The configuration the host gave.
+        /// </summary>
+        public Microsoft.Extensions.Configuration.IConfiguration Configuration { get; } = configuration;
+
+        /// <summary>
+        /// Whether it was disposed of.
+        /// </summary>
+        public bool IsDisposed { get; private set; }
+
+        /// <inheritdoc/>
+        public IExternalCallProvider Create(IRuntimeSession session, IExtensionRuntime runtime) => throw new NotSupportedException();
+
+        /// <inheritdoc/>
+        public void Dispose() => IsDisposed = true;
     }
 
     private const string ProviderAssembly = "Ext.Runtime.dll";
@@ -81,13 +104,34 @@ public sealed class ExtensionLibrariesTests
     private static ExtensionLibrary Library(string name, string? factory = null)
         => new(name, $"{ProvidedLibraries.DescriptionsFolder}/{name}.json", ProviderAssembly, factory ?? typeof(LibraryFactory).FullName!);
 
-    private ExtensionLibraries Libraries(params ExtensionInfo[] extensions)
+    private ExtensionLibraries Libraries(params ExtensionInfo[] extensions) => Libraries(null, extensions);
+
+    private ExtensionLibraries Libraries(IServiceProvider? services, params ExtensionInfo[] extensions)
     {
         var provider = Substitute.For<IExtensionsProvider>();
         provider.Discover().Returns(extensions);
         var environment = Substitute.For<IPlatformEnvironment>();
         environment.Resolve(Arg.Any<string>()).Returns(call => Path.Combine(_root, call.Arg<string>()));
-        return new ExtensionLibraries(provider, Options.Create(new SdkAppOptions()), environment, new FileSystem(), NullLogger<ExtensionLibraries>.Instance);
+        return new ExtensionLibraries(
+            provider, Options.Create(new SdkAppOptions()), environment, new FileSystem(), NullLogger<ExtensionLibraries>.Instance, services);
+    }
+
+    // through the extension's own load context: the factory's constructor asks for a type of the platform's, which the host's services give.
+    [TestMethod]
+    [TestCategory("Slow")]
+    public void Slow_AFactoryInItsExtensionsLoadContext_IsGivenTheHostsServices_AndDisposedOfWithTheLibraries()
+    {
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+        using var services = new ServiceCollection()
+            .AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration).BuildServiceProvider();
+        var libraries = Libraries(services, Extension("Ext", Library("RDTest", typeof(ConfiguredLibraryFactory).FullName)));
+
+        var factory = Assert.ContainsSingle(libraries.Factories).Factory;
+        Assert.AreNotSame(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(factory.GetType().Assembly), "the premise: the extension's copy");
+        Assert.AreSame(configuration, factory.GetType().GetProperty(nameof(ConfiguredLibraryFactory.Configuration))!.GetValue(factory));
+        libraries.Dispose();
+
+        Assert.IsTrue((bool)factory.GetType().GetProperty(nameof(ConfiguredLibraryFactory.IsDisposed))!.GetValue(factory)!);
     }
 
     [TestMethod]

@@ -73,6 +73,18 @@ public sealed record class ExternalCallRequest(
     public bool IsAnsweredByPlatform { get; init; }
 
     /// <summary>
+    /// The run's cancellation, for a provider whose call waits on something outside the session (a server, a lock): the token of the run the call is made
+    /// in, which is cancelled when the run is to end (its deadline, an abort, a break), or <see cref="CancellationToken.None"/> once the run's break was
+    /// acknowledged and the code goes on. The runtime sets it when it builds the request; <see cref="CancellationToken.None"/> by default.
+    /// </summary>
+    /// <remarks>
+    /// A provider passes it to what it waits on, linked to a timeout of its own if it has one. When the run's token is what ended the wait, the call ends as
+    /// a break: the provider calls <see cref="ISessionHalt.Request"/> with <see cref="RuntimeHaltKind.Break"/> and the call's site, and returns its error,
+    /// which no handler then runs for. A pause does not cancel it: a pause is a step request, seen at the next instruction.
+    /// </remarks>
+    public CancellationToken Cancellation { get; init; }
+
+    /// <summary>
     /// The request that creates an object of <paramref name="classModule"/>.
     /// </summary>
     /// <param name="classModule">The class of a referenced library to create an object of.</param>

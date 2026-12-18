@@ -249,6 +249,16 @@ public static class SymbolProperties
     /// </remarks>
     public static readonly SymbolProperty<bool> ProcedureName = new(nameof(ProcedureName));
     /// <summary>
+    /// Whether the argument given to a parameter of a library's member is meant to be a constant expression (<strong>MS-VBAL §5.6.16</strong>): text the
+    /// member runs as a command, such as the SQL of a database library's <c>Execute</c>. The static pass states it of each argument a call binds to the
+    /// parameter (<see cref="Semantics.ArgumentFact.IsConstantOnly"/>).
+    /// </summary>
+    /// <remarks>
+    /// Set by the library's reader, off <see cref="RDCore.SDK.Runtime.Libraries.ParameterDescription.IsConstant"/>. Absent on every parameter a workspace
+    /// declares.
+    /// </remarks>
+    public static readonly SymbolProperty<bool> ConstantOnly = new(nameof(ConstantOnly));
+    /// <summary>
     /// The value of a member of an enumeration that something other than the workspace's source declares: the library that stated it, or the standard library.
     /// </summary>
     /// <remarks>

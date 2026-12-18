@@ -44,6 +44,7 @@ public static class LibraryJson
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
+    /// <item>Version 9 states the parameters that are meant to be given a constant (<see cref="ParameterDescription.IsConstant"/>).</item>
     /// <item>Version 8 states the parameters that are given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>).</item>
     /// <item>Version 7 states the members a hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>).</item>
     /// <item>Version 6 states the classes an object of a class is as well (<see cref="ClassDescription.Implements"/>).</item>
@@ -55,7 +56,7 @@ public static class LibraryJson
     /// <item>Version 1 states a dependency by its name alone.</item>
     /// </list>
     /// </remarks>
-    public const int CurrentFormatVersion = 8;
+    public const int CurrentFormatVersion = 9;
 
     /// <summary>
     /// The oldest version of the format this reads.
@@ -69,7 +70,8 @@ public static class LibraryJson
     /// <exception cref="InvalidDataException">
     /// The text is not a description this reads: it is not JSON of the format, has no name, is of a format version this does not know, or states what its
     /// format version does not have (a dependency's identity before version 2, modules before version 3, a class's type name before version 4, an addition
-    /// before version 5, the classes an object of a class is as well before version 6, the members a hidden default member stands for before version 7).
+    /// before version 5, the classes an object of a class is as well before version 6, the members a hidden default member stands for before version 7, a
+    /// parameter given the name of a procedure before version 8, a parameter meant to be given a constant before version 9).
     /// </exception>
     public static LibraryDescription Read(string json)
     {
@@ -139,6 +141,13 @@ public static class LibraryJson
                 + $"given the name of a procedure, and states '{procedureName}' as one.");
         }
 
+        if (description.FormatVersion < 9 && ConstantParametersOf(description).FirstOrDefault() is { } constant)
+        {
+            throw new InvalidDataException(
+                $"The library description of '{description.Name}' is of format version {description.FormatVersion}, which states no parameter that is "
+                + $"meant to be given a constant, and states '{constant}' as one.");
+        }
+
         // a name is one type or module of the library, whatever its case: VBA names are not case sensitive, and a library that declares one twice is not one a
         // project can be checked against.
         var twice = description.Classes.Select(declared => declared.Name).Concat(description.Enums.Select(declared => declared.Name))
@@ -164,10 +173,15 @@ public static class LibraryJson
                 .Select(member => $"{declared.Name}.{member.Name}")));
 
     // the parameters a description states are given the name of a procedure, as Member(Parameter), wherever a member can be.
-    private static IEnumerable<string> ProcedureNamesOf(LibraryDescription description)
+    private static IEnumerable<string> ProcedureNamesOf(LibraryDescription description) => ParametersOf(description, parameter => parameter.IsProcedureName);
+
+    // the parameters a description states are meant to be given a constant, as Member(Parameter), wherever a member can be.
+    private static IEnumerable<string> ConstantParametersOf(LibraryDescription description) => ParametersOf(description, parameter => parameter.IsConstant);
+
+    private static IEnumerable<string> ParametersOf(LibraryDescription description, Func<ParameterDescription, bool> stated)
         => description.Classes.Select(declared => (declared.Name, declared.Members))
             .Concat(description.Modules.Select(declared => (declared.Name, declared.Members)))
-            .SelectMany(owner => owner.Members.SelectMany(member => member.Parameters.Where(parameter => parameter.IsProcedureName)
+            .SelectMany(owner => owner.Members.SelectMany(member => member.Parameters.Where(stated)
                 .Select(parameter => $"{owner.Name}.{member.Name}({parameter.Name})")));
 
     // the names of what a description states RD-VBA adds, wherever an addition can be.

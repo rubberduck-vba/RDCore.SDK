@@ -55,6 +55,11 @@ public record class SdkExecutionPolicyOptions
     public SdkExecutionRuleOptions Environment { get; set; } = new();
 
     /// <summary>
+    /// The rule of what reaches a server over the network, a local socket included (<see cref="ExecutionCategory.Network"/>).
+    /// </summary>
+    public SdkExecutionRuleOptions Network { get; set; } = new();
+
+    /// <summary>
     /// Whether a session has a file system at all (<see cref="ExecutionPolicy.FileIO"/>).
     /// </summary>
     public SdkExecutionRuleOptions FileIO { get; set; } = new();
@@ -134,6 +139,7 @@ public record class SdkExecutionPolicyOptions
                 (nameof(FileSystemRead), ExecutionCategory.FileSystemRead, FileSystemRead),
                 (nameof(Registry), ExecutionCategory.Registry, Registry),
                 (nameof(Environment), ExecutionCategory.Environment, Environment),
+                (nameof(Network), ExecutionCategory.Network, Network),
                 (nameof(FileIO), null, FileIO),
             ])
         {
@@ -156,6 +162,7 @@ public record class SdkExecutionPolicyOptions
             FileSystemRead = FileSystemRead.ToRule(),
             Registry = Registry.ToRule(),
             Environment = Environment.ToRule(),
+            Network = Network.ToRule(),
             FileIO = FileIO.ToRule(),
             Rules = rules.Count == 0 ? ExecutionPolicy.Default.Rules : rules.ToImmutable(),
             TrustedLibraries = trusted,

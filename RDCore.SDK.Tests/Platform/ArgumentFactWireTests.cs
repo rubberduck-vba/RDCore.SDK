@@ -26,9 +26,11 @@ public sealed class ArgumentFactWireTests
     public void TheArgumentsOfAProcedure_AreReadBackAsTheyWereWritten()
     {
         var written = new ArgumentFact(new SyntaxNodeId("/Module1.bas", [3, 0, 1]), Parameter, ParameterKind.ExplicitByVal, "Long",
-            IsOptional: true, HasDefaultValue: true, IsParamArray: false, IsExternal: true, IsLibrary: false);
+            IsOptional: true, HasDefaultValue: true, IsParamArray: false, IsExternal: true, IsLibrary: false)
+        { IsConstantOnly = true, IsConstantExpression = false };
         var array = written with { Argument = new SyntaxNodeId("/Module1.bas", [3, 0, 2]), Mechanism = ParameterKind.ImplicitByRef, ParameterType = "Variant",
-            IsOptional = false, HasDefaultValue = false, IsParamArray = true, IsExternal = false, IsLibrary = true };
+            IsOptional = false, HasDefaultValue = false, IsParamArray = true, IsExternal = false, IsLibrary = true, IsConstantOnly = false,
+            IsConstantExpression = true };
 
         var read = RoundTrip(written, array).Procedures.Single().Arguments;
 

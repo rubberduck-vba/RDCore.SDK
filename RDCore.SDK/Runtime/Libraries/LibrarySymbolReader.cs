@@ -542,7 +542,18 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
                 types.Resolve(description.Type, library), description.IsOptional, DefaultValueOf(description, memberUri));
 
             // a parameter given the name of a procedure that the member calls by it: a rename of the procedure renames it in a string given to the parameter.
-            builder.Add(description.IsProcedureName ? (VBParameterSymbol)parameter.With(SymbolProperties.ProcedureName, true) : parameter);
+            if (description.IsProcedureName)
+            {
+                parameter = (VBParameterSymbol)parameter.With(SymbolProperties.ProcedureName, true);
+            }
+
+            // a parameter meant to be given a constant: the static pass states it of each argument bound to it.
+            if (description.IsConstant)
+            {
+                parameter = (VBParameterSymbol)parameter.With(SymbolProperties.ConstantOnly, true);
+            }
+
+            builder.Add(parameter);
         }
 
         return builder.ToImmutable();

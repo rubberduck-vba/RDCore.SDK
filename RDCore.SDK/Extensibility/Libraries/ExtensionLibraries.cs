@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO.Abstractions;
 using System.Reflection;
 using System.Runtime.Loader;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RDCore.SDK.Platform;
@@ -31,18 +32,27 @@ namespace RDCore.SDK.Extensibility.Libraries;
 /// <param name="options">The platform's settings: where its extensions are (<see cref="ExtensionsOptions.Path"/>).</param>
 /// <param name="environment">Resolves the extensions' folder from the platform root.</param>
 /// <param name="fileSystem">Reads the libraries' description files.</param>
-/// <param name="logger">Logs the libraries that are not offered.</param>
+/// <param name="logger">Logs the libraries that are not offered, and the factories that fail to be disposed of.</param>
+/// <param name="services">
+/// The host's services, which give the parameters of a factory's constructor; <see langword="null"/> for a host that has none, such as a built program,
+/// where only a factory with a parameterless constructor can be made.
+/// </param>
 public sealed class ExtensionLibraries(
     IExtensionsProvider extensions,
     IOptions<SdkAppOptions> options,
     IPlatformEnvironment environment,
     IFileSystem fileSystem,
-    ILogger<ExtensionLibraries> logger) : ILibrarySource
+    ILogger<ExtensionLibraries> logger,
+    IServiceProvider? services = null) : ILibrarySource, IDisposable, IAsyncDisposable
 {
     private readonly record struct Offered(ExtensionInfo Extension, string Folder, ExtensionLibrary Library, LibraryDescription Description);
 
     private Lazy<IReadOnlyList<Offered>>? _offered;
     private Lazy<IReadOnlyList<LoadedExtensionLibrary>>? _factories;
+
+    // what this made that has something to dispose of, in the order it was made; taken once, by the first Dispose or DisposeAsync.
+    private readonly List<object> _made = [];
+    private int _disposed;
 
     // one Lazy is published whichever thread asks first, so the extensions are discovered once.
     private IReadOnlyList<Offered> OfferedLibraries => LazyInitializer.EnsureInitialized(ref _offered, () => new(Discover)).Value;
@@ -51,12 +61,122 @@ public sealed class ExtensionLibraries(
     /// The factories of the offered libraries' providers, in the order of the extensions and of their libraries, loaded on first use.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Each extension's assemblies load into a load context of the extension's own, in which an assembly the platform's process can load is the platform's
     /// (<c>RDCore.SDK</c>, <c>RDCore.SDK.Protocols</c>, the .NET libraries), and any other is the one of the extension's folder. A factory that cannot be
     /// loaded or made is logged as a warning and left out; its library's symbols are still offered, and its calls fail as calls of a library with no
     /// provider do.
+    /// </para>
+    /// <para>
+    /// A factory is made with the host's services (<see cref="ActivatorUtilities.CreateInstance(IServiceProvider, Type, object[])"/>): its constructor's
+    /// parameters are the services of their types, such as the host's <see cref="Microsoft.Extensions.Configuration.IConfiguration"/> and
+    /// <see cref="ILoggerFactory"/>. With no services, it is made with its parameterless constructor. A factory made here is this object's: it is disposed
+    /// of when this object is (<see cref="Dispose"/>, <see cref="DisposeAsync"/>).
+    /// </para>
     /// </remarks>
-    public IReadOnlyList<LoadedExtensionLibrary> Factories => LazyInitializer.EnsureInitialized(ref _factories, () => new(LoadFactories)).Value;
+    /// <exception cref="ObjectDisposedException">This object is disposed of.</exception>
+    public IReadOnlyList<LoadedExtensionLibrary> Factories
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            return LazyInitializer.EnsureInitialized(ref _factories, () => new(LoadFactories)).Value;
+        }
+    }
+
+    /// <summary>
+    /// Disposes of the factories this made that can be (<see cref="IDisposable"/>, else <see cref="IAsyncDisposable"/>), the last made first. A factory that
+    /// throws as it is disposed of is logged as a warning, and the others are still disposed of. A second call does nothing.
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var made in TakeMade())
+        {
+            try
+            {
+                if (made is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
+                else
+                {
+                    ((IAsyncDisposable)made).DisposeAsync().AsTask().GetAwaiter().GetResult();
+                }
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                WarnNotDisposed(made, exception);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Disposes of the factories this made that can be (<see cref="IAsyncDisposable"/>, else <see cref="IDisposable"/>), the last made first. A factory that
+    /// throws as it is disposed of is logged as a warning, and the others are still disposed of. A second call does nothing.
+    /// </summary>
+    /// <returns>A task that completes when every factory is disposed of.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var made in TakeMade())
+        {
+            try
+            {
+                if (made is IAsyncDisposable disposable)
+                {
+                    await disposable.DisposeAsync().ConfigureAwait(false);
+                }
+                else
+                {
+                    ((IDisposable)made).Dispose();
+                }
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                WarnNotDisposed(made, exception);
+            }
+        }
+    }
+
+    // what is to be disposed of, the last made first; nothing after the first call.
+    private object[] TakeMade()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return [];
+        }
+
+        lock (_made)
+        {
+            var made = _made.ToArray();
+            _made.Clear();
+            Array.Reverse(made);
+            return made;
+        }
+    }
+
+    // a factory of the type, made with the host's services where there are some; kept to be disposed of when it can be.
+    internal IExtensionLibraryFactory MakeFactory(Type type)
+    {
+        var made = services is null ? Activator.CreateInstance(type) : ActivatorUtilities.CreateInstance(services, type);
+        if (made is IDisposable or IAsyncDisposable)
+        {
+            lock (_made)
+            {
+                _made.Add(made);
+            }
+        }
+
+        return made as IExtensionLibraryFactory
+            ?? throw new InvalidOperationException($"'{type.FullName}' does not implement {nameof(IExtensionLibraryFactory)}.");
+    }
+
+    private void WarnNotDisposed(object made, Exception exception)
+    {
+        if (logger.IsEnabled(LogLevel.Warning))
+        {
+            logger.LogWarning(exception, "The library factory '{factory}' could not be disposed of: {reason}.", made.GetType().FullName, exception.Message);
+        }
+    }
 
     /// <summary>
     /// The names of the offered libraries.
@@ -166,9 +286,7 @@ public sealed class ExtensionLibraries(
 
                 var assembly = context.LoadFromAssemblyPath(Path.GetFullPath(Path.Combine(folder, library.Assembly)));
                 var type = assembly.GetType(library.Factory, throwOnError: true)!;
-                var factory = Activator.CreateInstance(type) as IExtensionLibraryFactory
-                    ?? throw new InvalidOperationException($"'{library.Factory}' does not implement {nameof(IExtensionLibraryFactory)}.");
-                factories.Add(new(extension.Title, library, factory));
+                factories.Add(new(extension.Title, library, MakeFactory(type)));
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
