@@ -114,6 +114,9 @@ public sealed class BoundAnnotationTests
     [DataRow("RDC01001", null, DisplayName = "a code of another prefix: no number alone")]
     [DataRow("vbObjectError Or 5", null, DisplayName = "another operator: no number alone")]
     [DataRow("13.5", null, DisplayName = "a number that is not whole: no number alone")]
+    [DataRow("-&H8000", null, DisplayName = "the negation of the least Integer overflows: no number")]
+    [DataRow("32767 + 1", null, DisplayName = "an Integer sum past an Integer overflows: no number")]
+    [DataRow("32767& + 1", 32768, DisplayName = "a Long sum past an Integer")]
     public void AnErrorNumberArgument_IsAConstantExpression_WhoseNumberIsReadWhenTheSdkCanReadItAlone(string written, int? expected)
     {
         Func<SourceLocation, ExpressionNode> argument = written switch
@@ -124,6 +127,9 @@ public sealed class BoundAnnotationTests
             "-(vbObjectError)" => Unary(Tokens.NegationOp, Unary(OperatorSymbolNames.UnaryArithmeticPrecedenceOp, Name("vbObjectError"))),
             "vbObjectError Or 5" => Binary(Tokens.Or, Name("vbObjectError"), Lit(new VBIntegerValue(5))),
             "13.5" => Lit(new VBDoubleValue(13.5)),
+            "-&H8000" => Unary(Tokens.NegationOp, Lit(new VBIntegerValue(short.MinValue))),
+            "32767 + 1" => Binary(Tokens.AdditionOp, Lit(new VBIntegerValue(32767)), Lit(new VBIntegerValue(1))),
+            "32767& + 1" => Binary(Tokens.AdditionOp, Lit(new VBLongValue(32767)), Lit(new VBIntegerValue(1))),
             _ => Name(written),
         };
 

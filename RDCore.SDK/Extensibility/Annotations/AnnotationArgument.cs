@@ -122,7 +122,8 @@ public sealed class AnnotationArgument
     /// </summary>
     /// <value>
     /// The number; <see langword="null"/> when the expression names something only the project knows (a constant of its own, a code of another prefix), uses
-    /// another operator, or is not a whole number in the range of a <c>Long</c>: the consumer evaluates it, or reports it, as it sees fit.
+    /// another operator, overflows the type of an operation (<c>-&amp;H8000</c>, <c>32767 + 1</c>: <strong>MS-VBAL §5.6.9.3</strong>), or is not a whole
+    /// number in the range of a <c>Long</c>: the consumer evaluates it, or reports it, as it sees fit.
     /// </value>
     /// <exception cref="InvalidOperationException">
     /// The argument does not match its parameter's kind (<see cref="MatchesKind"/>), is superfluous, or its parameter takes another kind.
@@ -169,8 +170,19 @@ public sealed class AnnotationArgument
             return false;
         }
 
-        number = NumberOf((ExpressionNode)node) is { } value && value == Math.Floor(value) && value is >= int.MinValue and <= int.MaxValue ? (int)value : null;
+        number = NumberOf((ExpressionNode)node) is { Value: var value } && value == Math.Floor(value) && value is >= int.MinValue and <= int.MaxValue
+            ? (int)value
+            : null;
         return true;
+    }
+
+    // the width of a number's type, which says where its arithmetic overflows: an operation is of its wider operand's type (MS-VBAL 5.6.9.3), and an
+    // Integer or a Long result out of its type's range is an overflow (error 6), whose number is none.
+    private enum Width
+    {
+        Integer,
+        Long,
+        Wider,
     }
 
     // the shape of a constant expression of numbers (MS-VBAL 5.6.16.1): numeric literals and names, with operators and parentheses.
@@ -183,20 +195,34 @@ public sealed class AnnotationArgument
         _ => false,
     };
 
-    private static double? NumberOf(ExpressionNode expression) => expression switch
+    private static (double Value, Width Width)? NumberOf(ExpressionNode expression) => expression switch
     {
-        LiteralExpressionNode { StaticValue: VBNumericTypedValue number } => number.AsDouble,
+        LiteralExpressionNode { StaticValue: VBIntegerValue integer } => (integer.Value, Width.Integer),
+        LiteralExpressionNode { StaticValue: VBLongValue @long } => (@long.Value, Width.Long),
+        LiteralExpressionNode { StaticValue: VBNumericTypedValue number } => (number.AsDouble, Width.Wider),
         SimpleNameExpressionNode { IdentifierName: var name } when string.Equals(name, "vbObjectError", StringComparison.OrdinalIgnoreCase)
-            => VBApplicationErrorInfo.VbObjectError,
+            => (VBApplicationErrorInfo.VbObjectError, Width.Long),
         SimpleNameExpressionNode { IdentifierName: var name } when RDCoreDiagnosticCode.TryParse(name.ToUpperInvariant(), out var code)
-            && code.Prefix == RDCoreDiagnosticCode.RuntimePrefix => code.Number,
-        VBUnaryOperatorExpressionNode { Token: Model.Tokens.NegationOp or OperatorSymbolNames.UnaryArithmeticNegationOp } negation => -NumberOf(negation.Operand),
+            && code.Prefix == RDCoreDiagnosticCode.RuntimePrefix => (code.Number, Width.Long),
+        VBUnaryOperatorExpressionNode { Token: Model.Tokens.NegationOp or OperatorSymbolNames.UnaryArithmeticNegationOp } negation
+            => NumberOf(negation.Operand) is { } operand ? InRange(-operand.Value, operand.Width) : null,
         VBUnaryOperatorExpressionNode { Token: OperatorSymbolNames.UnaryArithmeticPrecedenceOp or OperatorSymbolNames.UnaryLetCoerceOp } parentheses
             => NumberOf(parentheses.Operand),
         VBBinaryOperatorExpressionNode { Token: Model.Tokens.AdditionOp or OperatorSymbolNames.BinaryArithmeticAdditionOp } sum
-            => NumberOf(sum.Left) + NumberOf(sum.Right),
+            => NumberOf(sum.Left) is { } left && NumberOf(sum.Right) is { } right ? InRange(left.Value + right.Value, Max(left.Width, right.Width)) : null,
         VBBinaryOperatorExpressionNode { Token: Model.Tokens.SubtractionOp or OperatorSymbolNames.BinaryArithmeticSubtractionOp } difference
-            => NumberOf(difference.Left) - NumberOf(difference.Right),
+            => NumberOf(difference.Left) is { } left && NumberOf(difference.Right) is { } right
+                ? InRange(left.Value - right.Value, Max(left.Width, right.Width))
+                : null,
         _ => null,
+    };
+
+    private static Width Max(Width left, Width right) => left > right ? left : right;
+
+    private static (double Value, Width Width)? InRange(double value, Width width) => width switch
+    {
+        Width.Integer when value is < short.MinValue or > short.MaxValue => null,
+        Width.Long when value is < int.MinValue or > int.MaxValue => null,
+        _ => (value, width),
     };
 }
