@@ -75,8 +75,9 @@ public sealed record class LibraryDescription
     /// <summary>
     /// This description, with what <paramref name="replaced"/> states that a type library cannot: each member of a class or a module that is design-time only
     /// there (<see cref="MemberDescription.IsDesignTimeOnly"/>), the members each hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>)
-    /// and each parameter that is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>), taken from the member of
-    /// <paramref name="replaced"/> of the same class or module, name and kind (and the same name, for a parameter), ignoring case; the name an object of a
+    /// and each parameter that is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>) or is meant to be given a constant
+    /// (<see cref="ParameterDescription.IsConstant"/>), taken from the member of <paramref name="replaced"/> of the same class or module, name and kind (and
+    /// the same name, for a parameter), ignoring case; the name an object of a
     /// class reports (<see cref="ClassDescription.TypeName"/>) and the classes it is as well (<see cref="ClassDescription.Implements"/>), taken from the class
     /// of the same name; and what RD-VBA adds to the library (<see cref="MemberDescription.IsAddition"/>): a class, an enumeration, an enumeration member, a
     /// class or module member, an event or a constant that <paramref name="replaced"/> states is added and this description does not declare, and, of a module
@@ -103,6 +104,7 @@ public sealed record class LibraryDescription
 
         var earlier = new Dictionary<string, MemberDescription>(StringComparer.OrdinalIgnoreCase);
         var stated = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var earlierParameters = new Dictionary<string, ParameterDescription>(StringComparer.OrdinalIgnoreCase);
         void Note(string kind, string owner, ImmutableArray<MemberDescription> members)
         {
             foreach (var member in members)
@@ -113,9 +115,11 @@ public sealed record class LibraryDescription
                 {
                     stated.TryAdd(key, $"{owner}.{member.Name}");
                 }
-                foreach (var parameter in member.Parameters.Where(parameter => parameter.IsProcedureName))
+                foreach (var parameter in member.Parameters.Where(parameter => parameter.IsProcedureName || parameter.IsConstant))
                 {
-                    stated.TryAdd($"{key}({parameter.Name})", $"{owner}.{member.Name}({parameter.Name})");
+                    var parameterKey = $"{key}({parameter.Name})";
+                    earlierParameters.TryAdd(parameterKey, parameter);
+                    stated.TryAdd(parameterKey, $"{owner}.{member.Name}({parameter.Name})");
                 }
             }
         }
@@ -143,8 +147,13 @@ public sealed record class LibraryDescription
                     Parameters =
                     [
                         .. carried.Parameters.Select(parameter =>
-                            $"{key}({parameter.Name})" is var parameterKey && stated.ContainsKey(parameterKey) && kept.Add(parameterKey)
-                                ? parameter with { IsProcedureName = true }
+                            $"{key}({parameter.Name})" is var parameterKey && earlierParameters.TryGetValue(parameterKey, out var wasParameter)
+                                && kept.Add(parameterKey)
+                                ? parameter with
+                                {
+                                    IsProcedureName = parameter.IsProcedureName || wasParameter.IsProcedureName,
+                                    IsConstant = parameter.IsConstant || wasParameter.IsConstant,
+                                }
                                 : parameter),
                     ],
                 };
@@ -635,6 +644,19 @@ public sealed record class ParameterDescription
     /// version 8 (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public bool IsProcedureName { get; init; }
+
+    /// <summary>
+    /// Whether the argument given to the parameter is meant to be a constant expression (<strong>MS-VBAL §5.6.16</strong>): text the member runs as a
+    /// command, such as the SQL of a database library's <c>Execute</c>, whose values a call gives apart, as other arguments. The static pass states it of
+    /// each argument a call binds to the parameter (<see cref="Semantics.ArgumentFact.IsConstantOnly"/>), so that an analyzer can report an argument that is
+    /// not one. Nothing refuses a call for it.
+    /// </summary>
+    /// <remarks>
+    /// A type library cannot state it, so the file states it (<c>"isConstant": true</c>, written only where it is <see langword="true"/>), and a description
+    /// exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format version 9
+    /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
+    /// </remarks>
+    public bool IsConstant { get; init; }
 }
 
 /// <summary>
