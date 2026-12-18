@@ -9,27 +9,28 @@ namespace RDCore.SDK.Extensibility.Annotations;
 public enum AnnotationArgumentKind
 {
     /// <summary>
-    /// A string literal: <c>'@Description("Adds two numbers.")</c>.
+    /// A text: a string literal, or a name, which is the same argument (<c>'@HttpGet orders</c> is <c>'@HttpGet("orders")</c>):
+    /// <c>'@Description("Adds two numbers.")</c>.
     /// </summary>
     Text,
 
     /// <summary>
-    /// A numeric literal.
+    /// A numeric literal, with or without a minus sign: <c>42</c>, <c>-4</c>.
     /// </summary>
     Number,
 
     /// <summary>
-    /// A name, written without quotes.
+    /// A name: <c>'@MemberAttribute VB_UserMemId, 0</c>. A string literal that writes it is the same argument (<c>"VB_UserMemId"</c>).
     /// </summary>
     Identifier,
 
     /// <summary>
-    /// The code of a diagnostic, written without quotes: <c>'@Ignore RDC01001</c>.
+    /// The code of a diagnostic: <c>'@Ignore RDC01001</c>. A string literal that writes it is the same argument (<c>'@Ignore "RDC01001"</c>).
     /// </summary>
     DiagnosticCode,
 
     /// <summary>
-    /// Any literal (<strong>MS-VBAL §3.3</strong>).
+    /// Any literal (<strong>MS-VBAL §3.3</strong>), a number with a minus sign included: <c>-4</c>, <c>"text"</c>, <c>True</c>.
     /// </summary>
     Literal,
 

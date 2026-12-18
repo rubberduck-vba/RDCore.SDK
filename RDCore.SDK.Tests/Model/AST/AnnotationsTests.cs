@@ -384,6 +384,8 @@ public sealed class AnnotationsTests
         CollectionAssert.AreEqual(new[] { "ignoremodule" }, Names(parse.GetSuppressionAnnotations(fileHasBlocks: true)));
     }
 
+    // the two readers that read no declaration stay, obsolete, for the consumers that have not moved to AnnotationDeclaration.Bind yet.
+#pragma warning disable CS0618
     [TestMethod]
     public void AStringArgument_IsTheStringTheLiteralWrites()
     {
@@ -411,6 +413,7 @@ public sealed class AnnotationsTests
         Assert.IsNull(annotation.GetArgumentText(3), "there is no fourth argument");
         Assert.IsNull(annotation.GetArgumentText(-1));
     }
+#pragma warning restore CS0618
 
     [TestMethod]
     [DataRow("IgnoreModule", true, DisplayName = "as written")]

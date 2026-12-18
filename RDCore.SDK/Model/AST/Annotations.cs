@@ -54,6 +54,10 @@ public static class Annotations
     /// </summary>
     public const string IgnoreModuleAnnotation = "IgnoreModule";
 
+    private const string ObsoleteArgumentReader = "It reads no declaration, and gives null alike for a missing argument and one of another kind. Read the "
+        + "annotation against its declaration (AnnotationDeclaration.Bind, AnnotationCatalogue.Bind), which reads each argument by its parameter's kind "
+        + "and reports every mismatch.";
+
     /// <summary>
     /// The annotations of the module: those written in its declarations section that bind to it, in the order they are written.
     /// </summary>
@@ -210,6 +214,13 @@ public static class Annotations
     /// The string the literal writes; <see langword="null"/> when the annotation has no argument at that position, or when the argument is not a string
     /// literal.
     /// </returns>
+    /// <remarks>
+    /// It reads no declaration: a null is the same for a missing argument, for one of another kind, and for a name (<c>'@HttpGet orders</c>), which is
+    /// the same text as the string; an argument after the last parameter is read as any other. Read an annotation against its declaration instead
+    /// (<see cref="AnnotationDeclaration.Bind"/>, <see cref="AnnotationCatalogue.Bind"/>), which reads each argument by the kind its parameter takes and
+    /// reports every mismatch (<see cref="BoundAnnotation.Mismatches"/>).
+    /// </remarks>
+    [Obsolete(ObsoleteArgumentReader)]
     public static string? GetStringArgument(this AnnotationTriviaNode annotation, int index = 0)
         => index >= 0 && index < annotation.Children.Length && annotation.Children[index] is LiteralExpressionNode { StaticValue: VBStringValue value }
             ? value.Value
@@ -225,6 +236,13 @@ public static class Annotations
     /// The name as it is written, or the string the literal writes; <see langword="null"/> when the annotation has no argument at that position, or when the
     /// argument is neither a simple name nor a string literal (a number, a member access).
     /// </returns>
+    /// <remarks>
+    /// It reads no declaration: a null is the same for a missing argument and for one of another kind, a name and a string read alike where a number
+    /// is declared, and an argument after the last parameter is read as any other. Read an annotation against its declaration instead
+    /// (<see cref="AnnotationDeclaration.Bind"/>, <see cref="AnnotationCatalogue.Bind"/>), which reads each argument by the kind its parameter takes and
+    /// reports every mismatch (<see cref="BoundAnnotation.Mismatches"/>).
+    /// </remarks>
+    [Obsolete(ObsoleteArgumentReader)]
     public static string? GetArgumentText(this AnnotationTriviaNode annotation, int index = 0)
         => index < 0 || index >= annotation.Children.Length ? null : annotation.Children[index] switch
         {

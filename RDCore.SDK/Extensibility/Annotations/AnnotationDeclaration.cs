@@ -78,11 +78,13 @@ public sealed record class AnnotationDeclaration
     /// only the last one repeated), and an entry point (<see cref="IsEntryPoint"/>) annotates a member.
     /// </summary>
     [JsonIgnore]
-    public bool IsWellFormed
-        => (!IsEntryPoint || Targets.HasFlag(AnnotationTargets.Member))
-            && Parameters.Select((parameter, index) => (parameter, index)).All(item
-                => (!item.parameter.Repeats || item.index == Parameters.Length - 1)
-                    && (item.parameter.IsOptional || Parameters.Take(item.index).All(before => !before.IsOptional)));
+    public bool IsWellFormed => (!IsEntryPoint || Targets.HasFlag(AnnotationTargets.Member)) && HasOrderedParameters;
+
+    // no required parameter after an optional one, and only the last one repeated.
+    private bool HasOrderedParameters
+        => Parameters.Select((parameter, index) => (parameter, index)).All(item
+            => (!item.parameter.Repeats || item.index == Parameters.Length - 1)
+                && (item.parameter.IsOptional || Parameters.Take(item.index).All(before => !before.IsOptional)));
 
     /// <summary>
     /// Whether a name is the annotation's own or one of its aliases. Case does not matter, as in any VBA name (<strong>MS-VBAL §3.3.5.1</strong>).
@@ -97,4 +99,32 @@ public sealed record class AnnotationDeclaration
     /// </summary>
     /// <param name="annotation">The annotation, as the parser reads it.</param>
     public bool Declares(AnnotationTriviaNode annotation) => IsCalled(annotation.Name);
+
+    /// <summary>
+    /// Reads an annotation of the code against the declaration: each argument passed to its parameter and read by the kind the parameter takes
+    /// (<see cref="AnnotationParameter.Takes"/>), and every argument that is missing, superfluous or of the wrong kind reported
+    /// (<see cref="BoundAnnotation.Mismatches"/>).
+    /// </summary>
+    /// <param name="annotation">An annotation the declaration declares (<see cref="Declares"/>), as the parser reads it.</param>
+    /// <returns>The annotation and its arguments, as the declaration reads them.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="annotation"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// The declaration does not declare the annotation (<see cref="Declares"/>), or its parameters are not in the order a declaration requires: a required
+    /// parameter after an optional one, or a repeated one that is not the last (<see cref="IsWellFormed"/>).
+    /// </exception>
+    public BoundAnnotation Bind(AnnotationTriviaNode annotation)
+    {
+        ArgumentNullException.ThrowIfNull(annotation);
+        if (!Declares(annotation))
+        {
+            throw new ArgumentException($"'@{annotation.Name} is not '@{Name}, nor one of its aliases.", nameof(annotation));
+        }
+
+        if (!HasOrderedParameters)
+        {
+            throw new ArgumentException($"The parameters of '@{Name} are not in the order a declaration requires.", nameof(annotation));
+        }
+
+        return new BoundAnnotation(annotation, this);
+    }
 }
