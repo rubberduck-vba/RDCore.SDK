@@ -1,9 +1,7 @@
 using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Expressions;
-using RDCore.SDK.Model.Errors;
 using RDCore.SDK.Model.Source;
-using RDCore.SDK.Model.Symbols.Operators;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Intrinsic;
 
@@ -122,14 +120,15 @@ public sealed class AnnotationArgument
     public VBTypedValue Value => MatchesKind && _value is { } value ? value : throw NotOfKind(nameof(Value));
 
     /// <summary>
-    /// The number of the error an argument of a parameter that takes <see cref="AnnotationArgumentKind.ErrorNumber"/> names: the digits of a run-time
-    /// error's code (<c>VBR00013</c> is 13, in any case), a whole numeric literal, <c>vbObjectError</c> (<see cref="VBApplicationErrorInfo.VbObjectError"/>),
-    /// and a sum, a difference, a negation or parentheses of those.
+    /// The number of the error an argument of a parameter that takes <see cref="AnnotationArgumentKind.ErrorNumber"/> writes as a number: a run-time
+    /// error's code, whose digits are its number (<c>VBR00013</c> is 13, in any case), or one whole numeric literal in the range of a <c>Long</c>, with its
+    /// sign (<c>13</c>, <c>-1</c>, <c>&amp;H8000&amp;</c>).
     /// </summary>
     /// <value>
-    /// The number; <see langword="null"/> when the expression names something only the project knows (a constant of its own, a code of another prefix), uses
-    /// another operator, overflows the type of an operation (<c>-&amp;H8000</c>, <c>32767 + 1</c>: <strong>MS-VBAL §5.6.9.3</strong>), or is not a whole
-    /// number in the range of a <c>Long</c>: the consumer evaluates it, or reports it, as it sees fit.
+    /// The number; <see langword="null"/> for any other constant expression (<c>vbObjectError + 513</c>, <c>(13)</c>, a constant of the project), which is
+    /// still of its kind (<see cref="MatchesKind"/>), and for a literal that is not a whole number in the range of a <c>Long</c>. The value of a constant
+    /// expression is the language's to evaluate (<strong>MS-VBAL §5.6.16.1</strong>), in the scope of the annotated module: the consumer has it evaluated
+    /// from the expression (<see cref="Node"/>).
     /// </value>
     /// <exception cref="InvalidOperationException">
     /// The argument does not match its parameter's kind (<see cref="MatchesKind"/>), is superfluous, or its parameter takes another kind.
@@ -170,27 +169,19 @@ public sealed class AnnotationArgument
         return value is not null;
     }
 
+    // the shape of a constant expression is checked here; its value is the language's to evaluate (MS-VBAL 5.6.16.1), so the number is read only where it
+    // is written as one: a numeric literal, or a run-time error's code.
     private static bool TryErrorNumber(SyntaxNode node, out int? number)
     {
-        number = null;
-        if (!IsConstantExpression(node))
+        number = node switch
         {
-            return false;
-        }
-
-        number = NumberOf((ExpressionNode)node) is { Value: var value } && value == Math.Floor(value) && value is >= int.MinValue and <= int.MaxValue
-            ? (int)value
-            : null;
-        return true;
-    }
-
-    // the width of a number's type, which says where its arithmetic overflows: an operation is of its wider operand's type (MS-VBAL 5.6.9.3), and an
-    // Integer or a Long result out of its type's range is an overflow (error 6), whose number is none.
-    private enum Width
-    {
-        Integer,
-        Long,
-        Wider,
+            LiteralExpressionNode { StaticValue: VBNumericTypedValue literal }
+                when literal.AsDouble == Math.Floor(literal.AsDouble) && literal.AsDouble is >= int.MinValue and <= int.MaxValue => (int)literal.AsDouble,
+            SimpleNameExpressionNode { IdentifierName: var name } when RDCoreDiagnosticCode.TryParse(name.ToUpperInvariant(), out var code)
+                && code.Prefix == RDCoreDiagnosticCode.RuntimePrefix => code.Number,
+            _ => null,
+        };
+        return IsConstantExpression(node);
     }
 
     // the shape of a constant expression of numbers (MS-VBAL 5.6.16.1): numeric literals and names, with operators and parentheses.
@@ -200,36 +191,5 @@ public sealed class AnnotationArgument
         VBUnaryOperatorExpressionNode unary => IsConstantExpression(unary.Operand),
         VBBinaryOperatorExpressionNode binary => IsConstantExpression(binary.Left) && IsConstantExpression(binary.Right),
         _ => false,
-    };
-
-    private static (double Value, Width Width)? NumberOf(ExpressionNode expression) => expression switch
-    {
-        LiteralExpressionNode { StaticValue: VBIntegerValue integer } => (integer.Value, Width.Integer),
-        LiteralExpressionNode { StaticValue: VBLongValue @long } => (@long.Value, Width.Long),
-        LiteralExpressionNode { StaticValue: VBNumericTypedValue number } => (number.AsDouble, Width.Wider),
-        SimpleNameExpressionNode { IdentifierName: var name } when string.Equals(name, "vbObjectError", StringComparison.OrdinalIgnoreCase)
-            => (VBApplicationErrorInfo.VbObjectError, Width.Long),
-        SimpleNameExpressionNode { IdentifierName: var name } when RDCoreDiagnosticCode.TryParse(name.ToUpperInvariant(), out var code)
-            && code.Prefix == RDCoreDiagnosticCode.RuntimePrefix => (code.Number, Width.Long),
-        VBUnaryOperatorExpressionNode { Token: Model.Tokens.NegationOp or OperatorSymbolNames.UnaryArithmeticNegationOp } negation
-            => NumberOf(negation.Operand) is { } operand ? InRange(-operand.Value, operand.Width) : null,
-        VBUnaryOperatorExpressionNode { Token: OperatorSymbolNames.UnaryArithmeticPrecedenceOp or OperatorSymbolNames.UnaryLetCoerceOp } parentheses
-            => NumberOf(parentheses.Operand),
-        VBBinaryOperatorExpressionNode { Token: Model.Tokens.AdditionOp or OperatorSymbolNames.BinaryArithmeticAdditionOp } sum
-            => NumberOf(sum.Left) is { } left && NumberOf(sum.Right) is { } right ? InRange(left.Value + right.Value, Max(left.Width, right.Width)) : null,
-        VBBinaryOperatorExpressionNode { Token: Model.Tokens.SubtractionOp or OperatorSymbolNames.BinaryArithmeticSubtractionOp } difference
-            => NumberOf(difference.Left) is { } left && NumberOf(difference.Right) is { } right
-                ? InRange(left.Value - right.Value, Max(left.Width, right.Width))
-                : null,
-        _ => null,
-    };
-
-    private static Width Max(Width left, Width right) => left > right ? left : right;
-
-    private static (double Value, Width Width)? InRange(double value, Width width) => width switch
-    {
-        Width.Integer when value is < short.MinValue or > short.MaxValue => null,
-        Width.Long when value is < int.MinValue or > int.MaxValue => null,
-        _ => (value, width),
     };
 }

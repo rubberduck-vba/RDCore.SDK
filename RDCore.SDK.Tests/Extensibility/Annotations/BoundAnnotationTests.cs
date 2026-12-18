@@ -2,7 +2,6 @@ using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Expressions;
-using RDCore.SDK.Model.Errors;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols.Operators;
 using RDCore.SDK.Model.Values.Abstract;
@@ -102,37 +101,35 @@ public sealed class BoundAnnotationTests
 
     [TestMethod]
     [DataRow("13", 13, DisplayName = "a number")]
+    [DataRow("-1", -1, DisplayName = "a negative number (the parser folds its sign into the literal)")]
+    [DataRow("&H8000&", 32768, DisplayName = "a Long literal")]
+    [DataRow("13#", 13, DisplayName = "a whole Double literal")]
     [DataRow("VBR00013", 13, DisplayName = "a run-time error's code")]
     [DataRow("vbr00013", 13, DisplayName = "a run-time error's code, in another case")]
-    [DataRow("vbObjectError + 513", VBApplicationErrorInfo.VbObjectError + 513, DisplayName = "a sum with vbObjectError")]
-    [DataRow("vbObjectError - 1", VBApplicationErrorInfo.VbObjectError - 1, DisplayName = "a difference with vbObjectError")]
-    [DataRow("-(vbObjectError)", -VBApplicationErrorInfo.VbObjectError, DisplayName = "a negation of parentheses")]
-    [DataRow("MY_ERROR", null, DisplayName = "a constant of the project: no number alone")]
-    [DataRow("RDC01001", null, DisplayName = "a code of another prefix: no number alone")]
-    [DataRow("vbObjectError Or 5", null, DisplayName = "another operator: no number alone")]
-    [DataRow("13.5", null, DisplayName = "a number that is not whole: no number alone")]
-    [DataRow("-&H8000", null, DisplayName = "the negation of the least Integer overflows: no number")]
-    [DataRow("32767 + 1", null, DisplayName = "an Integer sum past an Integer overflows: no number")]
-    [DataRow("32767& + 1", 32768, DisplayName = "a Long sum past an Integer")]
-    public void AnErrorNumberArgument_IsAConstantExpression_WhoseNumberIsReadWhenTheSdkCanReadItAlone(string written, int? expected)
+    [DataRow("vbObjectError + 513", null, DisplayName = "a constant expression: the language's to evaluate")]
+    [DataRow("(13)", null, DisplayName = "a literal in parentheses: the language's to evaluate")]
+    [DataRow("MY_ERROR", null, DisplayName = "a constant of the project: the language's to evaluate")]
+    [DataRow("RDC01001", null, DisplayName = "a code of another prefix: a name the language resolves")]
+    [DataRow("13.5", null, DisplayName = "a number that is not whole")]
+    [DataRow("3000000000#", null, DisplayName = "a number past a Long")]
+    public void AnErrorNumberArgument_IsAConstantExpression_WhoseNumberIsReadOnlyWhereItIsWrittenAsOne(string written, int? expected)
     {
         Func<SourceLocation, ExpressionNode> argument = written switch
         {
             "13" => Lit(new VBIntegerValue(13)),
+            "-1" => Lit(new VBIntegerValue(-1)),
+            "&H8000&" => Lit(new VBLongValue(32768)),
+            "13#" => Lit(new VBDoubleValue(13)),
             "vbObjectError + 513" => Binary(Tokens.AdditionOp, Name("vbObjectError"), Lit(new VBIntegerValue(513))),
-            "vbObjectError - 1" => Binary(Tokens.SubtractionOp, Name("vbObjectError"), Lit(new VBIntegerValue(1))),
-            "-(vbObjectError)" => Unary(Tokens.NegationOp, Unary(OperatorSymbolNames.UnaryArithmeticPrecedenceOp, Name("vbObjectError"))),
-            "vbObjectError Or 5" => Binary(Tokens.Or, Name("vbObjectError"), Lit(new VBIntegerValue(5))),
+            "(13)" => Unary(OperatorSymbolNames.UnaryLetCoerceOp, Lit(new VBIntegerValue(13))),
             "13.5" => Lit(new VBDoubleValue(13.5)),
-            "-&H8000" => Unary(Tokens.NegationOp, Lit(new VBIntegerValue(short.MinValue))),
-            "32767 + 1" => Binary(Tokens.AdditionOp, Lit(new VBIntegerValue(32767)), Lit(new VBIntegerValue(1))),
-            "32767& + 1" => Binary(Tokens.AdditionOp, Lit(new VBLongValue(32767)), Lit(new VBIntegerValue(1))),
+            "3000000000#" => Lit(new VBDoubleValue(3e9)),
             _ => Name(written),
         };
 
         var bound = Declared("ExpectedError", Required("Error", AnnotationArgumentKind.ErrorNumber)).Bind(Annotation("ExpectedError", argument));
 
-        Assert.IsTrue(bound.IsValid);
+        Assert.IsTrue(bound.IsValid, "a constant expression is of its kind, whether or not the SDK reads its number");
         Assert.AreEqual(expected, bound.ArgumentOf("Error")!.ErrorNumber);
     }
 
