@@ -231,6 +231,59 @@ public sealed class ProcessMainThreadTests
         Assert.AreEqual(("UI", true), thread);
     }
 
+    // the thread LargeStackThread makes is the one of StackSize, so a handler of the window's events that asks for a large stack runs where it is.
+    [TestMethod]
+    public void ALoopStartedOnANewThread_RunsOnAThreadOfTheLargeStackSize()
+    {
+        var isLargeStack = false;
+        using var looped = new ManualResetEventSlim();
+
+        ProcessMainThread.StartLoopOnANewThread("UI", () => new SetUp(Thread.CurrentThread), (_, _) =>
+        {
+            isLargeStack = LargeStackThread.IsCurrent;
+            looped.Set();
+        });
+
+        looped.Wait();
+        Assert.IsTrue(isLargeStack);
+    }
+
+    // a handler that asks for the large stack (LargeStackThread.Run) runs on the loop's thread, and does not make a second one.
+    [TestMethod]
+    public void ALoopStartedOnANewThread_RunsALargeStackHandlerWhereItIs()
+    {
+        Thread? loopThread = null;
+        Thread? handlerThread = null;
+        using var looped = new ManualResetEventSlim();
+
+        ProcessMainThread.StartLoopOnANewThread("UI", () => new SetUp(Thread.CurrentThread), (_, _) =>
+        {
+            loopThread = Thread.CurrentThread;
+            handlerThread = LargeStackThread.Run(() => Thread.CurrentThread);
+            looped.Set();
+        });
+
+        looped.Wait();
+        Assert.AreSame(loopThread, handlerThread);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ALoopStartedOnANewThread_OnWindows_IsInASingleThreadedApartment()
+    {
+        var apartment = ApartmentState.Unknown;
+        using var looped = new ManualResetEventSlim();
+
+        ProcessMainThread.StartLoopOnANewThread("UI", () => new SetUp(Thread.CurrentThread), (_, _) =>
+        {
+            apartment = Thread.CurrentThread.GetApartmentState();
+            looped.Set();
+        });
+
+        looped.Wait();
+        Assert.AreEqual(ApartmentState.STA, apartment);
+    }
+
     [TestMethod]
     public void ALoopWhoseSetupFails_OnANewThread_FailsTheStart()
     {

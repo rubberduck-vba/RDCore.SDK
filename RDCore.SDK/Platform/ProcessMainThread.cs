@@ -212,8 +212,10 @@ public sealed class ProcessMainThread
     /// <paramref name="name"/>, <paramref name="setUp"/> or <paramref name="loop"/> is <see langword="null"/>.
     /// </exception>
     /// <remarks>
-    /// What <paramref name="setUp"/> throws is thrown here, with the stack it was thrown with, and the loop is not run. On Windows the thread is in a
-    /// single-threaded apartment, which a window's drag and drop, clipboard and accessibility need.
+    /// What <paramref name="setUp"/> throws is thrown here, with the stack it was thrown with, and the loop is not run. The thread is made by
+    /// <see cref="LargeStackThread.NewThread"/>: its stack is <see cref="LargeStackThread.StackSize"/>, so that a handler of the window's events recurses as
+    /// deep as a program does, and <see cref="LargeStackThread.IsCurrent"/> is true on it, so a handler's <see cref="LargeStackThread.Run{T}"/> runs where it
+    /// is. On Windows the thread is in a single-threaded apartment, which a window's drag and drop, clipboard and accessibility need.
     /// </remarks>
     public static T StartLoopOnANewThread<T>(string name, Func<T> setUp, Action<T, CancellationToken> loop)
     {
@@ -221,7 +223,7 @@ public sealed class ProcessMainThread
         ArgumentNullException.ThrowIfNull(setUp);
         ArgumentNullException.ThrowIfNull(loop);
         var start = new LoopStart<T>(setUp, loop);
-        var thread = new Thread(() => start.Run(CancellationToken.None)) { IsBackground = true, Name = name };
+        var thread = LargeStackThread.NewThread(() => start.Run(CancellationToken.None), name);
         if (OperatingSystem.IsWindows())
         {
             thread.SetApartmentState(ApartmentState.STA);

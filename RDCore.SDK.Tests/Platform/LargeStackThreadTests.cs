@@ -11,8 +11,10 @@ namespace RDCore.Tests.Platform;
 [TestClass]
 public sealed class LargeStackThreadTests
 {
-    // a recursion that a thread's default stack of 1 MB does not hold: about 200 bytes a level, 50,000 levels.
-    private static int Recurse(int depth) => depth == 0 ? 0 : 1 + Recurse(depth - 1);
+    // a recursion that a thread's default stack of 1 MB does not hold: about 200 bytes a level, 50,000 levels. It stops short, and the test fails, when the
+    // stack is too small: a stack overflow would end the test host and every result with it.
+    private static int Recurse(int depth)
+        => depth == 0 ? 0 : !RuntimeHelpers.TryEnsureSufficientExecutionStack() ? int.MinValue / 2 : 1 + Recurse(depth - 1);
 
     [TestMethod]
     public void Run_ReturnsWhatTheWorkReturns_OnAStackLargerThanAThreadsDefault()
