@@ -141,6 +141,34 @@ public class AppHostRegistrationTests
     public void TheLibrarySource_ReadsThePlatformsSymbolsFolder_ThenItsExtensionsLibraries()
         => AssertIsSymbolsThenExtensions(BuildExternalServices().GetRequiredService<RDCore.SDK.Runtime.Libraries.ILibrarySource>());
 
+    // the host's container makes the extensions' libraries, gives them its services for the factories, and disposes of them, and of their factories, with
+    // itself.
+    [TestMethod]
+    public void TheExtensionsLibraries_MakeFactoriesWithTheHostsServices_AndAreDisposedOfWithTheHost()
+    {
+        var provider = (ServiceProvider)BuildExternalServices();
+        var libraries = provider.GetRequiredService<RDCore.SDK.Extensibility.Libraries.ExtensionLibraries>();
+
+        var made = Assert.IsInstanceOfType<HostFactory>(libraries.MakeFactory(typeof(HostFactory)));
+        Assert.AreSame(provider.GetRequiredService<IConfiguration>(), made.Configuration);
+        provider.Dispose();
+
+        Assert.IsTrue(made.IsDisposed);
+    }
+
+    public sealed class HostFactory(IConfiguration configuration) : RDCore.SDK.Extensibility.Libraries.IExtensionLibraryFactory, IDisposable
+    {
+        public IConfiguration Configuration { get; } = configuration;
+
+        public bool IsDisposed { get; private set; }
+
+        public RDCore.SDK.Runtime.Abstract.Execution.IExternalCallProvider Create(
+            RDCore.SDK.Runtime.Abstract.Execution.IRuntimeSession session, RDCore.SDK.Extensibility.Libraries.IExtensionRuntime runtime)
+            => throw new NotSupportedException();
+
+        public void Dispose() => IsDisposed = true;
+    }
+
     [TestMethod]
     public void AnApplicationsLibrarySource_IsGivenTheSymbolsFolders_AndIsTheOneEveryServiceGets()
     {

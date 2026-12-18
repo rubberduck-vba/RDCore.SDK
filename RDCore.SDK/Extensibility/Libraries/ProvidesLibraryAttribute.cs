@@ -17,11 +17,14 @@ namespace RDCore.SDK.Extensibility.Libraries;
 /// <c>[assembly: ProvidesLibrary&lt;RDTestLibraryFactory&gt;("RDTest")]</c> provides the library <c>RDTest</c>, described in <c>Symbols/RDTest.json</c>.
 /// </para>
 /// </remarks>
-/// <typeparam name="TFactory">The type that makes the library's provider: a public class with a public parameterless constructor.</typeparam>
+/// <typeparam name="TFactory">
+/// The type that makes the library's provider: a public class with a public constructor, whose parameters the host's services give
+/// (<see cref="ExtensionLibraries.Factories"/>). Only a parameterless one can be made where the host has no services, as in a built program.
+/// </typeparam>
 /// <param name="name">The library's name, as a project's references and the code name it.</param>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
 public sealed class ProvidesLibraryAttribute<TFactory>(string name) : Attribute, IProvidedLibrary
-    where TFactory : IExtensionLibraryFactory, new()
+    where TFactory : IExtensionLibraryFactory
 {
     /// <summary>
     /// The library's name, as a project's references and the code name it.
