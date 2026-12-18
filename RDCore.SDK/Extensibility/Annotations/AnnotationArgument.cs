@@ -47,9 +47,17 @@ public sealed class AnnotationArgument
     public int Index { get; }
 
     /// <summary>
-    /// The argument as the parser reads it: an expression node, or the trivia of an expression it could not build.
+    /// The argument as the parser reads it: an expression node, the gap of an argument left out (<see cref="IsLeftOut"/>), or the trivia of an expression
+    /// it could not build.
     /// </summary>
     public SyntaxNode Node { get; }
+
+    /// <summary>
+    /// Whether the argument is left out before a written one: the gap of <c>'@TestCase 1, , 3</c>, a <see cref="MissingArgumentNode"/>. It has no value,
+    /// is of no kind (<see cref="MatchesKind"/>), and is a missing argument where a required parameter that does not repeat is
+    /// (<see cref="AnnotationArgumentMismatchKind.Missing"/>).
+    /// </summary>
+    public bool IsLeftOut => Node is MissingArgumentNode;
 
     /// <summary>
     /// Where the argument is written in its document.
@@ -64,7 +72,8 @@ public sealed class AnnotationArgument
     public AnnotationParameter? Parameter { get; }
 
     /// <summary>
-    /// Whether the argument is written as its parameter takes it (<see cref="AnnotationParameter.Takes"/>); <see langword="false"/> for a superfluous one.
+    /// Whether the argument is written as its parameter takes it (<see cref="AnnotationParameter.Takes"/>); <see langword="false"/> for a superfluous one,
+    /// and for one left out (<see cref="IsLeftOut"/>).
     /// </summary>
     /// <remarks>
     /// <list type="table">
@@ -129,6 +138,8 @@ public sealed class AnnotationArgument
 
     private InvalidOperationException NotOfKind(string accessor) => new(Parameter is null
         ? $"Argument {Index} of the annotation is superfluous: no parameter takes it, so it has no {accessor}."
+        : IsLeftOut
+            ? $"Argument {Index} of the annotation is left out, so it has no {accessor}."
         : MatchesKind
             ? $"Parameter '{Parameter.Name}' takes {Parameter.Takes}, which {accessor} does not read."
             : $"Argument {Index} of the annotation is not written as parameter '{Parameter.Name}' takes it ({Parameter.Takes}), so it has no {accessor}.");

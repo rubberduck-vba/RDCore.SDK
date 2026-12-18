@@ -25,16 +25,29 @@ public sealed class BoundAnnotation
             index < parameters.Length ? parameters[index] : parameters is [.., { Repeats: true } last] ? last : null))];
 
         var mismatches = ImmutableArray.CreateBuilder<AnnotationArgumentMismatch>();
+        foreach (var argument in Arguments)
+        {
+            if (argument.Parameter is null)
+            {
+                mismatches.Add(new(AnnotationArgumentMismatchKind.Superfluous, null, argument, argument.Range));
+            }
+            else if (argument.IsLeftOut)
+            {
+                // a gap in a repeated list is a hole the consumer reads by position; a gap where a required parameter is, is a missing argument.
+                if (!argument.Parameter.IsOptional && !argument.Parameter.Repeats)
+                {
+                    mismatches.Add(new(AnnotationArgumentMismatchKind.Missing, argument.Parameter, argument, argument.Range));
+                }
+            }
+            else if (!argument.MatchesKind)
+            {
+                mismatches.Add(new(AnnotationArgumentMismatchKind.WrongKind, argument.Parameter, argument, argument.Range));
+            }
+        }
+
         for (var index = Arguments.Length; index < declaration.MinArguments; index++)
         {
             mismatches.Add(new(AnnotationArgumentMismatchKind.Missing, parameters[index], null, annotation.SourceLocation.Range));
-        }
-
-        foreach (var argument in Arguments.Where(argument => !argument.MatchesKind))
-        {
-            mismatches.Add(argument.Parameter is null
-                ? new(AnnotationArgumentMismatchKind.Superfluous, null, argument, argument.Range)
-                : new(AnnotationArgumentMismatchKind.WrongKind, argument.Parameter, argument, argument.Range));
         }
 
         Mismatches = mismatches.ToImmutable();
@@ -57,8 +70,9 @@ public sealed class BoundAnnotation
     public ImmutableArray<AnnotationArgument> Arguments { get; }
 
     /// <summary>
-    /// Every way the arguments differ from the declaration: a missing argument for each parameter that is not optional and has none, in the order of the
-    /// parameters, then each argument that is superfluous or of the wrong kind, in the order they are written. Empty when they match.
+    /// Every way the arguments differ from the declaration: each argument that is superfluous, of the wrong kind, or left out before a written one (a gap,
+    /// <c>'@Annotation , "b"</c>) where the parameter is required and does not repeat, in the order they are written; then a missing argument for each
+    /// required parameter after the last argument written, in the order of the parameters. Empty when they match.
     /// </summary>
     public ImmutableArray<AnnotationArgumentMismatch> Mismatches { get; }
 
@@ -81,7 +95,10 @@ public sealed class BoundAnnotation
     /// The argument of a parameter that does not repeat.
     /// </summary>
     /// <param name="parameter">The name of the parameter, as the declaration writes it (<see cref="AnnotationParameter.Name"/>); case matters.</param>
-    /// <returns>The argument; <see langword="null"/> when the parameter is optional and its argument is left out.</returns>
+    /// <returns>
+    /// The argument; <see langword="null"/> when the parameter is optional and its argument is not written, or is left out before a written one
+    /// (<c>'@Service , "Transient"</c> has no name).
+    /// </returns>
     /// <exception cref="ArgumentException">
     /// The declaration has no parameter of that name, or the parameter repeats, whose arguments <see cref="ArgumentsOf"/> gives.
     /// </exception>
@@ -101,6 +118,10 @@ public sealed class BoundAnnotation
     /// The arguments of a parameter, in the order they are written: the list of one that repeats; one argument, or none when it is optional and left out, for
     /// one that does not.
     /// </summary>
+    /// <remarks>
+    /// A list keeps each argument left out between two written ones as a hole, so that each value keeps its position: <c>'@TestCase 1, , 3</c> gives three
+    /// arguments, the second one left out (<see cref="AnnotationArgument.IsLeftOut"/>), whose value accessors throw.
+    /// </remarks>
     /// <param name="parameter">The name of the parameter, as the declaration writes it (<see cref="AnnotationParameter.Name"/>); case matters.</param>
     /// <exception cref="ArgumentException">The declaration has no parameter of that name.</exception>
     /// <exception cref="InvalidOperationException">An argument is missing or of the wrong kind (<see cref="IsValid"/>).</exception>
@@ -117,7 +138,7 @@ public sealed class BoundAnnotation
         }
 
         return Declaration.Parameters[position].Repeats ? Arguments[Math.Min(position, Arguments.Length)..]
-            : position < Arguments.Length ? [Arguments[position]]
+            : position < Arguments.Length && !Arguments[position].IsLeftOut ? [Arguments[position]]
             : [];
     }
 

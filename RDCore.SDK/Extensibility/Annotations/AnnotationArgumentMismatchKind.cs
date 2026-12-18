@@ -6,7 +6,8 @@ namespace RDCore.SDK.Extensibility.Annotations;
 public enum AnnotationArgumentMismatchKind
 {
     /// <summary>
-    /// A parameter that is not optional has no argument: <c>'@KeptMachine</c>, whose key is required.
+    /// A parameter that is not optional has no argument: <c>'@KeptMachine</c>, whose key is required, or a gap before a written argument where such a
+    /// parameter is (<c>'@ModuleAttribute , 0</c>). A gap in a repeated list is no mismatch: it is a hole (<see cref="BoundAnnotation.ArgumentsOf"/>).
     /// </summary>
     Missing,
 

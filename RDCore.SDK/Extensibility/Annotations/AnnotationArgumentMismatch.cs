@@ -12,10 +12,12 @@ namespace RDCore.SDK.Extensibility.Annotations;
 /// (<see cref="AnnotationArgumentMismatchKind.WrongKind"/>); <see langword="null"/> for a superfluous argument, which no parameter takes.
 /// </param>
 /// <param name="Argument">
-/// The argument: the superfluous one, or the one of the wrong kind; <see langword="null"/> for a missing argument.
+/// The argument: the superfluous one, the one of the wrong kind, or the gap of a missing one left out before a written one
+/// (<see cref="AnnotationArgument.IsLeftOut"/>); <see langword="null"/> for a missing argument after the last one written.
 /// </param>
 /// <param name="Range">
-/// Where to report it: the argument's range, or the whole annotation's for a missing argument, which is written nowhere.
+/// Where to report it: the argument's range, a gap's included, or the whole annotation's for a missing argument after the last one written, which is
+/// written nowhere.
 /// </param>
 public sealed record class AnnotationArgumentMismatch(
     AnnotationArgumentMismatchKind Kind, AnnotationParameter? Parameter, AnnotationArgument? Argument, SourceRange Range);

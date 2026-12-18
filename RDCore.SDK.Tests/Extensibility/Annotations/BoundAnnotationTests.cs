@@ -199,6 +199,54 @@ public sealed class BoundAnnotationTests
         Assert.AreEqual(string.Empty, bound.ArgumentOf("Policy")!.Text, "'@Authorize(\"\", \"Admins\") is '@Authorize(\"\")");
     }
 
+    // an argument left out before a written one, as the parser reads it: '@Service , "T".
+    private static Func<SourceLocation, ExpressionNode> Gap() => at => new MissingArgumentNode(Id(), at);
+
+    [TestMethod]
+    public void AnOptionalArgumentLeftOutBeforeAWrittenOne_HasNoArgument_AndNoMismatch()
+    {
+        var service = Declared("Service", Optional("Name", AnnotationArgumentKind.Text), Optional("Lifetime", AnnotationArgumentKind.Text));
+
+        var bound = service.Bind(Annotation("Service", Gap(), Str("Transient")));
+
+        Assert.IsEmpty(bound.Mismatches);
+        Assert.IsTrue(bound.Arguments[0].IsLeftOut);
+        Assert.IsNull(bound.ArgumentOf("Name"));
+        Assert.IsEmpty(bound.ArgumentsOf("Name"));
+        Assert.AreEqual("Transient", bound.ArgumentOf("Lifetime")!.Text);
+    }
+
+    [TestMethod]
+    public void ARequiredArgumentLeftOutBeforeAWrittenOne_IsMissing_AtItsGap()
+    {
+        var declared = Declared("Annotation", Required("Attribute", AnnotationArgumentKind.Identifier), Required("Value", AnnotationArgumentKind.Text));
+
+        var bound = declared.Bind(Annotation("Annotation", Gap(), Str("x")));
+
+        var error = bound.Errors.Single();
+        Assert.AreEqual(AnnotationArgumentMismatchKind.Missing, error.Kind);
+        Assert.AreSame(declared.Parameters[0], error.Parameter);
+        Assert.AreSame(bound.Arguments[0], error.Argument);
+        Assert.AreEqual(RangeOf(0), error.Range);
+        Assert.HasCount(1, bound.Mismatches, "a gap is missing, never also of the wrong kind");
+    }
+
+    [TestMethod]
+    public void AnArgumentLeftOutInARepeatedList_IsAHole_AndTheOthersKeepTheirPositions()
+    {
+        var testCase = Declared("TestCase", Required("Values", AnnotationArgumentKind.Literal) with { Repeats = true });
+
+        var bound = testCase.Bind(Annotation("TestCase", Lit(new VBIntegerValue(1)), Gap(), Lit(new VBIntegerValue(3))));
+
+        Assert.IsTrue(bound.IsValid);
+        Assert.IsEmpty(bound.Mismatches);
+        var values = bound.ArgumentsOf("Values");
+        CollectionAssert.AreEqual(new[] { false, true, false }, values.Select(value => value.IsLeftOut).ToArray());
+        Assert.AreEqual(new VBIntegerValue(1), values[0].Value);
+        Assert.AreEqual(new VBIntegerValue(3), values[2].Value);
+        Assert.ThrowsExactly<InvalidOperationException>(() => values[1].Value);
+    }
+
     [TestMethod]
     public void AWrongKindArgument_IsAnError_AndASuperfluousOne_IsNot()
     {
