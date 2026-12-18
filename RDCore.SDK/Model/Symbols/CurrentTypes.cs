@@ -58,19 +58,20 @@ public static class CurrentTypes
     /// <summary>
     /// The type <paramref name="declared"/> is as the composition has it now: a class as <see cref="Of(ISymbolResolver?, VBClassType)"/> has it, a
     /// user-defined type as <see cref="Of(ISymbolResolver?, VBUserDefinedType)"/> has it, and a type whose name, qualified by a library, did not resolve when
-    /// the declaration was read (<see cref="VBUnresolvedType"/>) resolved in that library now; <paramref name="declared"/> itself for any other type, and for
+    /// the declaration was read (<see cref="VBUnresolvedType"/>) as that library declares it; <paramref name="declared"/> itself for any other type, and for
     /// a name that still does not resolve.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// A library is read a class at a time, and a member that returns a class of its library that is not read yet is declared as the name of that class,
-    /// qualified by the library: <c>Cells</c> of a <c>Range</c> returns a <c>Range</c>, the class being read. The name is resolved where the member is used,
-    /// in the library that qualifies it, and binds to the library's own type: neither the project nor the module that uses the member can declare a type
-    /// that stands for it.
+    /// A member of a library that is declared as a class of the libraries read with it has the type of that class
+    /// (<see cref="Runtime.Libraries.LibrarySymbolReader"/>): there is nothing to resolve. A name is what a declaration has when the type it names was not
+    /// known where the declaration was read: a class of a library that was not read with it, or a descriptor's type that its reader could not resolve
+    /// (<see cref="Platform.Protocol.SymbolDescriptorReader"/>). A name qualified by a library is resolved in that library, and binds to the library's own
+    /// type: neither the project nor the module that uses the declaration can declare a type that stands for it.
     /// </para>
     /// <para>
-    /// A name the library does not qualify is a type that neither the library nor a library it depends on declares. It is not resolved: it stays a
-    /// <see cref="VBUnresolvedType"/>, a type not known, and what is accessed on it is late-bound, even where the project declares a class of that name.
+    /// A name that no library qualifies is not resolved: it stays a <see cref="VBUnresolvedType"/>, a type not known, and what is accessed on it is
+    /// late-bound, even where the project declares a class of that name.
     /// </para>
     /// </remarks>
     /// <param name="resolver">The resolver names are bound by, as the composition has it now; <see langword="null"/> when there is none.</param>

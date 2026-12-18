@@ -34,22 +34,17 @@ namespace RDCore.SDK.Runtime.Libraries;
 /// and a call to it is dispatched to whatever can reach the library.
 /// </para>
 /// <para>
-/// The types of a library name one another - a worksheet has ranges, and a range has a worksheet - so a class cannot always be read after every class it names.
-/// A class is read after those it names whenever it can be, and where two name each other the one that is read second names the first as a type that is
-/// resolved by its name when it is used (<see cref="VBUnresolvedType"/>), as a workspace's classes that name one another are.
+/// The types of a library name one another (a worksheet has ranges, and a range has a worksheet), so every type of every library is declared before any member
+/// is read. A member, a parameter or an event declared as a class of the libraries read has the type of that class, the one every declaration of the class has
+/// (<see cref="VBClassType.FromClassModule(VBClassModuleSymbol)"/>), whatever the order they are listed in. A name that none of them declares is a
+/// <see cref="VBUnresolvedType"/>.
 /// </para>
 /// <para>
 /// An object of a class is of the class's default interface (<see cref="ClassDescription.DefaultInterface"/>) and of each class its description names
 /// (<see cref="ClassDescription.Implements"/>): each is one of the class symbol's <see cref="VBClassModuleSymbol.ImplementedInterfaces"/>, the default
-/// interface first, and the class's type has the type of each among its <see cref="VBClassType.Supertypes"/>. They are given to the symbol when it is
-/// created, as its default interface is: the classes of a library are read after those of the libraries it depends on or names a class of, whatever the
-/// order of the list, and a class after the classes of its own library it names.
-/// </para>
-/// <para>
-/// Classes that name one another as classes their objects are as well cannot each be created after the other. The one created first is created again once
-/// the others are, with the classes it names, and until then a type that names it is resolved by its name when it is used (<see cref="VBUnresolvedType"/>).
-/// The class that closes such a cycle holds the symbols the others had before it was created, which lack it: a walk of the interfaces that starts at it
-/// reaches every class of the cycle all the same, since it is where the walk starts.
+/// interface first, and the class's type has the type of each among its <see cref="VBClassType.Supertypes"/>, whatever the order of the list.
+/// Where classes name one another so, a walk of the interfaces that starts at any of them reaches every other: the symbol that closes the cycle has no
+/// interfaces of its own, and is of a class the walk has been to.
 /// </para>
 /// <para>
 /// An application object (<see cref="ClassDescription.IsApplication"/>) is a class like any other, except the Visual Basic 6.0 library's (<c>VB.Global</c>,
@@ -76,8 +71,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
     /// Reads the symbols of libraries.
     /// </summary>
     /// <param name="libraries">
-    /// The libraries (<see cref="ReferencedLibraries.Libraries"/>), in the order the symbols are returned in. Each is read after those of the list it depends
-    /// on or names a class of (<see cref="ClassDescription.Implements"/>), wherever it is listed.
+    /// The libraries (<see cref="ReferencedLibraries.Libraries"/>), in the order the symbols are returned in.
     /// </param>
     /// <param name="priorities">
     /// The reference precedence of each library (<see cref="ReferencedLibraries.Priorities"/>), which every symbol that is a name of the project carries
@@ -85,181 +79,116 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
     /// </param>
     public ImmutableArray<Symbol> Read(IReadOnlyList<LibraryDescription> libraries, IReadOnlyDictionary<string, int>? priorities = null)
     {
-        var symbols = ImmutableArray.CreateBuilder<Symbol>();
         var enums = new Dictionary<(string Library, string Name), VBEnumType>(TypeKeyComparer.Instance);
         var classes = new Dictionary<(string Library, string Name), VBClassType>(TypeKeyComparer.Instance);
         var declared = libraries.ToDictionary(library => library.Name, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var library in libraries)
-        {
-            symbols.Add(Described(new VBProjectSymbol(workspaceRoot, library.Name).With(SymbolProperties.Library, library.Name), library.Description));
-
-            var owner = new VBStandardModuleSymbol(workspaceRoot, workspaceRoot, "_" + library.Name).With(SymbolProperties.Library, library.Name);
-            symbols.Add(owner);
-
-            foreach (var description in library.Enums)
-            {
-                var symbol = ReadEnum(library, description, owner.Uri);
-                enums[(library.Name, description.Name)] = (VBEnumType)symbol.ResolvedType;
-                symbols.Add(symbol);
-                symbols.AddRange(((VBEnumType)symbol.ResolvedType).Members.Select(member => member.With(SymbolProperties.Library, library.Name)));
-            }
-        }
-
-        // the classes and modules of each library, read in the order of their dependencies and returned in the order of the list.
-        var read = libraries.ToDictionary(library => library.Name, _ => ImmutableArray.CreateBuilder<Symbol>(), StringComparer.OrdinalIgnoreCase);
-        var implemented = new ImplementedClasses(libraries, classes, read);
-        var types = new TypeNames(declared, enums, classes, implemented, is64Bit);
-        foreach (var library in InDependencyOrder(libraries, declared))
-        {
-            var own = read[library.Name];
-            var reading = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var byName = library.Classes
-                .GroupBy(description => description.Name, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
-
-            // a class is read after the classes of the library it names, as types and as classes its objects are as well; a class that is being read already
-            // is a cycle, and names no type until it is used.
-            void ReadAfterDependencies(ClassDescription description)
-            {
-                if (classes.ContainsKey((library.Name, description.Name)) || !reading.Add(description.Name))
-                {
-                    return;
-                }
-
-                var namedClasses = ClassesNamedBy(description).Concat(ImplementedClasses.NamesOf(library, description)
-                    .Where(key => key.Library.Equals(library.Name, StringComparison.OrdinalIgnoreCase))
-                    .Select(key => key.Name));
-                foreach (var named in namedClasses.Where(name => byName.ContainsKey(name)))
-                {
-                    ReadAfterDependencies(byName[named]);
-                }
-
-                // the Visual Basic 6.0 library's application object is a module of the library: its members are names of the project, and it is not a type.
-                if (description.IsApplication && IsVisualBasic(library))
-                {
-                    var module = Described(new VBStandardModuleSymbol(workspaceRoot, new VBProjectSymbol(workspaceRoot, library.Name).Uri, description.Name)
-                        .With(SymbolProperties.Library, library.Name), description.Description);
-                    own.Add(module);
-                    own.AddRange(description.Members.Select(member => ReadMember(library, description.Name, member, module.Uri, types, ScopeKind.Module)));
-                    return;
-                }
-
-                var symbol = ReadClass(library, description, types);
-
-                // the class's default interface is a type name too (`As MSForms.IReturnBoolean`), with the class's members, and an object of the class is one.
-                if (description.DefaultInterface is { Length: > 0 } interfaceName && !byName.ContainsKey(interfaceName)
-                    && !classes.ContainsKey((library.Name, interfaceName)))
-                {
-                    var defaultInterface = InterfaceOf(library, symbol, interfaceName);
-                    classes[(library.Name, interfaceName)] = VBClassType.FromClassModule(defaultInterface);
-                    own.Add(defaultInterface);
-                    symbol = symbol with { ImplementedInterfaces = [defaultInterface] };
-                    implemented.Created((library.Name, interfaceName));
-                }
-
-                symbol = implemented.Give(library, description, symbol);
-                classes[(library.Name, description.Name)] = VBClassType.FromClassModule(symbol);
-                own.Add(symbol);
-                implemented.Created((library.Name, description.Name));
-            }
-
-            foreach (var description in library.Classes)
-            {
-                ReadAfterDependencies(description);
-            }
-
-            // a module of the library is a standard module of its project, read after the classes its procedures are declared as: the procedures and the
-            // constants are names of the project at the library's rank, and a procedure has no Me.
-            foreach (var description in library.Modules)
-            {
-                var module = Described(new VBStandardModuleSymbol(workspaceRoot, new VBProjectSymbol(workspaceRoot, library.Name).Uri, description.Name)
-                    .With(SymbolProperties.Library, library.Name), description.Description);
-                own.Add(module);
-                own.AddRange(description.Members.Select(member => ReadMember(library, description.Name, member, module.Uri, types, ScopeKind.Module)));
-                own.AddRange(description.Constants.Select(constant => ReadConstant(library, constant, module.Uri, types)).OfType<Symbol>());
-            }
-        }
-
-        foreach (var library in libraries)
-        {
-            symbols.AddRange(read[library.Name]);
-        }
 
         // what shadows what is read off the symbols that are names of the project - the library's project, its module of enumerations, the enumerations and their
         // constants, the classes, the library's modules and their procedures, and the Visual Basic 6.0 library's Global module and its members. The members of a class are reached through an object, and no
         // name of the project is one of them.
         var rankOf = priorities ?? libraries.Select((library, index) => (library.Name, Rank: index + 1)).ToDictionary(entry => entry.Name, entry => entry.Rank, StringComparer.OrdinalIgnoreCase);
-        return [.. symbols.Select(symbol => symbol.GetProperty(SymbolProperties.Library) is { } library && rankOf.TryGetValue(library, out var rank)
-            ? symbol.With(SymbolProperties.LibraryPriority, rank)
-            : symbol)];
-    }
+        T Ranked<T>(T symbol) where T : Symbol
+            => symbol.GetProperty(SymbolProperties.Library) is { } library && rankOf.TryGetValue(library, out var rank)
+                ? (T)symbol.With(SymbolProperties.LibraryPriority, rank)
+                : symbol;
 
-    // the libraries, each after those of the list it depends on or names a class of (ClassDescription.Implements), and in the order of the list otherwise.
-    // Where libraries depend on one another, the one listed first is read after those it depends on.
-    private static List<LibraryDescription> InDependencyOrder(IReadOnlyList<LibraryDescription> libraries, Dictionary<string, LibraryDescription> declared)
-    {
-        var order = new List<LibraryDescription>(libraries.Count);
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        void Visit(LibraryDescription library)
-        {
-            if (!visited.Add(library.Name))
-            {
-                return;
-            }
-
-            var dependencies = library.DependsOn.Select(dependency => dependency.Name)
-                .Concat(library.Classes.SelectMany(description => ImplementedClasses.NamesOf(library, description)).Select(key => key.Library));
-            foreach (var name in dependencies)
-            {
-                if (declared.TryGetValue(name, out var dependency))
-                {
-                    Visit(dependency);
-                }
-            }
-
-            order.Add(library);
-        }
-
+        // every type is declared before any member is read, so that a member names the type itself, whatever the order they are listed in.
+        var symbols = ImmutableArray.CreateBuilder<Symbol>();
         foreach (var library in libraries)
         {
-            Visit(library);
+            symbols.Add(Ranked(Described(new VBProjectSymbol(workspaceRoot, library.Name).With(SymbolProperties.Library, library.Name), library.Description)));
+
+            var owner = new VBStandardModuleSymbol(workspaceRoot, workspaceRoot, "_" + library.Name).With(SymbolProperties.Library, library.Name);
+            symbols.Add(Ranked(owner));
+
+            foreach (var description in library.Enums)
+            {
+                var symbol = ReadEnum(library, description, owner.Uri);
+                enums[(library.Name, description.Name)] = (VBEnumType)symbol.ResolvedType;
+                symbols.Add(Ranked(symbol));
+                symbols.AddRange(((VBEnumType)symbol.ResolvedType).Members.Select(member => Ranked(member.With(SymbolProperties.Library, library.Name))));
+            }
+
+            foreach (var description in library.Classes.Where(description => !IsApplicationModule(library, description)))
+            {
+                foreach (var name in new[] { description.Name, description.DefaultInterface }.OfType<string>())
+                {
+                    classes.TryAdd((library.Name, name), VBClassType.Declare(ClassSymbolOf(library, name)));
+                }
+            }
         }
 
-        return order;
+        var types = new TypeNames(declared, enums, classes, is64Bit);
+        var bodies = new ClassBodies();
+        foreach (var library in libraries)
+        {
+            var named = library.Classes.Select(description => description.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var description in library.Classes.Where(description => !IsApplicationModule(library, description) && !bodies.Contains((library.Name, description.Name))))
+            {
+                var symbol = Ranked(ReadClass(library, description, types));
+                var implemented = ClassBodies.NamesOf(library, description);
+
+                // the class's default interface is a type name too (`As MSForms.IReturnBoolean`), with the class's members, and an object of the class is one.
+                if (description.DefaultInterface is { Length: > 0 } name && !named.Contains(name) && !bodies.Contains((library.Name, name)))
+                {
+                    bodies.Add((library.Name, name), Ranked(InterfaceOf(library, symbol, name)), []);
+                    implemented = implemented.Prepend((library.Name, name));
+                }
+
+                bodies.Add((library.Name, description.Name), symbol, [.. implemented]);
+            }
+        }
+
+        // each class with the classes its objects are as well is what its type is of, and the symbol that is returned: one type for every declaration of it.
+        var read = bodies.Keys.ToLookup(key => key.Library, key => classes[key].Bind(bodies.SymbolOf(key)), StringComparer.OrdinalIgnoreCase);
+        foreach (var library in libraries)
+        {
+            symbols.AddRange(read[library.Name]);
+
+            // a module of the library is a standard module of its project: the procedures and the constants are names of the project at the library's rank, and a
+            // procedure has no Me. The Visual Basic 6.0 library's application object is one too, and it is not a type.
+            foreach (var description in library.Classes.Where(description => IsApplicationModule(library, description)))
+            {
+                symbols.AddRange(ReadModule(library, description.Name, description.Description, description.Members, [], types).Select(Ranked));
+            }
+
+            foreach (var description in library.Modules)
+            {
+                symbols.AddRange(ReadModule(library, description.Name, description.Description, description.Members, description.Constants, types).Select(Ranked));
+            }
+        }
+
+        return symbols.ToImmutable();
     }
 
-    // the classes an object of a class is as well (ClassDescription.Implements), given to the class's symbol when it is created: each is one of its
-    // implemented interfaces, after its default interface. A class named that is not created yet, but is a class of the libraries read, is one the class
-    // waits for: classes that name one another, or classes of libraries that depend on one another. The class is created again, with the classes it names,
-    // once every class it waits for is created, and until then a type that names it is resolved by its name when it is used.
-    private sealed class ImplementedClasses(
-        IReadOnlyList<LibraryDescription> libraries,
-        Dictionary<(string Library, string Name), VBClassType> classes,
-        Dictionary<string, ImmutableArray<Symbol>.Builder> read)
+    private IEnumerable<Symbol> ReadModule(
+        LibraryDescription library, string name, string? description, ImmutableArray<MemberDescription> members, ImmutableArray<ConstantDescription> constants,
+        TypeNames types)
     {
-        // what each library creates a class symbol of: its classes, except the Visual Basic 6.0 library's application object, and their default interfaces.
-        private readonly HashSet<(string Library, string Name)> _declared = new(
-            libraries.SelectMany(library => library.Classes
-                .Where(description => !(description.IsApplication && IsVisualBasic(library)))
-                .SelectMany(description => description.DefaultInterface is { Length: > 0 } interfaceName
-                    ? [(library.Name, description.Name), (library.Name, interfaceName)]
-                    : new[] { (library.Name, description.Name) })),
-            TypeKeyComparer.Instance);
+        var module = Described(new VBStandardModuleSymbol(workspaceRoot, new VBProjectSymbol(workspaceRoot, library.Name).Uri, name)
+            .With(SymbolProperties.Library, library.Name), description);
+        return [module, .. members.Select(member => ReadMember(library, name, member, module.Uri, types, ScopeKind.Module)),
+            .. constants.Select(constant => ReadConstant(library, constant, module.Uri, types)).OfType<Symbol>()];
+    }
 
-        private readonly List<Waiting> _waiting = [];
+    // the classes read, each with the classes an object of it is as well (ClassDescription.Implements, after its default interface), which are given to the
+    // class's symbol once all of them are read: each is one of its implemented interfaces.
+    private sealed class ClassBodies
+    {
+        private readonly Dictionary<(string Library, string Name), (VBClassModuleSymbol Symbol, ImmutableArray<(string Library, string Name)> Implemented)> _read
+            = new(TypeKeyComparer.Instance);
 
-        private sealed class Waiting(
-            (string Library, string Name) key,
-            VBClassModuleSymbol created,
-            (string Library, string Name)[] named,
-            HashSet<(string Library, string Name)> awaited)
+        private readonly Dictionary<(string Library, string Name), VBClassModuleSymbol> _given = new(TypeKeyComparer.Instance);
+
+        // in the order they were read in.
+        public List<(string Library, string Name)> Keys { get; } = [];
+
+        public bool Contains((string Library, string Name) key) => _read.ContainsKey(key);
+
+        public void Add((string Library, string Name) key, VBClassModuleSymbol symbol, ImmutableArray<(string Library, string Name)> implemented)
         {
-            public (string Library, string Name) Key { get; } = key;
-            public VBClassModuleSymbol Created { get; } = created;
-            public (string Library, string Name)[] Named { get; } = named;
-            public HashSet<(string Library, string Name)> Awaited { get; } = awaited;
+            _read.Add(key, (symbol, implemented));
+            Keys.Add(key);
         }
 
         // a qualified name is a class of the library it names, and one that is not is a class of this library; the class itself is left out.
@@ -269,105 +198,57 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
                 .Select(name => name.IndexOf('.') is var split and > 0 ? (name[..split], name[(split + 1)..]) : (library.Name, name))
                 .Where(key => !TypeKeyComparer.Instance.Equals(key, (library.Name, description.Name)));
 
-        public bool IsWaiting((string Library, string Name) key) => _waiting.Any(waiting => TypeKeyComparer.Instance.Equals(waiting.Key, key));
+        // the class with its interfaces, each with its own.
+        public VBClassModuleSymbol SymbolOf((string Library, string Name) key) => Give(key, new(TypeKeyComparer.Instance), out _);
 
-        public VBClassModuleSymbol Give(LibraryDescription library, ClassDescription description, VBClassModuleSymbol symbol)
+        // a class the walk has been to already closes a cycle of classes that name one another, and is there without its interfaces: a class whose
+        // interfaces lack some is not kept, and is made again by each walk that comes to it.
+        private VBClassModuleSymbol Give((string Library, string Name) key, HashSet<(string Library, string Name)> visited, out bool isWhole)
         {
-            var key = (library.Name, description.Name);
-            var named = NamesOf(library, description).ToArray();
-            if (named.Length == 0)
+            isWhole = true;
+            if (_given.TryGetValue(key, out var given))
             {
+                return given;
+            }
+
+            var (symbol, implemented) = _read[key];
+            if (implemented.IsEmpty || !visited.Add(key))
+            {
+                isWhole = implemented.IsEmpty;
                 return symbol;
             }
 
-            // a class named that is created already, and waits for others, has an earlier symbol of theirs, so this one waits for them too.
-            var awaited = new HashSet<(string Library, string Name)>(TypeKeyComparer.Instance);
-            foreach (var name in named)
+            // a name that names none of the classes read (an unknown class, or a class of a library that is not in the list) is left out, as a workspace
+            // class's Implements of a name that resolves to no class is; a class named twice is there once.
+            var interfaces = ImmutableArray.CreateBuilder<VBClassModuleSymbol>(implemented.Length);
+            foreach (var name in implemented.Where(_read.ContainsKey).Distinct(TypeKeyComparer.Instance))
             {
-                if (!classes.ContainsKey(name))
-                {
-                    if (_declared.Contains(name))
-                    {
-                        awaited.Add(name);
-                    }
-                }
-                else if (_waiting.FirstOrDefault(waiting => TypeKeyComparer.Instance.Equals(waiting.Key, name)) is { } other)
-                {
-                    awaited.UnionWith(other.Awaited);
-                }
+                interfaces.Add(Give(name, visited, out var isWholeInterface));
+                isWhole &= isWholeInterface;
             }
 
-            awaited.Remove(key);
-            if (awaited.Count > 0)
+            if (interfaces.Count > 0)
             {
-                _waiting.Add(new Waiting(key, symbol, named, awaited));
+                symbol = symbol with { ImplementedInterfaces = interfaces.ToImmutable() };
             }
 
-            return With(symbol, named);
-        }
-
-        // each class that waits for no other once this one is created is created again, in the order they were first created, so that one that names another
-        // that waited has the symbol it is created again as.
-        public void Created((string Library, string Name) created)
-        {
-            if (_waiting.Count == 0)
+            if (isWhole)
             {
-                return;
+                _given[key] = symbol;
             }
 
-            foreach (var waiting in _waiting)
-            {
-                waiting.Awaited.Remove(created);
-            }
-
-            var ready = _waiting.Where(waiting => waiting.Awaited.Count == 0).ToArray();
-            _waiting.RemoveAll(waiting => waiting.Awaited.Count == 0);
-            foreach (var waiting in ready)
-            {
-                var earlier = classes[waiting.Key].Symbol;
-                var again = With(waiting.Created, waiting.Named);
-                classes[waiting.Key] = VBClassType.FromClassModule(again);
-
-                var own = read[waiting.Key.Library];
-                for (var index = 0; index < own.Count; index++)
-                {
-                    if (ReferenceEquals(own[index], earlier))
-                    {
-                        own[index] = again;
-                        break;
-                    }
-                }
-            }
-        }
-
-        // a name that names none of the classes created (an unknown class, or a class of a library that is not in the list) is left out, as a workspace
-        // class's Implements of a name that resolves to no class is; a class named twice is there once.
-        private VBClassModuleSymbol With(VBClassModuleSymbol symbol, (string Library, string Name)[] named)
-        {
-            var seen = new HashSet<string>(StringComparer.Ordinal) { symbol.Uri.AbsoluteUri };
-            ImmutableArray<VBClassModuleSymbol> interfaces =
-            [
-                .. symbol.ImplementedInterfaces.Where(implemented => seen.Add(implemented.Uri.AbsoluteUri)),
-                .. named.Where(classes.ContainsKey).Select(name => classes[name].Symbol).Where(implemented => seen.Add(implemented.Uri.AbsoluteUri)),
-            ];
-            return interfaces.Length == symbol.ImplementedInterfaces.Length ? symbol : symbol with { ImplementedInterfaces = interfaces };
+            return symbol;
         }
     }
-
-    // the names, without the library, of the types of this library that a class declares its members and events as.
-    private static IEnumerable<string> ClassesNamedBy(ClassDescription description)
-        => description.Members.SelectMany(member => member.Parameters.Select(parameter => parameter.Type).Append(member.Type))
-            .Concat(description.Events.SelectMany(declaredEvent => declaredEvent.Parameters.Select(parameter => parameter.Type)))
-            .OfType<string>()
-            .Select(type => type.EndsWith("()", StringComparison.Ordinal) ? type[..^2] : type)
-            .Where(type => type.Length > 0 && !type.Contains('.'))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
 
     // the Visual Basic 6.0 library (VB6.OLB), known by its type library's GUID, whatever its version.
     private static readonly Guid VisualBasicLibraryGuid = new("FCFB3D2E-A0FA-1068-A738-08002B3371B5");
 
     private static bool IsVisualBasic(LibraryDescription library)
         => library.Origin?.Guid is { } guid && Guid.TryParse(guid, out var parsed) && parsed == VisualBasicLibraryGuid;
+
+    // the Visual Basic 6.0 library's application object (VB.Global) is a module of the library: its members are names of the project, and it is not a type.
+    private static bool IsApplicationModule(LibraryDescription library, ClassDescription description) => description.IsApplication && IsVisualBasic(library);
 
     private VBEnumMemberSymbol ReadEnum(LibraryDescription library, EnumDescription description, Uri ownerUri)
     {
@@ -393,12 +274,15 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
     private static T Described<T>(T symbol, string? description) where T : Symbol
         => description is { Length: > 0 } text ? (T)symbol.With(SymbolProperties.DocString, text) : symbol;
 
+    // a class belongs to the project of its library, and is identified as that project's: two libraries can declare a class of one name (Excel's Application
+    // and the editor's), and a symbol is known by its Uri alone, so they could not be told apart as the workspace's own are.
+    private VBClassModuleSymbol ClassSymbolOf(LibraryDescription library, string name)
+        => (VBClassModuleSymbol)new VBClassModuleSymbol(workspaceRoot, new VBProjectSymbol(workspaceRoot, library.Name).Uri, name)
+            .With(SymbolProperties.Library, library.Name);
+
     private VBClassModuleSymbol ReadClass(LibraryDescription library, ClassDescription description, TypeNames types)
     {
-        // a class belongs to the project of its library, and is identified as that project's: two libraries can declare a class of one name (Excel's Application
-        // and the editor's), and a symbol is known by its Uri alone, so they could not be told apart as the workspace's own are.
-        var symbol = (VBClassModuleSymbol)new VBClassModuleSymbol(workspaceRoot, new VBProjectSymbol(workspaceRoot, library.Name).Uri, description.Name)
-            .With(SymbolProperties.Library, library.Name)
+        var symbol = (VBClassModuleSymbol)ClassSymbolOf(library, description.Name)
             .With(SymbolProperties.Creatable, description.IsCreatable)
             // TODO RDC11028: should a host's document class (Workbook, Worksheet; recorded in Excel) be Unregistered?
             // a library's classes are the host's, and a host adds members to its objects that the library does not declare.
@@ -432,8 +316,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
     // the default interface of a class: no class of its own, and none that is created; its members are the class's, called on the object as the class's are.
     private VBClassModuleSymbol InterfaceOf(LibraryDescription library, VBClassModuleSymbol coclass, string name)
     {
-        var symbol = (VBClassModuleSymbol)new VBClassModuleSymbol(workspaceRoot, new VBProjectSymbol(workspaceRoot, library.Name).Uri, name)
-            .With(SymbolProperties.Library, library.Name)
+        var symbol = (VBClassModuleSymbol)ClassSymbolOf(library, name)
             .With(SymbolProperties.Creatable, false)
             .With(SymbolProperties.Extensible, true)
             .With(SymbolProperties.DefaultInterfaceOf, coclass.Name);
@@ -704,7 +587,6 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
         Dictionary<string, LibraryDescription> libraries,
         Dictionary<(string Library, string Name), VBEnumType> enums,
         Dictionary<(string Library, string Name), VBClassType> classes,
-        ImplementedClasses implemented,
         bool is64Bit)
     {
         public VBType Resolve(string name, LibraryDescription from)
@@ -742,16 +624,11 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
                 }
             }
 
-            // a class of this library that has not been read yet - or is being read, when two name each other - is named by the way the library names it.
-            return new VBUnresolvedType(libraries.ContainsKey(from.Name) && from.Classes.Any(candidate => candidate.Name.Equals(text, StringComparison.OrdinalIgnoreCase))
-                ? $"{from.Name}.{text}"
-                : text);
+            return new VBUnresolvedType(text);
         }
 
-        // a class that waits for the classes its objects are as well is created again once they are, so a type that names it now is resolved by its name.
         private VBType? Find(string library, string name)
             => enums.TryGetValue((library, name), out var enumType) ? enumType
-                : implemented.IsWaiting((library, name)) ? new VBUnresolvedType($"{library}.{name}")
                 : classes.TryGetValue((library, name), out var classType) ? classType
                 : null;
     }

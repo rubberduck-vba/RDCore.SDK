@@ -8,6 +8,7 @@ using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace RDCore.SDK.Model.Types.Complex;
 
@@ -17,6 +18,75 @@ namespace RDCore.SDK.Model.Types.Complex;
 public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTypeMemberSymbol> Members, bool IsHidden = false)
     : VBType(Symbol.Name, IsHidden), IVBMemberOwnerType
 {
+    // fields, not automatic properties, for Bind alone: it gives them to a type that members were declared as before its class was read.
+    private VBClassModuleSymbol _symbol = Symbol;
+    private ImmutableArray<VBTypeMemberSymbol> _members = Members;
+    private VBType[] _supertypes = [VBObjectType.TypeInfo];
+    private VBTypeMemberSymbol? _defaultMember;
+
+    /// <summary>
+    /// The class module the type is of.
+    /// </summary>
+    public VBClassModuleSymbol Symbol { get => _symbol; init => _symbol = value; }
+
+    /// <summary>
+    /// The members of the class's default interface, which a member access on an object of the class names (<strong>MS-VBAL §5.6.12</strong>).
+    /// </summary>
+    /// <remarks>
+    /// The type of a member, of one of its parameters or of its result can be this class, or one that leads back to it (<c>Range.Cells</c> returns a
+    /// <c>Range</c>). Code that follows these types keeps track of the classes it has visited.
+    /// </remarks>
+    public ImmutableArray<VBTypeMemberSymbol> Members { get => _members; init => _members = value; }
+
+    /// <summary>
+    /// The type of a class that is known only by its name and its library: members can be declared as it, the class's own among them, before
+    /// <see cref="Bind"/> makes it the type of the class.
+    /// </summary>
+    /// <param name="identity">A class module of the class's name and address, with no members.</param>
+    /// <returns>A type with no members, no default member and no supertype but <see cref="VBObjectType"/>.</returns>
+    internal static VBClassType Declare(VBClassModuleSymbol identity) => new(identity, []);
+
+    /// <summary>
+    /// Makes this the type of <paramref name="classModule"/>: it has what <see cref="FromClassModule(VBClassModuleSymbol)"/> gives the type of a class, and
+    /// is what that method returns for the class module.
+    /// </summary>
+    /// <remarks>
+    /// This is the one change ever made to a type. The caller is the reader that declared the type (<see cref="Declare"/>), which binds it once, before it
+    /// returns a symbol that holds it; nothing else has the type until then.
+    /// </remarks>
+    /// <param name="classModule">The class module, with its members and the interfaces it implements.</param>
+    /// <returns><paramref name="classModule"/>.</returns>
+    internal VBClassModuleSymbol Bind(VBClassModuleSymbol classModule)
+    {
+        var read = FromClassModule(classModule, [classModule.Uri.AbsoluteUri]);
+        (_symbol, _members, _supertypes, _defaultMember) = (classModule, read.Members, read.Supertypes, read.DefaultMember);
+        Built.AddOrUpdate(classModule, this);
+        return classModule;
+    }
+
+    /// <summary>
+    /// The hash code of the class's address: equal types are of one class.
+    /// </summary>
+    /// <remarks>
+    /// The default member is left out, because it can return the class itself (<c>Range.Item</c>), or a class whose own default member returns this one.
+    /// </remarks>
+    public override int GetHashCode() => Symbol.SemanticId.GetHashCode();
+
+    /// <summary>
+    /// Prints the type's name and its class's address for <see cref="object.ToString"/>.
+    /// </summary>
+    /// <remarks>
+    /// The members are left out, because one can be declared as the class itself.
+    /// </remarks>
+    /// <param name="builder">What the text is appended to.</param>
+    /// <returns><see langword="true"/>: something was printed.</returns>
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        base.PrintMembers(builder);
+        builder.Append(", Symbol = ").Append(Symbol.Uri);
+        return true;
+    }
+
     /// <summary>
     /// Builds the class's own default interface: its <c>Public</c>, implicitly-public, and
     /// <c>Friend</c> members, the surface visible to a member-access expression typed against this
@@ -92,15 +162,20 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// included too: see <see cref="FromClassModule(VBClassModuleSymbol)"/>). Left at the default
     /// <c>[VBObjectType.TypeInfo]</c> for a <see cref="VBClassType"/> built any other way than through
     /// <see cref="FromClassModule(VBClassModuleSymbol)"/>.
+    /// Nothing prevents two classes from implementing one another, so code that follows the supertypes of a supertype keeps track of the classes it has
+    /// visited.
     /// </remarks>
-    public VBType[] Supertypes { get; init; } = [VBObjectType.TypeInfo];
+    public VBType[] Supertypes { get => _supertypes; init => _supertypes = value; }
     /// <summary>
     /// The default member of the class, if any.
     /// </summary>
     /// <remarks>
     /// Controlled by the <c>VB_UserMemId</c> attribute or <c>@DefaultMember</c> annotation.
+    /// The type of the default member can be this class, or a class whose own default member leads back to it: DAO's <c>User</c> does through other
+    /// classes, and Excel's <c>Range.Item</c> returns a <c>Range</c>. Code that follows default members keeps track of the classes it has visited, and ends
+    /// when it comes back to one.
     /// </remarks>
-    public VBTypeMemberSymbol? DefaultMember { get; init; }
+    public VBTypeMemberSymbol? DefaultMember { get => _defaultMember; init => _defaultMember = value; }
 
     private readonly static Lazy<VBObjectValue> _defaultValue = new(() => VBObjectValue.Nothing, LazyThreadSafetyMode.PublicationOnly);
     public override VBObjectValue DefaultValue => _defaultValue.Value;
