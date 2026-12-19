@@ -16,6 +16,12 @@
   <data name="ProjectFix_Refused_AddReference" xml:space="preserve">
     <value>The project cannot reference '{0}': the platform has no description of that library.</value>
   </data>
+  <data name="ProjectFix_Refused_RemoveReference" xml:space="preserve">
+    <value>The project cannot drop its reference to '{0}': the project cannot do without it.</value>
+  </data>
+  <data name="ProjectFix_Refused_ReplaceReference" xml:space="preserve">
+    <value>The project cannot reference '{0}' in place of '{1}': the platform has no description of '{0}', or the project cannot do without '{1}'.</value>
+  </data>
   <data name="ProjectFix_Refused_Module" xml:space="preserve">
     <value>The project does not list '{0}', so what it says of the module cannot be changed.</value>
   </data>

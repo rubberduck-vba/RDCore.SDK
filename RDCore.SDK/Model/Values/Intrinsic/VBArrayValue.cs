@@ -38,7 +38,8 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <para>
 /// The elements of an array of a user-defined type are records of one <see cref="ValueBlock"/>, laid end to end in the same order. An element's cell holds a
 /// view of the block at the element's offsets (<see cref="VBUserDefinedTypeValue"/>), made as other cells are and kept, and a copy of the array
-/// (<see cref="DataCopy"/>) copies each record into the copy's block.
+/// (<see cref="DataCopy"/>) copies each record into the copy's block. A field of a fixed-width type of an element that has no cell is read and written in
+/// the block, with no cell made (<see cref="TryGetRecordField"/>): such an element is what the block holds at its offsets.
 /// </para>
 /// <para>
 /// An element of an array of <c>Variant</c>s that was let a number, a <c>Boolean</c> or a <c>Date</c> by <see cref="TryWriteVariantAt"/> is held in place,
@@ -121,7 +122,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// Each element is a copy in a cell of its own, deep through what a <c>Variant</c> element holds, and the copy is bound to no storage: it is
     /// whichever variable it is assigned to that gives it an address. Elements held as bytes (<see cref="ElementEncoding"/>) are a copy of the bytes, and
     /// of what is known of them, with no cell made. An element of an array of <c>Variant</c>s held in place (<see cref="TryReadVariantAt"/>) is held in
-    /// place in the copy.
+    /// place in the copy, and a record with no cell (<see cref="TryGetRecordField"/>) is a copy of its bytes in the copy's block.
     /// </remarks>
     public VBArrayValue DataCopy()
     {
@@ -133,6 +134,12 @@ public abstract record class VBArrayValue : VBTypedValue
             // a copy of the bytes, and of what is known of them: no cell is made of either array.
             copy._store.BlockFrom(_store.BlockOrNone);
             return copy;
+        }
+
+        // a record with no cell is the bytes of the block, and what is known of them (TryGetRecordField); one with a cell is copied from its cell below.
+        if (_store.Records is not null)
+        {
+            copy._store.BlockFrom(_store.BlockOrNone);
         }
 
         copy._store.VariantsFrom(_store, _length);
@@ -161,7 +168,8 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <para>
     /// Each element is written in its own cell, which a <c>ByRef</c> parameter given the element is bound to (MS-VBAL §5.3.1.11), so the parameter reads
     /// what the element holds after the assignment: an element of an object type or a <c>Variant</c> as much as one of a scalar type. An element that is
-    /// a record is let in place in its turn (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>).
+    /// a record is let in place in its turn (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>). The bytes of the records with no cell, and what is known of
+    /// them, are let those of <paramref name="source"/>'s block (<see cref="TryGetRecordField"/>).
     /// </para>
     /// <para>
     /// An element whose cell cannot be written, one never assigned, is given the cell of <paramref name="source"/>'s element instead: no <c>ByRef</c>
@@ -183,6 +191,12 @@ public abstract record class VBArrayValue : VBTypedValue
             // the bytes are written where they are, which each cell made of an element reads.
             LetBytesFrom(source, _length);
             return true;
+        }
+
+        // the bytes of the records with no cell are let those of source's block here (TryGetRecordField); a record with a cell is let in place below.
+        if (_store.Records is not null)
+        {
+            LetBytesFrom(source, _length);
         }
 
         if (AnyMade || source.AnyMade || _store.AnyVariant || source._store.AnyVariant)
@@ -219,14 +233,16 @@ public abstract record class VBArrayValue : VBTypedValue
     /// an element (MS-VBAL §5.3.1.11) reads the default.
     /// </summary>
     /// <remarks>
-    /// An element that is a record has each of its fields reset in its turn (<see cref="VBUserDefinedTypeValue.TryResetFieldAt"/>). An element never
-    /// assigned is left as it is, since it already holds the default.
+    /// An element that is a record with a cell has each of its fields reset in its turn (<see cref="VBUserDefinedTypeValue.TryResetFieldAt"/>). The bytes
+    /// of the records with no cell are the array's block's, which is cleared, and known (<see cref="TryGetRecordField"/>). Any other element never assigned
+    /// is left as it is, since it already holds the default.
     /// </remarks>
     public void ResetElements()
     {
+        // the bytes of a record with no cell are the block's: zero, and known (TryGetRecordField).
+        _store.BlockOrNone?.Clear(_store.PlacesOf(_length), _store.BytesOf(_length));
         if (_store.IsBytes)
         {
-            _store.BlockOrNone?.Clear(_length, _store.Width);
             return;
         }
 
@@ -311,16 +327,17 @@ public abstract record class VBArrayValue : VBTypedValue
         block.Written();
     }
 
-    // the first elements of this array let what those of source hold, both held as bytes of the same encoding: what source never wrote is zero, and known.
+    // the bytes of the first elements of this array, and what is known of them, let what those of source hold, both held as bytes of the same encoding or
+    // both records of the same shape: what source never wrote is zero, and known. The reference slots of a record are not let.
     private void LetBytesFrom(VBArrayValue source, int count)
     {
         if (source._store.BlockOrNone is { } from)
         {
-            _store.Block.LetFrom(from, count, _store.Width);
+            _store.Block.LetFrom(from, _store.PlacesOf(count), _store.BytesOf(count));
         }
         else
         {
-            _store.BlockOrNone?.Clear(count, _store.Width);
+            _store.BlockOrNone?.Clear(_store.PlacesOf(count), _store.BytesOf(count));
         }
     }
 
@@ -394,6 +411,48 @@ public abstract record class VBArrayValue : VBTypedValue
         block.Know(flatIndex, isKnown: true);
         block.Written();
         return true;
+    }
+
+    /// <summary>
+    /// The bytes of the field at <paramref name="place"/> of the record at a flat index of an array of records, held as bytes encoded as
+    /// <paramref name="encoding"/>, when the field can be read and written in them as a variable is: the record has no cell, and the field is known and
+    /// no cell was made of it. No cell is made of the record or of the field.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A field of an element is a variable of the element's record, written in place (<strong>MS-VBAL §2.1</strong>, <strong>§5.4.3.8</strong>), and the
+    /// record is in the array's block (<see cref="ValueBlock"/>): a caller that is given the field's bytes reads its payload in them, and lets the field a
+    /// payload of its type by writing them, little-endian, as <see cref="VBUserDefinedTypeValue.TryWriteBytesField"/> writes them, and with nothing else to
+    /// do, as <see cref="VBUserDefinedTypeValue.TryGetPlainField"/> says of a record's field. The record of an element with no cell is what the block holds at
+    /// the element's offsets: copying, letting, resetting and preserving the array copy and reset the block's bytes, and the cell made of the element later
+    /// is a view of them.
+    /// </para>
+    /// <para>
+    /// The answer holds until a cell is made of the record (<see cref="CellAt"/> and the others that read or give an element) or of the field, or the
+    /// elements are forgotten (<see cref="ForgetElements"/>); a caller asks again for each access. When the answer is <see langword="false"/>, the caller
+    /// reads and writes the field in the record the element's cell holds.
+    /// </para>
+    /// </remarks>
+    /// <param name="flatIndex">From 0 to <see cref="Length"/> minus 1, in the order <see cref="ElementAt"/> reads the elements.</param>
+    /// <param name="place">
+    /// The field's place in the element's record (<see cref="RecordShape.PlaceOf"/>): its position in declaration order for a field of the record itself.
+    /// </param>
+    /// <param name="encoding">How the field's value is encoded, which the caller expects.</param>
+    /// <param name="bytes">The field's bytes, as many as its encoding is wide (<see cref="RecordShape.WidthOf"/>); empty when the answer is
+    /// <see langword="false"/>.</param>
+    /// <returns><see langword="false"/> when the array is not one of records, there is no element at the index or no field at the place, the field is not
+    /// held as bytes encoded as <paramref name="encoding"/>, the element has a cell, the elements were forgotten, the field is not known, or a cell was made
+    /// of it; or when the records the elements start as are not of the shape of the array's type.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryGetRecordField(int flatIndex, int place, RecordFieldEncoding encoding, out Span<byte> bytes)
+    {
+        if ((uint)flatIndex < (uint)_length && MadeCell(flatIndex) is null)
+        {
+            return _store.TryGetRecordField(flatIndex, place, encoding, out bytes);
+        }
+
+        bytes = default;
+        return false;
     }
 
     /// <summary>
@@ -516,9 +575,9 @@ public abstract record class VBArrayValue : VBTypedValue
     /// </para>
     /// <para>
     /// Elements held as bytes are copied, with what is known of them, and no cell is made, and so are the values an array of <c>Variant</c>s holds in place
-    /// (<see cref="TryReadVariantAt"/>). Otherwise each cell made of a kept element becomes the cell of this array's element; when the elements of
-    /// <paramref name="source"/> that have no cell are not known, each kept element that holds its type's default value is given its cell, so that what is
-    /// not known of it is kept.
+    /// (<see cref="TryReadVariantAt"/>) and the bytes of the records with no cell (<see cref="TryGetRecordField"/>). Otherwise each cell made of a kept
+    /// element becomes the cell of this array's element; when the elements of <paramref name="source"/> that have no cell are not known, each kept element
+    /// that holds its type's default value is given its cell, so that what is not known of it is kept.
     /// </para>
     /// </remarks>
     /// <param name="source">The array the <c>ReDim Preserve</c> resizes.</param>
@@ -541,6 +600,12 @@ public abstract record class VBArrayValue : VBTypedValue
         }
 
         _store.VariantsFrom(source._store, kept);
+
+        // a kept record with no cell is the bytes of the block (TryGetRecordField); one with a cell keeps it below.
+        if (_store.Records is not null)
+        {
+            LetBytesFrom(source, kept);
+        }
 
         if (!source.AnyMade && !source._store.Unmade.IsForgotten)
         {
@@ -841,8 +906,9 @@ public abstract record class VBArrayValue : VBTypedValue
     /// An element is given its cell the first time it is read, written or given to a caller (the indexer, <see cref="ElementAt"/>, <see cref="CellAt"/>,
     /// <see cref="GetElementHandle"/>, <see cref="TryLetElementAt"/>, <see cref="TrySetElementAt"/>), and keeps it. An element without a cell holds the
     /// default value of <see cref="ItemType"/>, or a number, a <c>Boolean</c> or a <c>Date</c> in an array of <c>Variant</c>s
-    /// (<see cref="TryReadVariantAt"/>). It holds no object, and nothing is bound to it: a caller that looks for the objects the elements hold, or for what
-    /// is bound to them, walks these instead and makes no cell for the others.
+    /// (<see cref="TryReadVariantAt"/>). In an array of records it holds the record that the array's block holds at the element's offsets, whose fields of
+    /// fixed-width types may have been written in place (<see cref="TryGetRecordField"/>). It holds no object, and nothing is bound to it: a caller that
+    /// looks for the objects the elements hold, or for what is bound to them, walks these instead and makes no cell for the others.
     /// </para>
     /// <para>
     /// An element held as bytes (<see cref="ElementEncoding"/>) keeps no cell, so none is yielded for it: it holds what its bytes hold
@@ -1083,6 +1149,27 @@ public abstract record class VBArrayValue : VBTypedValue
 
         public ValueBlock? BlockOrNone => _block;
 
+        // how many places, and how many bytes, the first count elements take in the block: none of an element held in a cell.
+        public int PlacesOf(int count) => Records is { } shape ? count * shape.PlaceCount : IsBytes ? count : 0;
+
+        public int BytesOf(int count) => Records is { } shape ? count * shape.ByteSize : count * Width;
+
+        // the bytes of a plain field of the record at index, which has no cell (VBArrayValue.TryGetRecordField): the record each element starts as is of the
+        // block's shape (RecordAt), the elements with no cell are known, and the field is known and nothing was made of it.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool TryGetRecordField(int index, int place, RecordFieldEncoding encoding, out Span<byte> bytes)
+        {
+            if (_making is RecordStart start && !Unmade.IsForgotten && start.IsInBlock(elementDefault)
+                && start.Shape.IsBytesAt(place, encoding, out var offset) && Block is var block && block.IsPlain(index * start.Shape.PlaceCount + place))
+            {
+                bytes = block.Bytes.AsSpan(index * start.Shape.ByteSize + offset, RecordShape.WidthOf(encoding));
+                return true;
+            }
+
+            bytes = default;
+            return false;
+        }
+
         // the Variants held in place, by flat index, made on the first write of one: an element with no type is held in its cell, or holds the default where
         // it has none. An element never has both a cell and a value here.
         public VariantElement[]? Variants { get; private set; }
@@ -1285,6 +1372,9 @@ public abstract record class VBArrayValue : VBTypedValue
 
             return _start;
         }
+
+        // whether an element is a view of the block, its fields there before its cell is made: unless it starts as a record of another shape (RecordAt).
+        public bool IsInBlock(Func<VBTypedValue>? elementDefault) => StartOf(elementDefault) is not { } start || ReferenceEquals(start.Shape, Shape);
     }
 
     // what is known of the elements whose cells are not made, all of which hold the same default value: each is known, or each is forgotten as

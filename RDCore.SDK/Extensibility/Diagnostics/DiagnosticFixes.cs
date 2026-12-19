@@ -48,6 +48,19 @@ public sealed record class DiagnosticFixes
     public ProjectFix? Project { get; init; }
 
     /// <summary>
+    /// The other changes of the project that fix the finding, best first, which the language server offers as quick fixes of their own after
+    /// <see cref="Project"/>: a finding that has two ways to change the project, such as a reference that cannot be loaded, which is replaced by a library of
+    /// a near name or dropped. Empty when there are none.
+    /// </summary>
+    /// <remarks>
+    /// The project fixes are <see cref="Project"/>, when there is one, then these in their order. The first of them is the one a client may apply without
+    /// showing it (<strong>LSP 3.17</strong> <c>CodeAction.isPreferred</c>), unless it changes what the code does (<see cref="ProjectFix.ChangesBehavior"/>);
+    /// no other one is.
+    /// </remarks>
+    [JsonProperty("projectAlternatives")]
+    public IReadOnlyList<ProjectFix> ProjectAlternatives { get; init; } = [];
+
+    /// <summary>
     /// The fix is to add an item to the list of a setting, such as a name the analyzer is to allow; <see langword="null"/> when it is not.
     /// </summary>
     [JsonProperty("setting", NullValueHandling = NullValueHandling.Ignore)]
@@ -60,7 +73,7 @@ public sealed record class DiagnosticFixes
     public static DiagnosticFixes? Of(Diagnostic diagnostic)
     {
         if (diagnostic.Data is not JObject data || (data["rename"] is not JObject && data["edits"] is not JArray && data["refactoring"] is not JObject
-            && data["project"] is not JObject && data["setting"] is not JObject))
+            && data["project"] is not JObject && data["projectAlternatives"] is not JArray && data["setting"] is not JObject))
         {
             return null;
         }
@@ -95,6 +108,11 @@ public sealed record class DiagnosticFixes
     /// Whether <see cref="Edits"/> is written in the <c>data</c>: not when it is empty.
     /// </summary>
     public bool ShouldSerializeEdits() => Edits.Count > 0;
+
+    /// <summary>
+    /// Whether <see cref="ProjectAlternatives"/> is written in the <c>data</c>: not when it is empty.
+    /// </summary>
+    public bool ShouldSerializeProjectAlternatives() => ProjectAlternatives.Count > 0;
 
     /// <summary>
     /// The edits that fix every diagnostic of a code in one document at once, as a fix of the whole document makes them: of each diagnostic, in the order of

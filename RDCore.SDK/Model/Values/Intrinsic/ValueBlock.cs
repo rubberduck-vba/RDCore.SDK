@@ -131,18 +131,18 @@ public sealed class ValueBlock
 
     internal void Keep(int place, object made) => (_made ??= new object?[_placeCount])[place] = made;
 
-    // a block of an array's elements that holds what this one holds, and knows what it knows; nothing made of it.
+    // a block of an array's elements that holds the bytes this one holds, and knows what it knows; its slots empty, and nothing made of it.
     internal ValueBlock Copy()
     {
-        var copy = new ValueBlock(Shape, [.. Bytes], Slots.Length == 0 ? [] : [.. Slots], _placeCount);
+        var copy = new ValueBlock(Shape, [.. Bytes], Slots.Length == 0 ? [] : new VBTypedValue[Slots.Length], _placeCount);
         copy._forgotten = _forgotten is null ? null : [.. _forgotten];
         return copy;
     }
 
-    // the first places of an array's block, and their bytes, let what those of another hold: each cell reads its element again.
-    internal void LetFrom(ValueBlock source, int places, int width)
+    // the first places of an array's block, and their first bytes, let what those of another hold: each cell reads its element again.
+    internal void LetFrom(ValueBlock source, int places, int bytes)
     {
-        source.Bytes.AsSpan(0, places * width).CopyTo(Bytes);
+        source.Bytes.AsSpan(0, bytes).CopyTo(Bytes);
         for (var place = 0; place < places; place++)
         {
             Know(place, source.IsKnown(place));
@@ -163,10 +163,10 @@ public sealed class ValueBlock
         Written();
     }
 
-    // the first places of an array's block zero, and known: each cell reads its default again.
-    internal void Clear(int places, int width)
+    // the first places of an array's block, and its first bytes, zero and known: each cell reads its default again.
+    internal void Clear(int places, int bytes)
     {
-        Array.Clear(Bytes, 0, places * width);
+        Array.Clear(Bytes, 0, bytes);
         if (_forgotten is not null)
         {
             Array.Clear(_forgotten, 0, places);

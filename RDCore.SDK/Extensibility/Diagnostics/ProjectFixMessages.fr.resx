@@ -15,6 +15,12 @@
   <data name="ProjectFix_Refused_AddReference" xml:space="preserve">
     <value>Le projet ne peut pas référencer « {0} » : la plateforme n'a pas de description de cette bibliothèque.</value>
   </data>
+  <data name="ProjectFix_Refused_RemoveReference" xml:space="preserve">
+    <value>Le projet ne peut pas abandonner sa référence à « {0} » : il ne peut pas s'en passer.</value>
+  </data>
+  <data name="ProjectFix_Refused_ReplaceReference" xml:space="preserve">
+    <value>Le projet ne peut pas référencer « {0} » à la place de « {1} » : la plateforme n'a pas de description de « {0} », ou le projet ne peut pas se passer de « {1} ».</value>
+  </data>
   <data name="ProjectFix_Refused_Module" xml:space="preserve">
     <value>Le projet ne liste pas « {0} » : ce qu'il dit du module ne peut pas être modifié.</value>
   </data>
