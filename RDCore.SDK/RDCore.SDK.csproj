@@ -8,6 +8,8 @@
     <AssemblyTitle>RDCore SDK</AssemblyTitle>
     <Description>The RDCore language model and the plumbing every process and extension of the platform shares.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- the cells and the address space over native memory read and write it through pointers (NativeSlotCell, ProcessAddressSpace). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- the documentation file is what the API site is generated from; a public member without an xmldoc (CS1591) is not reported. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
