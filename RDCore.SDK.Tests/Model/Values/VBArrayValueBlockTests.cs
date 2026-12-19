@@ -115,6 +115,23 @@ public sealed class VBArrayValueBlockTests
         Assert.AreEqual(8, other.Value.BoxedValue);
     }
 
+    // the copy an assignment makes holds its elements as the array does: two cells of one of its elements are one variable too.
+    [TestMethod]
+    public void TwoCellsOfOneElementOfACopy_EachReadEveryWriteOfIt()
+    {
+        var array = NewLongs(9);
+        Assert.IsTrue(array.TryWriteElementAt(3, RecordFieldEncoding.Int32, 4, 0), "the premise: the array's elements are in a block, which the copy copies");
+        var copy = array.DataCopy();
+        var held = copy.CellAt(3)!;
+        var other = (IKnowledgeBinding)copy.GetElementHandle(3)!;
+        Assert.AreEqual(4, held.Value.BoxedValue, "the premise: the held cell has read the element");
+
+        other.Store(new VBLongValue(5).RuntimeValue, isKnown: true);
+
+        Assert.AreEqual(5, held.Value.BoxedValue);
+        Assert.AreEqual(4, Read(array, 3), "the array copied is not written");
+    }
+
     [TestMethod]
     public void ACellOfAnElement_IsToldByItsArray_AndNotByACopyOrAnotherArray()
     {

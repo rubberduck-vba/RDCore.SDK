@@ -75,7 +75,7 @@ public sealed class ValueBlock
 
     // whether the block holds the elements of an array of a fixed-width intrinsic type, which keep no cell: a write through a cell of one is counted
     // (Version), so that every other cell of it reads the write. The block of an array of records has no Shape either, and its fields keep their cells.
-    internal bool HoldsElements { get; }
+    internal bool HoldsElements { get; private init; }
 
     /// <summary>
     /// The bytes of the record's bytes fields, or of the array's elements, little-endian, each at its offset.
@@ -131,10 +131,14 @@ public sealed class ValueBlock
 
     internal void Keep(int place, object made) => (_made ??= new object?[_placeCount])[place] = made;
 
-    // a block of an array's elements that holds the bytes this one holds, and knows what it knows; its slots empty, and nothing made of it.
+    // a block of an array's elements that holds the bytes this one holds, and knows what it knows; its slots empty, and nothing made of it. It holds
+    // elements that keep no cell when this one does.
     internal ValueBlock Copy()
     {
-        var copy = new ValueBlock(Shape, [.. Bytes], Slots.Length == 0 ? [] : new VBTypedValue[Slots.Length], _placeCount);
+        var copy = new ValueBlock(Shape, [.. Bytes], Slots.Length == 0 ? [] : new VBTypedValue[Slots.Length], _placeCount)
+        {
+            HoldsElements = HoldsElements,
+        };
         copy._forgotten = _forgotten is null ? null : [.. _forgotten];
         return copy;
     }
