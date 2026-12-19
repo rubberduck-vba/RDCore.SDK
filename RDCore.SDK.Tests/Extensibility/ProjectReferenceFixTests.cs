@@ -107,6 +107,44 @@ public sealed class ProjectReferenceFixTests
         Assert.AreSame(already, changed!.ProjectInfo.References.Single());
     }
 
+    // a name is one reference of a project: the entries of the replaced name become one, where the first was; any other entry stays as it is.
+    [TestMethod]
+    [DataRow("Scriptng", "Scriptng", "Scripting", DisplayName = "once")]
+    [DataRow("Scriptng", "Scriptng|Scriptng", "Scripting", DisplayName = "twice")]
+    [DataRow("Scriptng", "Scriptng|Scriptng|Scriptng", "Scripting", DisplayName = "three times")]
+    [DataRow("Scriptng", "Scriptng|SCRIPTNG", "Scripting", DisplayName = "twice, another case")]
+    [DataRow("SCRIPTNG", "MSComCtl|Scriptng|Excel|Scriptng", "MSComCtl|Scripting|Excel", DisplayName = "twice, apart")]
+    [DataRow("Scriptng", "Scriptng|MSComCtl|SCRIPTNG|Excel|scriptng", "Scripting|MSComCtl|Excel", DisplayName = "three times, apart, in cases")]
+    [DataRow("Scriptng", "Excel|Scriptng|Excel", "Excel|Scripting|Excel", DisplayName = "once, between a name listed twice")]
+    [DataRow("scripting", "scripting|scripting", "Scripting", DisplayName = "case only, twice")]
+    [DataRow("scripting", "scripting|Excel|SCRIPTING", "Scripting|Excel", DisplayName = "case only, apart")]
+    [DataRow("Scriptng", "Scriptng|Scripting|Scriptng", "Scripting", DisplayName = "twice around the library listed already")]
+    [DataRow("Scriptng", "Scripting|Excel|Scriptng|Scriptng", "Scripting|Excel", DisplayName = "twice after the library listed already")]
+    public void AReferenceListedMoreThanOnce_IsReplacedByTheLibraryOnce_WhereTheFirstEntryWas(string replaced, string listed, string expected)
+    {
+        var references = listed.Split('|').Select(name => name == "MSComCtl" ? Mscomctl : new RDCoreReference { Name = name });
+
+        var changed = Apply(ProjectChange.ReplaceReference(replaced, "Scripting"), Project([.. references]), out var refused);
+
+        Assert.IsNull(refused);
+        CollectionAssert.AreEqual(expected.Split('|'), NamesOf(changed!));
+    }
+
+    [TestMethod]
+    public void AReferenceListedTwiceWithDifferentMembers_IsReplacedByTheOneOfTheDescription()
+    {
+        var pinned = new RDCoreReference { Name = "Scriptng", Guid = Guid.NewGuid(), Major = 7, Minor = 7 };
+
+        var changed = Apply(ProjectChange.ReplaceReference("scriptng", "Scripting"), Project(Mscomctl, new RDCoreReference { Name = "scriptng" }, pinned), out var refused);
+
+        Assert.IsNull(refused);
+        CollectionAssert.AreEqual(new[] { "MSComCtl", "Scripting" }, NamesOf(changed!));
+        var scripting = changed!.ProjectInfo.References[1];
+        Assert.AreEqual(Guid.Parse(ScriptingGuid), scripting.Guid);
+        Assert.AreEqual(1, scripting.Major);
+        Assert.AreEqual(0, scripting.Minor);
+    }
+
     [TestMethod]
     public void AReferenceReplacedByALibraryNoDescriptionDescribes_IsKept_AndTheChangeIsRefused()
     {
