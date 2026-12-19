@@ -208,8 +208,9 @@ public sealed record class ProgramEntryPointResolution
     public ProgramEntryPointRefusal? Refusal { get; init; }
 
     /// <summary>
-    /// Each entry point that answers to the name, its module and its procedure, in the order the modules were given, when more than one does
-    /// (<see cref="ProgramEntryPointRefusal.Ambiguous"/>); empty otherwise.
+    /// Each entry point that answers to the name, as a <see cref="ProgramEntryPointCandidate"/> of its module and its procedure, in the order the modules
+    /// were given, when more than one does (<see cref="ProgramEntryPointRefusal.Ambiguous"/>); empty otherwise. A module's script and a procedure of the
+    /// same module are two candidates, told apart by <see cref="ProgramEntryPointCandidate.IsScript"/>.
     /// </summary>
     public IReadOnlyList<ProgramEntryPointCandidate> Candidates { get; init; } = [];
 
@@ -231,8 +232,8 @@ public sealed record class ProgramEntryPointResolution
 public sealed record class ProgramEntryPointCandidate(VBModuleSymbol Module, VBTypeMemberSymbol Procedure)
 {
     /// <summary>
-    /// Whether the entry point is the module's script, its code outside its procedures (<see cref="ProgramEntryPoint.ScriptName"/>), and not a procedure
-    /// it declares: a script is named <c>Module.(Script)</c>, a procedure <c>Module.Procedure</c>.
+    /// Whether the entry point is the module's script (<see cref="ProgramEntryPoint.ScriptName"/>), the code of the module outside its procedures.
+    /// <see langword="false"/> for a procedure the module declares.
     /// </summary>
     public bool IsScript => string.Equals(Procedure.Name, ProgramEntryPoint.ScriptName, StringComparison.Ordinal);
 
