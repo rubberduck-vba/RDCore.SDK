@@ -4,11 +4,18 @@
 /// Represents an address in program/session memory.
 /// </summary>
 /// <remarks>
-/// An address is 64 bits wide, so that it holds an address of the process's own memory on every platform as well as one of a session's memory space. An
-/// <see cref="int"/> converts to it implicitly where a constructor or an offset takes a <see cref="long"/>; nothing converts it back to an
-/// <see cref="int"/> implicitly.
+/// <para>
+/// An address is a 64-bit integer, the same pointer-sized width as a <c>LongPtr</c> in a 64-bit session, whatever the width of <c>LongPtr</c> in the
+/// session that holds it. It is wide enough for an address of the process's own memory on every platform as well as for one of a session's memory space.
+/// Offsets and distances between addresses are counted in bytes.
+/// </para>
+/// <para>
+/// <see cref="Value"/> is a <see cref="long"/>. An <see cref="int"/> widens to a <see cref="long"/> where the constructor or an offset operator takes one,
+/// and nothing converts an address, or its <see cref="Value"/>, back to an <see cref="int"/>: code that needs an <see cref="int"/>, such as the offset
+/// of an address inside one allocation, casts it where it knows the value fits.
+/// </para>
 /// </remarks>
-/// <param name="Value">The address value.</param>
+/// <param name="Value">The address as a signed 64-bit integer: the position of a byte in the memory the address belongs to.</param>
 public record struct MemoryAddress(long Value)
 {
     /// <summary>
