@@ -127,7 +127,7 @@ public record class VBUserDefinedTypeValue : VBTypedValue
         }
         else
         {
-            element.CopyKnowledgeAndSlots(shape, start, element._slot, element._place, start._slot, start._place);
+            CopyKnowledgeAndSlots(shape, block, element._slot, element._place, start._block, start._slot, start._place);
         }
 
         return element;
@@ -475,7 +475,7 @@ public record class VBUserDefinedTypeValue : VBTypedValue
             case RecordFieldKind.Nested:
                 return value is VBUserDefinedTypeValue record && ((VBUserDefinedTypeValue)Stored(index)).TryLetRecord(record);
             default:
-                LetSlot(_slot + field.Slot, value);
+                LetSlot(_block, _slot + field.Slot, value);
                 return true;
         }
     }
@@ -496,9 +496,9 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     }
 
     // a reference field let value: written in its cell, element by element, or replaced, as TryLetFieldAt says.
-    private void LetSlot(int slot, VBTypedValue value)
+    private static void LetSlot(ValueBlock block, int slot, VBTypedValue value)
     {
-        switch (_block.Slots[slot])
+        switch (block.Slots[slot])
         {
             case { Handle: IKnowledgeBinding cell } held when IsWrittenInItsCell(held, value):
                 cell.Store(value.RuntimeValue, isKnown: !value.IsIndeterminate);
@@ -506,7 +506,7 @@ public record class VBUserDefinedTypeValue : VBTypedValue
             case VBFixedSizeArrayValue elements when value is VBFixedSizeArrayValue { IsIndeterminate: false } array && elements.TryLetFrom(array):
                 break;
             default:
-                _block.Slots[slot] = value;
+                block.Slots[slot] = value;
                 break;
         }
     }
@@ -566,7 +566,7 @@ public record class VBUserDefinedTypeValue : VBTypedValue
             var field = _shape.Fields[index];
             if (field.Kind == RecordFieldKind.Reference)
             {
-                LetSlotFrom(_slot + field.Slot, source.Stored(index));
+                LetSlotFrom(_block, _slot + field.Slot, source.Stored(index));
             }
             else
             {
@@ -577,29 +577,71 @@ public record class VBUserDefinedTypeValue : VBTypedValue
         return true;
     }
 
-    // the bytes of source over this record's, and whether each is known; then each reference field of source let into this record's.
-    private void CopyFrom(VBUserDefinedTypeValue source)
+    /// <summary>
+    /// Let-assigns the record of the element at <paramref name="flatIndex"/> of <paramref name="source"/>, an array of records of this record's type, to this
+    /// record in place (<strong>MS-VBAL §5.4.3.8</strong>), as <see cref="TryLetFrom"/> lets a record: a copy of the element's record
+    /// (<strong>MS-VBAL §5.5.1.2.8</strong>), written where this record is. No cell is made of the element when none is needed.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The element's bytes are copied over this record's at once, with whether each is known, and each of its reference fields is let into this record's as
+    /// <see cref="TryLetFrom"/> lets it, a copy that shares no cell with the element. An element that has no cell (<see cref="VBArrayValue.MadeCells"/>) is
+    /// read where the array's block holds it, as its cell would read it once made: no cell is made of an element of a record of bytes alone, which is all of
+    /// it there. An element that has a cell is read where the record its cell holds is, which is a view of the same block.
+    /// </para>
+    /// <para>
+    /// When the answer is <see langword="false"/>, nothing is written, and the caller lets the record its cell holds (<see cref="VBArrayValue.CellAt"/>).
+    /// </para>
+    /// </remarks>
+    /// <param name="source">The array of records the element is in.</param>
+    /// <param name="flatIndex">From 0 to <see cref="VBArrayValue.Length"/> minus 1, in the order <see cref="VBArrayValue.ElementAt"/> reads the
+    /// elements.</param>
+    /// <returns><see langword="false"/> when <paramref name="source"/> is not known or is not an array of records of this record's <see cref="Shape"/>, there
+    /// is no element at <paramref name="flatIndex"/>, or the element is not known: the elements with no cell were forgotten
+    /// (<see cref="VBArrayValue.ForgetElements"/>), or its cell or the record it holds is not known.</returns>
+    public bool TryLetFromElement(VBArrayValue source, int flatIndex)
     {
-        source._block.Bytes.AsSpan(source._offset, _shape.ByteSize).CopyTo(_block.Bytes.AsSpan(_offset, _shape.ByteSize));
-        _block.Written();
-        CopyKnowledgeAndSlots(_shape, source, _slot, _place, source._slot, source._place);
+        if (!source.TryLocateRecord(flatIndex, _shape, written: false, out var from))
+        {
+            return false;
+        }
+
+        Copy(_shape, Location, from);
+        return true;
     }
 
-    private void CopyKnowledgeAndSlots(RecordShape shape, VBUserDefinedTypeValue source, int slot, int place, int sourceSlot, int sourcePlace)
+    // the bytes of source over this record's, and whether each is known; then each reference field of source let into this record's.
+    private void CopyFrom(VBUserDefinedTypeValue source)
+        => Copy(_shape, Location, source.Location);
+
+    // where this record is in its block.
+    internal RecordLocation Location => new(_block, _offset, _slot, _place);
+
+    // the record of shape at from copied over the one at to, as a record let one of its type (MS-VBAL §5.5.1.2.8): its bytes at once, and whether each is
+    // known; then each reference field let a copy of the source's (LetSlotFrom). Either is a record, a record it nests, or an element of an array of records
+    // in the array's block: a cell made of the element is a view of the same block, and reads the copy.
+    internal static void Copy(RecordShape shape, RecordLocation to, RecordLocation from)
+    {
+        from.Block.Bytes.AsSpan(from.Offset, shape.ByteSize).CopyTo(to.Block.Bytes.AsSpan(to.Offset, shape.ByteSize));
+        to.Block.Written();
+        CopyKnowledgeAndSlots(shape, to.Block, to.Slot, to.Place, from.Block, from.Slot, from.Place);
+    }
+
+    private static void CopyKnowledgeAndSlots(RecordShape shape, ValueBlock block, int slot, int place, ValueBlock source, int sourceSlot, int sourcePlace)
     {
         foreach (var field in shape.Fields)
         {
             switch (field.Kind)
             {
                 case RecordFieldKind.Bytes:
-                    _block.Know(place + field.Place, source._block.IsKnown(sourcePlace + field.Place));
+                    block.Know(place + field.Place, source.IsKnown(sourcePlace + field.Place));
                     break;
                 case RecordFieldKind.Nested:
-                    CopyKnowledgeAndSlots(field.Nested!, source, slot + field.Slot, place + field.NestedPlace, sourceSlot + field.Slot,
+                    CopyKnowledgeAndSlots(field.Nested!, block, slot + field.Slot, place + field.NestedPlace, source, sourceSlot + field.Slot,
                         sourcePlace + field.NestedPlace);
                     break;
                 default:
-                    LetSlotFrom(slot + field.Slot, source._block.Slots[sourceSlot + field.Slot]);
+                    LetSlotFrom(block, slot + field.Slot, source.Slots[sourceSlot + field.Slot]);
                     break;
             }
         }
@@ -607,19 +649,19 @@ public record class VBUserDefinedTypeValue : VBTypedValue
 
     // a reference field let the value of another record's field: written in its cell when it is written there, or given a copy of it, which shares no cell
     // with the other record. A slot of a block just made holds nothing yet, and is given the copy.
-    private void LetSlotFrom(int slot, VBTypedValue source)
+    private static void LetSlotFrom(ValueBlock block, int slot, VBTypedValue source)
     {
-        if (_block.Slots[slot] is { Handle: IKnowledgeBinding cell } held && IsWrittenInItsCell(held, source))
+        if (block.Slots[slot] is { Handle: IKnowledgeBinding cell } held && IsWrittenInItsCell(held, source))
         {
             cell.Store(source.RuntimeValue, isKnown: !source.IsIndeterminate);
         }
-        else if (_block.Slots[slot] is null)
+        else if (block.Slots[slot] is null)
         {
-            _block.Slots[slot] = CopyOf(source);
+            block.Slots[slot] = CopyOf(source);
         }
         else
         {
-            LetSlot(slot, CopyOf(source));
+            LetSlot(block, slot, CopyOf(source));
         }
     }
 
@@ -777,3 +819,6 @@ public record class VBUserDefinedTypeValue : VBTypedValue
         var other => other,
     };
 }
+
+// where a record is: the block that holds it, and where its bytes, its reference slots and its places start in the block.
+internal readonly record struct RecordLocation(ValueBlock Block, int Offset, int Slot, int Place);
