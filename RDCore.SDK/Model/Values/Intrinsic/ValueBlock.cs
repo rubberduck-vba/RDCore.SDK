@@ -33,6 +33,9 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// </remarks>
 public sealed class ValueBlock
 {
+    // whether the blocks made in the current flow of execution hold their bytes on the pinned object heap (PinsNewBlocks).
+    private static readonly AsyncLocal<bool> s_pinsNewBlocks = new();
+
     private readonly int _placeCount;
     private object?[]? _made;
     private bool[]? _forgotten;
@@ -42,31 +45,72 @@ public sealed class ValueBlock
     /// </summary>
     /// <param name="shape">The shape of the record.</param>
     public ValueBlock(RecordShape shape)
-        : this(shape, shape.ByteSize == 0 ? [] : new byte[shape.ByteSize], shape.SlotCount == 0 ? [] : new VBTypedValue[shape.SlotCount], shape.PlaceCount)
+        : this(shape, NewBytes(shape.ByteSize), shape.SlotCount == 0 ? [] : new VBTypedValue[shape.SlotCount], shape.PlaceCount)
     {
     }
 
     // the block of the elements of an array, each one place of width bytes, all zero.
     internal ValueBlock(int length, int width)
-        : this(null, length * width == 0 ? [] : new byte[length * width], [], length)
+        : this(null, NewBytes(length * width), [], length)
     {
         HoldsElements = true;
     }
 
     // the block of the elements of an array of records of shape, laid end to end: their bytes zero and their slots empty.
     internal ValueBlock(RecordShape shape, int length)
-        : this(null, length * shape.ByteSize == 0 ? [] : new byte[length * shape.ByteSize],
-            length * shape.SlotCount == 0 ? [] : new VBTypedValue[length * shape.SlotCount], length * shape.PlaceCount)
+        : this(null, NewBytes(length * shape.ByteSize), length * shape.SlotCount == 0 ? [] : new VBTypedValue[length * shape.SlotCount],
+            length * shape.PlaceCount)
     {
     }
 
-    private ValueBlock(RecordShape? shape, byte[] bytes, VBTypedValue[] slots, int placeCount)
+    private ValueBlock(RecordShape? shape, (byte[] Bytes, bool IsPinned) bytes, VBTypedValue[] slots, int placeCount)
     {
         Shape = shape;
-        Bytes = bytes;
+        (Bytes, IsPinned) = bytes;
         Slots = slots;
         _placeCount = placeCount;
     }
+
+    /// <summary>
+    /// Whether the blocks made from now on in the current flow of execution hold their <see cref="Bytes"/> on the pinned object heap, where the garbage
+    /// collector never moves them, so that the address of a byte of a block stays the same for the block's life.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A runtime whose session gives addresses that native code reads and writes sets it before the session makes any value, and every block the session
+    /// makes is then pinned: a record's, an array's, and the copy of one. Pinning keeps the bytes where they are, so an address taken of a byte of a block
+    /// (<see cref="Bytes"/>) is still that byte's address after any garbage collection. A copy is a new block, pinned when this is set where the copy is
+    /// made, whether the block it copies is pinned or not.
+    /// </para>
+    /// <para>
+    /// The setting is per flow of execution, not per thread and not process-wide: it is held in an <see cref="AsyncLocal{T}"/>. Code that sets it and
+    /// then calls another method, awaits (it is still set after the <see langword="await"/>, on whatever thread the method resumes), or starts a task or
+    /// a thread, sees it set there. A flow that never set it, such as another thread's own, sees <see langword="false"/>. A change made inside an
+    /// <see langword="async"/> method is not seen by its caller once the method returns, so a method that is awaited and sets it does not set it for the
+    /// code that awaited it: set it in the flow that runs the program, before the first value is made. It is <see langword="false"/> until it is set, and a
+    /// block made while it is <see langword="false"/> is the same as one made by a runtime that never sets it. Every reader and writer of a block works the
+    /// same on a pinned block.
+    /// </para>
+    /// </remarks>
+    public static bool PinsNewBlocks
+    {
+        get => s_pinsNewBlocks.Value;
+        set => s_pinsNewBlocks.Value = value;
+    }
+
+    /// <summary>
+    /// Whether the block was made while <see cref="PinsNewBlocks"/> was set: its <see cref="Bytes"/>, if any, are on the pinned object heap and never move.
+    /// </summary>
+    /// <remarks>
+    /// A block with no bytes holds the shared empty array, which has no address worth keeping, and is pinned all the same when it was made while
+    /// <see cref="PinsNewBlocks"/> was set.
+    /// </remarks>
+    public bool IsPinned { get; }
+
+    // count zero bytes, pinned when the flow says so. A block of no bytes holds the empty array, which has no address worth keeping.
+    private static (byte[], bool) NewBytes(int count) => PinsNewBlocks
+        ? (count == 0 ? [] : GC.AllocateArray<byte>(count, pinned: true), true)
+        : (count == 0 ? [] : new byte[count], false);
 
     /// <summary>
     /// The shape of the record the block holds; <see langword="null"/> for the block of an array's elements.
@@ -75,7 +119,7 @@ public sealed class ValueBlock
 
     // whether the block holds the elements of an array of a fixed-width intrinsic type, which keep no cell: a write through a cell of one is counted
     // (Version), so that every other cell of it reads the write. The block of an array of records has no Shape either, and its fields keep their cells.
-    internal bool HoldsElements { get; }
+    internal bool HoldsElements { get; private init; }
 
     /// <summary>
     /// The bytes of the record's bytes fields, or of the array's elements, little-endian, each at its offset.
@@ -131,10 +175,15 @@ public sealed class ValueBlock
 
     internal void Keep(int place, object made) => (_made ??= new object?[_placeCount])[place] = made;
 
-    // a block of an array's elements that holds the bytes this one holds, and knows what it knows; its slots empty, and nothing made of it.
+    // a block of an array's elements that holds the bytes this one holds, and knows what it knows; its slots empty, and nothing made of it. It holds
+    // elements that keep no cell when this one does, and is pinned as any new block is (PinsNewBlocks), whether this one is or not.
     internal ValueBlock Copy()
     {
-        var copy = new ValueBlock(Shape, [.. Bytes], Slots.Length == 0 ? [] : new VBTypedValue[Slots.Length], _placeCount);
+        var copy = new ValueBlock(Shape, NewBytes(Bytes.Length), Slots.Length == 0 ? [] : new VBTypedValue[Slots.Length], _placeCount)
+        {
+            HoldsElements = HoldsElements,
+        };
+        Bytes.CopyTo(copy.Bytes, 0);
         copy._forgotten = _forgotten is null ? null : [.. _forgotten];
         return copy;
     }
