@@ -62,14 +62,15 @@ public sealed class RecordShape
     }
 
     /// <summary>
-    /// The shape of the records of <paramref name="type"/>, made once per type and kept as long as the symbol that declares the type is.
+    /// The shape of the records of <paramref name="type"/>, made once for the symbol that declares the type and the members it is made of.
     /// </summary>
     /// <remarks>
     /// <para>
     /// A type is one type wherever a declaration names it: each <see cref="VBUserDefinedType"/> of one <see cref="VBUserDefinedType.Symbol"/> and the same
     /// <see cref="VBUserDefinedType.Members"/> has the same shape, so that a record let a record of its type declared elsewhere copies its bytes at once
-    /// (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>). A type whose members are not the ones the shape was made of, such as a type declared before its
-    /// fields were bound, or one whose declaration was edited, has a shape made of its own members, which then is its symbol's.
+    /// (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>). The symbol holds the shape, which lives as long as the symbol does, and holds one at a time: a
+    /// type of the same symbol made of other members has a shape made of its own members, which replaces the one held. A type declared before its fields
+    /// were bound, and one whose declaration was edited, are types of symbols of their own, each with its own shape.
     /// </para>
     /// <para>
     /// A record nested in a record of the type is laid out by the nested type's own shape. A field whose type is one whose shape is being made, a cycle no
@@ -106,7 +107,7 @@ public sealed class RecordShape
         => ReferenceEquals(Type, type) || (Type.Members == type.Members && Type.GetType() == type.GetType());
 
     /// <summary>
-    /// The type whose records the shape lays out.
+    /// The type whose records the shape lays out: the first of the types that share the shape.
     /// </summary>
     public VBUserDefinedType Type { get; }
 

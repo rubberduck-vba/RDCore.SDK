@@ -53,8 +53,8 @@ public sealed class RecordShapeTests
         Assert.AreSame(new VBUserDefinedTypeValue(first).Shape, new VBUserDefinedTypeValue(second).Shape);
     }
 
-    // a type of other members than its symbol's (a declaration's type before its fields were bound) is laid out by its own members, and so is the type of
-    // the symbol's members afterwards: each is asked twice, so that a shape kept for the other is not taken for its own.
+    // a type of other members than its symbol's is laid out by its own members, and so is the type of the symbol's members afterwards: each is asked twice, so
+    // that the shape the symbol holds for the other is not taken for its own.
     [TestMethod]
     public void ATypeOfOtherMembers_HasAShapeOfItsMembers_AndTheTypeOfTheSymbolsMembersKeepsItsOwn()
     {
