@@ -76,7 +76,8 @@ public static class ProgramEntryPoint
     /// starts at its script, as <c>Backup.(Script)</c> names it. A project of several scripts runs the one it names this way. The other scripts are
     /// modules its code can call into: their procedures and their blocks' modules are there, and their own statements do not run. When the name is both a
     /// script's module and a procedure of another standard module's (or of the script's own), the entry point is
-    /// <see cref="ProgramEntryPointRefusal.Ambiguous"/>, its candidates naming the module of each (the script's module twice when the procedure is its own).
+    /// <see cref="ProgramEntryPointRefusal.Ambiguous"/>, its candidates naming the module and the procedure of each: the script's module twice when the
+    /// procedure is its own, once for its script (<see cref="ProgramEntryPointCandidate.IsScript"/>) and once for the procedure.
     /// </para>
     /// <para>
     /// A library has no entry point (<see cref="ProjectOutputType.Library"/>): it is refused whatever its modules declare.
@@ -111,7 +112,11 @@ public static class ProgramEntryPoint
         {
             [var (module, procedure)] => new ProgramEntryPointResolution { Module = module, Procedure = procedure },
             [] => new ProgramEntryPointResolution { Refusal = ProgramEntryPointRefusal.NotFound },
-            _ => new ProgramEntryPointResolution { Refusal = ProgramEntryPointRefusal.Ambiguous, Candidates = [.. found.Select(entry => entry.Module)] },
+            _ => new ProgramEntryPointResolution
+            {
+                Refusal = ProgramEntryPointRefusal.Ambiguous,
+                Candidates = [.. found.Select(entry => new ProgramEntryPointCandidate(entry.Module, entry.Procedure))],
+            },
         };
     }
 
@@ -203,14 +208,39 @@ public sealed record class ProgramEntryPointResolution
     public ProgramEntryPointRefusal? Refusal { get; init; }
 
     /// <summary>
-    /// The standard module of each entry point that answers to the name, in the order they were given, when more than one does
-    /// (<see cref="ProgramEntryPointRefusal.Ambiguous"/>); empty otherwise.
+    /// Each entry point that answers to the name, as a <see cref="ProgramEntryPointCandidate"/> of its module and its procedure, in the order the modules
+    /// were given, when more than one does (<see cref="ProgramEntryPointRefusal.Ambiguous"/>); empty otherwise. A module's script and a procedure of the
+    /// same module are two candidates, told apart by <see cref="ProgramEntryPointCandidate.IsScript"/>.
     /// </summary>
-    public IReadOnlyList<VBModuleSymbol> Candidates { get; init; } = [];
+    public IReadOnlyList<ProgramEntryPointCandidate> Candidates { get; init; } = [];
 
     /// <summary>
     /// Whether the project has an entry point: <see cref="Module"/> and <see cref="Procedure"/> are not <see langword="null"/>.
     /// </summary>
     [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(Module), nameof(Procedure))]
     public bool IsFound => Module is not null && Procedure is not null;
+}
+
+/// <summary>
+/// An entry point that answers to the name a project starts by, when more than one does (<see cref="ProgramEntryPointResolution.Candidates"/>): a
+/// procedure of a standard module, or a module's script.
+/// </summary>
+/// <param name="Module">The standard module the entry point is in.</param>
+/// <param name="Procedure">
+/// The procedure the program would start at: a procedure the module declares, or the module's script (<see cref="ProgramEntryPoint.ScriptName"/>).
+/// </param>
+public sealed record class ProgramEntryPointCandidate(VBModuleSymbol Module, VBTypeMemberSymbol Procedure)
+{
+    /// <summary>
+    /// Whether the entry point is the module's script (<see cref="ProgramEntryPoint.ScriptName"/>), the code of the module outside its procedures.
+    /// <see langword="false"/> for a procedure the module declares.
+    /// </summary>
+    public bool IsScript => string.Equals(Procedure.Name, ProgramEntryPoint.ScriptName, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The entry point as the <c>build</c> section's <see cref="ProjectBuild.EntryPoint"/> names it, which <see cref="ProgramEntryPoint.Of"/> resolves to
+    /// this candidate and no other: <c>Module.Procedure</c> for a procedure, and <c>Module.(Script)</c> for a module's script
+    /// (<see cref="ProgramEntryPoint.ScriptName"/>).
+    /// </summary>
+    public string Name => $"{Module.Name}.{Procedure.Name}";
 }

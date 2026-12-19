@@ -85,7 +85,40 @@ public sealed class ProgramEntryPointTests
 
         Assert.IsFalse(resolved.IsFound);
         Assert.AreEqual(ProgramEntryPointRefusal.Ambiguous, resolved.Refusal);
-        CollectionAssert.AreEqual(new[] { "One", "Two" }, resolved.Candidates.Select(candidate => candidate.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "One.Main", "Two.Main" }, Named(resolved));
+        Assert.IsFalse(resolved.Candidates.Any(candidate => candidate.IsScript));
+    }
+
+    // each candidate as the build section names it: Module.Procedure, or Module.(Script) for a module's script.
+    private static string[] Named(ProgramEntryPointResolution resolved) => [.. resolved.Candidates.Select(candidate => candidate.Name)];
+
+    // the name of a candidate is what the build section's entry point takes: naming it resolves to that candidate, a procedure or a script, and to no other.
+    [TestMethod]
+    [DataRow("Main", DisplayName = "two Sub Main")]
+    [DataRow("(Script)", DisplayName = "two scripts")]
+    [DataRow("Backup", DisplayName = "a script and a procedure of another module")]
+    [DataRow("Backup+", DisplayName = "a script and a procedure of its own module")]
+    public void TheNameOfACandidate_NamedAsTheEntryPoint_ResolvesToThatCandidate(string ambiguous)
+    {
+        (VBModuleSymbol, IEnumerable<VBTypeMemberSymbol>)[] modules = ambiguous switch
+        {
+            "Main" => [Standard("One", "Main"), Standard("Two", "Main")],
+            "(Script)" => [Standard("Backup", ProgramEntryPoint.ScriptName), Standard("Restore", ProgramEntryPoint.ScriptName)],
+            "Backup" => [Standard("Backup", ProgramEntryPoint.ScriptName), Standard("Tools", "Backup")],
+            _ => [Standard("Backup", ProgramEntryPoint.ScriptName, "Backup"), Standard("Tools", "Helper")],
+        };
+        var entryPoint = ambiguous == "Backup+" ? "Backup" : ambiguous == "(Script)" ? null : ambiguous;
+        var candidates = ProgramEntryPoint.Of(new ProjectBuild { EntryPoint = entryPoint }, modules).Candidates;
+
+        Assert.HasCount(2, candidates);
+        foreach (var candidate in candidates)
+        {
+            var resolved = ProgramEntryPoint.Of(new ProjectBuild { EntryPoint = candidate.Name }, modules);
+
+            Assert.IsNull(resolved.Refusal, candidate.Name);
+            Assert.AreSame(candidate.Module, resolved.Module, candidate.Name);
+            Assert.AreSame(candidate.Procedure, resolved.Procedure, candidate.Name);
+        }
     }
 
     // a script is its own code, which runs from its first line to its last: that is where the program starts, and not at a Sub Main, the script's or another
@@ -106,7 +139,8 @@ public sealed class ProgramEntryPointTests
             Standard("Restore", ProgramEntryPoint.ScriptName)]);
 
         Assert.AreEqual(ProgramEntryPointRefusal.Ambiguous, resolved.Refusal);
-        CollectionAssert.AreEqual(new[] { "Backup", "Restore" }, resolved.Candidates.Select(candidate => candidate.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "Backup.(Script)", "Restore.(Script)" }, Named(resolved));
+        Assert.IsTrue(resolved.Candidates.All(candidate => candidate.IsScript));
     }
 
     // a project of several scripts runs the one it names by its module's name, whatever the case: the others are modules its code can call into.
@@ -124,7 +158,8 @@ public sealed class ProgramEntryPointTests
         Assert.IsNull(resolved.Refusal);
     }
 
-    // a name that is a script's module and a procedure too is refused, naming the module of each: the run does not pick one.
+    // a name that is a script's module and a procedure too is refused, naming the module and the procedure of each: the run does not pick one, and the
+    // script is told from the procedure when both are of one module.
     [TestMethod]
     [DataRow("Tools", DisplayName = "a procedure of another module")]
     [DataRow("Backup", DisplayName = "a procedure of the script's own module")]
@@ -137,8 +172,8 @@ public sealed class ProgramEntryPointTests
         var resolved = ProgramEntryPoint.Of(new ProjectBuild { EntryPoint = "backup" }, modules);
 
         Assert.AreEqual(ProgramEntryPointRefusal.Ambiguous, resolved.Refusal);
-        CollectionAssert.AreEqual(procedureIn == "Tools" ? new[] { "Backup", "Tools" } : new[] { "Backup", "Backup" },
-            resolved.Candidates.Select(candidate => candidate.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "Backup.(Script)", $"{procedureIn}.Backup" }, Named(resolved));
+        CollectionAssert.AreEqual(new[] { true, false }, resolved.Candidates.Select(candidate => candidate.IsScript).ToArray());
     }
 
     // a module of that name that is not a script names no entry point: the name is a procedure's, looked for in every standard module.
