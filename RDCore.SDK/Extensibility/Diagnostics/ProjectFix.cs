@@ -191,17 +191,18 @@ public sealed record class ProjectChange
     /// not changed. When no library description has the name, the change cannot be made.
     /// </para>
     /// <para>
-    /// A reference is dropped by its name, whatever its case, as the project file writes it (<see cref="ProjectChangeKind.RemoveReference"/>), with each
-    /// entry that repeats it exactly. A project that does not reference it is not changed, and a reference the project cannot do without
-    /// (<see cref="RDCoreReference.IsUnremovable"/>) cannot be dropped. The change cannot be made when the name is blank.
+    /// A reference is dropped by its name, whatever its case, as the project file writes it (<see cref="ProjectChangeKind.RemoveReference"/>). A name is one
+    /// reference of a project, whatever its case: every entry of the name is dropped. A project that does not reference it is not changed, and a reference
+    /// the project cannot do without (<see cref="RDCoreReference.IsUnremovable"/>) cannot be dropped. The change cannot be made when the name is blank.
     /// </para>
     /// <para>
     /// A reference is replaced where it is in the list (<see cref="ProjectChangeKind.ReplaceReference"/>), so that the library has the precedence the
     /// reference had (<strong>MS-VBAL §4.1</strong>). The new reference is made as an added one is: to the type library the library's description was made
-    /// from, named as the description names it, so that replacing <c>scripting</c> by <c>Scripting</c> rewrites the name in the case of the description. An
-    /// entry that repeats the replaced reference exactly is replaced too, and the library is then referenced once for each. A project that references the
-    /// library already, in another entry, needs no description of it: the replaced reference is dropped, and the library keeps its own place. A project that
-    /// does not reference the replaced name is not changed. The change cannot be made when the replaced reference cannot be dropped
+    /// from, named as the description names it, so that replacing <c>scripting</c> by <c>Scripting</c> rewrites the name in the case of the description. The
+    /// entries of the replaced name are one reference, as for a dropped one: the library is referenced once, where the first of the entries was, and the
+    /// other entries are dropped. A project that references the library already, in an entry of another name, needs no description of it: every entry of
+    /// the replaced name is dropped, and the library keeps its own place. A project that does not reference the replaced name is not changed. The change
+    /// cannot be made when the replaced reference cannot be dropped
     /// (<see cref="RDCoreReference.IsUnremovable"/>), when a name is blank, or when the project does not reference the library and no library description
     /// has its name.
     /// </para>
@@ -282,7 +283,7 @@ public sealed record class ProjectChange
                 var taken = new RDCoreReference { Name = replacementIdentity.Name, Guid = replacementIdentity.Guid, Major = replacementIdentity.Major, Minor = replacementIdentity.Minor };
                 return project with
                 {
-                    ProjectInfo = project.ProjectInfo with { References = [.. project.ProjectInfo.References.Select(reference => reference.Equals(replaced) ? taken : reference)] },
+                    ProjectInfo = project.ProjectInfo with { References = ReplacedAtFirst(project.ProjectInfo.References, replaced, taken) },
                     IsDirty = true,
                 };
 
@@ -311,6 +312,13 @@ public sealed record class ProjectChange
     // the first reference of the project of a name, whatever its case.
     private static RDCoreReference? ReferenceNamed(ProjectFile project, string name)
         => project.ProjectInfo.References.FirstOrDefault(reference => string.Equals(reference.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    // a name is one reference of a project (RDCoreReference.Equals): the entries of the replaced name become the one new reference, where the first was.
+    private static RDCoreReference[] ReplacedAtFirst(RDCoreReference[] references, RDCoreReference replaced, RDCoreReference taken)
+    {
+        var first = Array.FindIndex(references, reference => reference.Equals(replaced));
+        return [.. references.Where((reference, index) => index == first || !reference.Equals(replaced)).Select(reference => reference.Equals(replaced) ? taken : reference)];
+    }
 
     // the module the project lists at the document's path: a project file written on one platform is read on another, so either separator is a separator.
     private static RDCoreModule? ListedModule(ProjectFile project, Uri module)
