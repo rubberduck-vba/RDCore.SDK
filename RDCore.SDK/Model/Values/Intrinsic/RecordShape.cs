@@ -1,3 +1,4 @@
+using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
@@ -25,7 +26,9 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// </remarks>
 public sealed class RecordShape
 {
-    private static readonly ConditionalWeakTable<VBUserDefinedType, RecordShape> Shapes = new();
+    // the shape of each type, by the symbol that declares it; a shape is made under the lock, and read without it.
+    private static readonly ConditionalWeakTable<Symbol, RecordShape> Shapes = new();
+    private static readonly Lock Making = new();
 
     // the bytes field at each place, the fields of the records it nests included, as its offset in the record's bytes and its encoding: None at a place that
     // is not a bytes field.
@@ -59,14 +62,52 @@ public sealed class RecordShape
     }
 
     /// <summary>
-    /// The shape of the records of <paramref name="type"/>, made once per type and kept as long as the type is.
+    /// The shape of the records of <paramref name="type"/>, made once for the symbol that declares the type and the members it is made of.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A type is one type wherever a declaration names it: each <see cref="VBUserDefinedType"/> of one <see cref="VBUserDefinedType.Symbol"/> and the same
+    /// <see cref="VBUserDefinedType.Members"/> has the same shape, so that a record let a record of its type declared elsewhere copies its bytes at once
+    /// (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>). The symbol holds the shape, which lives as long as the symbol does, and holds one at a time: a
+    /// type of the same symbol made of other members has a shape made of its own members, which replaces the one held. A type declared before its fields
+    /// were bound, and one whose declaration was edited, are types of symbols of their own, each with its own shape.
+    /// </para>
+    /// <para>
+    /// A record nested in a record of the type is laid out by the nested type's own shape. A field whose type is one whose shape is being made, a cycle no
+    /// record can hold, is held in a reference slot.
+    /// </para>
+    /// </remarks>
     /// <param name="type">The user-defined type.</param>
     /// <returns>The type's shape.</returns>
-    public static RecordShape Of(VBUserDefinedType type) => Shapes.GetValue(type, static type => Make(type, [type]));
+    public static RecordShape Of(VBUserDefinedType type)
+        => Shapes.TryGetValue(type.Symbol, out var shape) && shape.IsShapeOf(type) ? shape : Made(type, nesting: null);
+
+    // the shape of type, made unless another thread made it first; nesting holds the types whose shapes are being made, which a nested type's shape
+    // takes in.
+    private static RecordShape Made(VBUserDefinedType type, HashSet<VBUserDefinedType>? nesting)
+    {
+        lock (Making)
+        {
+            if (Shapes.TryGetValue(type.Symbol, out var shape) && shape.IsShapeOf(type))
+            {
+                return shape;
+            }
+
+            nesting ??= [];
+            _ = nesting.Add(type);
+            shape = Make(type, nesting);
+            _ = nesting.Remove(type);
+            Shapes.AddOrUpdate(type.Symbol, shape);
+            return shape;
+        }
+    }
+
+    // a shape is the shape of a type of its symbol made of the same members, which a record of the type has as its type.
+    private bool IsShapeOf(VBUserDefinedType type)
+        => ReferenceEquals(Type, type) || (Type.Members == type.Members && Type.GetType() == type.GetType());
 
     /// <summary>
-    /// The type whose records the shape lays out.
+    /// The type whose records the shape lays out: the first of the types that share the shape.
     /// </summary>
     public VBUserDefinedType Type { get; }
 
@@ -198,10 +239,9 @@ public sealed class RecordShape
         foreach (var field in declared)
         {
             var place = fields.Count;
-            if (field.ResolvedType is VBUserDefinedType nestedType && nesting.Add(nestedType))
+            if (field.ResolvedType is VBUserDefinedType nestedType && !nesting.Contains(nestedType))
             {
-                var nested = Make(nestedType, nesting);
-                _ = nesting.Remove(nestedType);
+                var nested = Shapes.TryGetValue(nestedType.Symbol, out var held) && held.IsShapeOf(nestedType) ? held : Made(nestedType, nesting);
                 bytes = nested.ByteSize == 0 ? bytes : Aligned(bytes, 8);
                 fields.Add(new RecordShapeField(field, RecordFieldKind.Nested, bytes, slots, place, places, RecordFieldEncoding.None, nested));
                 (bytes, slots, places) = (bytes + nested.ByteSize, slots + nested.SlotCount, places + nested.PlaceCount);
