@@ -235,4 +235,11 @@ public sealed record class ProgramEntryPointCandidate(VBModuleSymbol Module, VBT
     /// it declares: a script is named <c>Module.(Script)</c>, a procedure <c>Module.Procedure</c>.
     /// </summary>
     public bool IsScript => string.Equals(Procedure.Name, ProgramEntryPoint.ScriptName, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The entry point as the <c>build</c> section's <see cref="ProjectBuild.EntryPoint"/> names it, which <see cref="ProgramEntryPoint.Of"/> resolves to
+    /// this candidate and no other: <c>Module.Procedure</c> for a procedure, and <c>Module.(Script)</c> for a module's script
+    /// (<see cref="ProgramEntryPoint.ScriptName"/>).
+    /// </summary>
+    public string Name => $"{Module.Name}.{Procedure.Name}";
 }
