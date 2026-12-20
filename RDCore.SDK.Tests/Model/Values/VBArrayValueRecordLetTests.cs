@@ -123,25 +123,66 @@ public sealed class VBArrayValueRecordLetTests
         Assert.AreEqual((70L, 2.5, 30L, 15.0), Read(CellRecordAt(lines, 0)));
     }
 
-    // a field not known is copied not known, and a known one known, in either direction.
+    // a field not known is copied not known, and a known one known, in either direction, at the first element and past it.
     [TestMethod]
-    public void WhetherEachFieldIsKnown_IsCopiedWithIt()
+    [DataRow(0, DisplayName = "the first element")]
+    [DataRow(2, DisplayName = "an element past the first")]
+    public void WhetherEachFieldIsKnown_IsCopiedWithIt(int index)
     {
         var lines = Lines();
         var line = NewLine(7, 0.25, 3, 1.5);
         Assert.IsTrue(line.TryLetFieldAt(1, new VBDoubleValue(0.5).AsIndeterminate()));
 
-        Assert.IsTrue(lines.TryLetRecordAt(0, line));
+        Assert.IsTrue(lines.TryLetRecordAt(index, line));
 
-        Assert.IsFalse(lines.TryGetRecordField(0, Price, RecordFieldEncoding.Double, out _), "the field is not known: not read in place");
-        Assert.IsTrue(lines.TryGetRecordField(0, Quantity, RecordFieldEncoding.Int32, out _), "the others are");
+        Assert.IsFalse(lines.TryGetRecordField(index, Price, RecordFieldEncoding.Double, out _), "the field is not known: not read in place");
+        Assert.IsTrue(lines.TryGetRecordField(index, Quantity, RecordFieldEncoding.Int32, out _), "the others are");
         var back = NewLine(1, 1, 1, 1);
-        Assert.IsTrue(back.TryLetFromElement(lines, 0));
+        Assert.IsTrue(back.TryLetFromElement(lines, index));
         Assert.IsTrue(back.FieldAt(1)!.IsIndeterminate);
         Assert.IsFalse(back.FieldAt(0)!.IsIndeterminate);
 
-        Assert.IsTrue(lines.TryLetRecordAt(0, NewLine(2, 2, 2, 2)));
-        Assert.IsTrue(lines.TryGetRecordField(0, Price, RecordFieldEncoding.Double, out _), "a known field let over it is known again");
+        Assert.IsTrue(lines.TryLetRecordAt(index, NewLine(2, 2, 2, 2)));
+        Assert.IsTrue(lines.TryGetRecordField(index, Price, RecordFieldEncoding.Double, out _), "a known field let over it is known again");
+    }
+
+    // an element let from an element at another index of another array takes the knowledge of each field of its source, as a record let field by field
+    // from the same record does, and its neighbours keep theirs.
+    [TestMethod]
+    public void WhetherEachFieldIsKnown_IsCopiedBetweenElementsAtOtherIndices()
+    {
+        var lines = Lines();
+        var copies = Lines();
+        var line = NewLine(7, 0.25, 3, 1.5);
+        Assert.IsTrue(line.TryLetFieldAt(1, new VBDoubleValue(0.5).AsIndeterminate()));
+        var byFields = NewLine(1, 1, 1, 1);
+        Assert.IsTrue(byFields.TryLetFrom(line));
+        var expected = new[] { !byFields.FieldAt(0)!.IsIndeterminate, !byFields.FieldAt(1)!.IsIndeterminate };
+        Assert.IsFalse(expected[1], "the premise: the field-by-field let copies the Price not known");
+        Assert.IsTrue(expected[0], "the premise: and the Quantity known");
+
+        Assert.IsTrue(lines.TryLetRecordAt(2, line));
+        Assert.IsTrue(copies.TryLetRecordAt(1, lines, 2));
+
+        Assert.AreEqual(expected[1], lines.TryGetRecordField(2, Price, RecordFieldEncoding.Double, out _), "lines(2).Price");
+        Assert.AreEqual(expected[0], lines.TryGetRecordField(2, Quantity, RecordFieldEncoding.Int32, out _), "lines(2).Quantity");
+        Assert.AreEqual(expected[1], copies.TryGetRecordField(1, Price, RecordFieldEncoding.Double, out _), "copies(1).Price");
+        Assert.AreEqual(expected[0], copies.TryGetRecordField(1, Quantity, RecordFieldEncoding.Int32, out _), "copies(1).Quantity");
+        Assert.IsTrue(copies.TryGetRecordField(1, Quantity, RecordFieldEncoding.Int32, out var quantity) && BinaryPrimitives.ReadInt32LittleEndian(quantity) == 7, "copies(1).Quantity is 7");
+        foreach (var (array, index) in new[] { (lines, 0), (lines, 1), (copies, 0), (copies, 2) })
+        {
+            foreach (var (place, encoding) in new[] { (Quantity, RecordFieldEncoding.Int32), (Price, RecordFieldEncoding.Double), (X, RecordFieldEncoding.Int32), (Y, RecordFieldEncoding.Double) })
+            {
+                Assert.IsTrue(array.TryGetRecordField(index, place, encoding, out _), $"{(ReferenceEquals(array, lines) ? "lines" : "copies")}({index}) place {place} keeps its knowledge");
+            }
+        }
+
+        var back = NewLine(1, 1, 1, 1);
+        Assert.IsTrue(back.TryLetFromElement(copies, 1));
+        Assert.AreEqual(!expected[1], back.FieldAt(1)!.IsIndeterminate, "back.Price");
+        Assert.AreEqual(!expected[0], back.FieldAt(0)!.IsIndeterminate, "back.Quantity");
+        Assert.AreEqual(7, back.FieldAt(0)!.RuntimeValue.BoxedValue);
+        Assert.IsFalse(lines.MadeCells.Any() || copies.MadeCells.Any(), "no cell is made of an element");
     }
 
     // an element with a cell is written where the record its cell holds is, which a ByRef parameter given the element or a field is bound to.
