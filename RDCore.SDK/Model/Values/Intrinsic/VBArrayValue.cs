@@ -494,7 +494,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// </para>
     /// <para>
     /// Either is the element's until the array is resized (<c>ReDim</c>, with or without <c>Preserve</c>, <strong>MS-VBAL §5.4.3.3</strong>), which makes the
-    /// variable hold another array: the binding still reads and writes the elements of this one, which the variable no longer holds. A fixed-size array that
+    /// variable hold another array: the binding still reads and writes the elements of this one, which is then not the variable's. A fixed-size array that
     /// is erased (<c>Erase</c>, <strong>MS-VBAL §5.4.3.4</strong>, <see cref="ResetElements"/>) or assigned whole (<see cref="TryLetFrom"/>) is written in
     /// place, and the binding reads the result. A caller holds the binding only while the array cannot be resized, erased or assigned whole, as a
     /// <c>ByRef</c> argument locks the array for its call.

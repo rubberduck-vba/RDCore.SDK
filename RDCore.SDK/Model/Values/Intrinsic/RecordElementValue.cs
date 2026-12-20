@@ -24,7 +24,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// </para>
 /// <para>
 /// The value is the element's until the array is resized (<c>ReDim</c>, with or without <c>Preserve</c>, <strong>MS-VBAL §5.4.3.3</strong>), which makes
-/// the variable hold another array: the value still reads and writes the block of this one, which the variable no longer holds. A fixed-size array that is
+/// the variable hold another array: the value still reads and writes the block of this one, which is then not the variable's. A fixed-size array that is
 /// erased (<c>Erase</c>, <strong>MS-VBAL §5.4.3.4</strong>, <see cref="VBArrayValue.ResetElements"/>) or assigned whole (<see cref="VBArrayValue.TryLetFrom"/>)
 /// is written in place, and the value reads the result. A caller holds the value only while the array cannot be resized, erased or assigned whole, as a
 /// <c>ByRef</c> argument locks the array for its call. A <c>with</c> copy of the value is another view of the element, bound to this value.
