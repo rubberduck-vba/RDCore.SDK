@@ -12,7 +12,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The value is a view of the array's block at the element's offsets, as <see cref="VBArrayValue.TryGetRecordAt"/> gives, whose <see cref="VBTypedValue.Handle"/>
+/// The value is a view of the array's block at the element's offsets, as <see cref="VBArrayValue.TryGetRecordAt"/> gives, whose <see cref="RDCore.SDK.Model.Values.Abstract.VBTypedValue.Handle"/>
 /// and <see cref="Record"/> are the value itself: a field written in it, or a record let to it (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>,
 /// <strong>MS-VBAL §5.4.3.8</strong>), is the element's. It also says which element of which array it is (<see cref="Array"/>, <see cref="FlatIndex"/>), so
 /// that a runtime that gives variables addresses can give the parameter the element's address.
@@ -103,7 +103,7 @@ public sealed record RecordElementValue : VBUserDefinedTypeValue, IRecordElement
     /// Prints the type, array and index of this value for <see cref="object.ToString"/>.
     /// </summary>
     /// <remarks>
-    /// The value is its own <see cref="VBTypedValue.Handle"/> and <see cref="Record"/>: printing either, as a record's members are printed, would print
+    /// The value is its own <see cref="RDCore.SDK.Model.Values.Abstract.VBTypedValue.Handle"/> and <see cref="Record"/>: printing either, as a record's members are printed, would print
     /// this value again, forever.
     /// </remarks>
     /// <param name="builder">The builder the members are printed to.</param>
