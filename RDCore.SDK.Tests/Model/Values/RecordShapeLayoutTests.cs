@@ -15,9 +15,8 @@ namespace RDCore.Tests.Model.Values;
 /// array of records are as far apart as MS-VBA's. <see cref="RecordShape.IsLaidOutAs"/> says when the bytes are the record's memory image.
 /// </summary>
 /// <remarks>
-/// The expected values are MS-VBA's, observed in 64-bit Excel: the rows marked "Excel" are RDCore's <c>VarPtrAlignmentTests</c> rows (<c>VarPtr</c> of a field
-/// minus <c>VarPtr</c> of the record, <c>LenB</c>, and the distance between elements); the rows marked "Excel oracle" are the cases of the record-layout
-/// oracle run in 64-bit Excel on 2026-12-19 (<c>VarPtr</c> differences, <c>LenB</c> and <c>Len</c>), every one observed as expected.
+/// The expected values are MS-VBA's, observed in 64-bit Excel: <c>VarPtr</c> of a field minus <c>VarPtr</c> of the record, <c>LenB</c> of the record, and the
+/// distance between the elements of an array of the record.
 /// </remarks>
 [TestClass]
 [TestCategory("RD-VBAL §2.5 Runtime Values")]
@@ -46,27 +45,27 @@ public sealed class RecordShapeLayoutTests
 
     private static VBUserDefinedType Case(string id) => id switch
     {
-        // Excel: TBN, a Byte then a record of a Byte and a Long: Inner at 4, Inner.L at 8, LenB 12.
+        // Excel: a Byte then a record of a Byte and a Long: the record at 4, its Long at 8 from the start, 12 in all.
         "N1" => Udt(Byte, Udt(Byte, Long)),
-        // Excel oracle record-layout 2026-12-19, N2: a Byte then a record of a Double: at 8, 16 in all.
+        // Excel: a Byte then a record of a Double: at 8, 16 in all.
         "N2" => Udt(Byte, Udt(Double)),
-        // Excel oracle record-layout 2026-12-19, N3: a Byte then a record of an Integer: at 2, 4 in all.
+        // Excel: a Byte then a record of an Integer: at 2, 4 in all.
         "N3" => Udt(Byte, Udt(Integer)),
-        // Excel oracle record-layout 2026-12-19, N4: a Byte then a record of a Byte: at 1, 2 in all.
+        // Excel: a Byte then a record of a Byte: at 1, 2 in all.
         "N4" => Udt(Byte, Udt(Byte)),
-        // Excel oracle record-layout 2026-12-19, E1: a Long and an Integer: 8 in all, the last 2 padding (Excel TIB, an Integer and a Byte, is 4 apart in an array).
+        // Excel: a Long and an Integer: 8 in all, the last 2 padding.
         "E1" => Udt(Long, Integer),
-        // Excel oracle record-layout 2026-12-19, E2: a Byte, a Double and a Byte: 0, 8, 16, 24 in all (Excel TBCB, the same with a Currency: B2 at 16, LenB 24).
+        // Excel: a Byte, a Double and a Byte: 0, 8, 16, 24 in all.
         "E2" => Udt(Byte, Double, Byte),
-        // Excel TBCB: a Byte, a Currency and a Byte.
+        // Excel: a Byte, a Currency and a Byte: 0, 8, 16, 24 in all.
         "TBCB" => Udt(Byte, Currency, Byte),
-        // Excel oracle record-layout 2026-12-19, E3: a Long then a record of a Long and an Integer, at the end: at 4, 12 in all.
+        // Excel: a Long then a record of a Long and an Integer: the record at 4, 12 in all.
         "E3" => Udt(Long, Udt(Long, Integer)),
-        // Excel TBD: a Byte and a Double, 16 apart in an array.
+        // Excel: a Byte and a Double, 16 apart in an array.
         "TBD" => Udt(Byte, Double),
-        // Excel TIB: an Integer and a Byte, 4 apart in an array.
+        // Excel: an Integer and a Byte, 4 apart in an array.
         "TIB" => Udt(Integer, Byte),
-        // Excel T3B: three Bytes, 3 apart in an array.
+        // Excel: three Bytes, 3 apart in an array.
         "T3B" => Udt(Byte, Byte, Byte),
         // no field held as bytes: no bytes.
         "Empty" => Udt(),
@@ -76,13 +75,13 @@ public sealed class RecordShapeLayoutTests
     // each field's offset, a nested record's fields after it in braces; the record's bytes; its alignment.
     [TestMethod]
     [DataRow("N1", "0,4{0,4}", 12, 4, DisplayName = "Excel: Byte, then a record of a Byte and a Long")]
-    [DataRow("N2", "0,8{0}", 16, 8, DisplayName = "Excel oracleN2: Byte, then a record of a Double")]
-    [DataRow("N3", "0,2{0}", 4, 2, DisplayName = "Excel oracleN3: Byte, then a record of an Integer")]
-    [DataRow("N4", "0,1{0}", 2, 1, DisplayName = "Excel oracleN4: Byte, then a record of a Byte")]
-    [DataRow("E1", "0,4", 8, 4, DisplayName = "Excel oracleE1: Long and Integer, padded at the end")]
-    [DataRow("E2", "0,8,16", 24, 8, DisplayName = "Excel oracleE2: Byte, Double and Byte, padded at the end")]
+    [DataRow("N2", "0,8{0}", 16, 8, DisplayName = "Excel: Byte, then a record of a Double")]
+    [DataRow("N3", "0,2{0}", 4, 2, DisplayName = "Excel: Byte, then a record of an Integer")]
+    [DataRow("N4", "0,1{0}", 2, 1, DisplayName = "Excel: Byte, then a record of a Byte")]
+    [DataRow("E1", "0,4", 8, 4, DisplayName = "Excel: Long and Integer, padded at the end")]
+    [DataRow("E2", "0,8,16", 24, 8, DisplayName = "Excel: Byte, Double and Byte, padded at the end")]
     [DataRow("TBCB", "0,8,16", 24, 8, DisplayName = "Excel: Byte, Currency and Byte")]
-    [DataRow("E3", "0,4{0,4}", 12, 4, DisplayName = "Excel oracleE3: Long, then a record of a Long and an Integer at the end")]
+    [DataRow("E3", "0,4{0,4}", 12, 4, DisplayName = "Excel: Long, then a record of a Long and an Integer")]
     [DataRow("TBD", "0,8", 16, 8, DisplayName = "Excel: Double after a Byte")]
     [DataRow("TIB", "0,2", 4, 2, DisplayName = "Excel: Integer and Byte, padded at the end")]
     [DataRow("T3B", "0,1,2", 3, 1, DisplayName = "Excel: three Bytes, no padding")]
@@ -106,8 +105,8 @@ public sealed class RecordShapeLayoutTests
     [DataRow("TBD", 16, DisplayName = "Excel: Byte and Double")]
     [DataRow("TIB", 4, DisplayName = "Excel: Integer and Byte")]
     [DataRow("T3B", 3, DisplayName = "Excel: three Bytes")]
-    [DataRow("E1", 8, DisplayName = "Excel oracleS1: Long and Integer")]
-    [DataRow("N1", 12, DisplayName = "Excel oracleS2: Byte, then a record of a Byte and a Long")]
+    [DataRow("E1", 8, DisplayName = "Excel: Long and Integer")]
+    [DataRow("N1", 12, DisplayName = "Excel: Byte, then a record of a Byte and a Long")]
     public void TheElementsOfAnArrayOfRecords_AreThePaddedSizeApart(string id, int stride)
     {
         var array = new VBFixedSizeArrayValue([(0, 2)], Case(id));

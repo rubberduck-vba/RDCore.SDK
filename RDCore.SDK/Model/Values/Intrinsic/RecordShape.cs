@@ -16,10 +16,11 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// <para>
 /// The bytes of a block are laid out by the shape in declaration order as MS-VBA lays out a record in memory (<strong>MS-VBAL §2.1</strong> leaves the
 /// padding to the implementation): a bytes field at an offset aligned to its own width, a nested record at a multiple of its own
-/// <see cref="Alignment"/>, and the end padded to the record's alignment (<see cref="ByteSize"/>). A record whose fields are all bytes fields, and whose
-/// nested records' fields are too, has its bytes laid out as its memory image (<see cref="VBUserDefinedTypeLayout"/>) is, which
-/// <see cref="IsLaidOutAs"/> tells. A record with a field held in a reference slot has bytes that are not its memory image, which depends on the pointer
-/// width and on the lengths of fixed-size array fields: a shape is one per type, so that an offset into the bytes is a constant for the type.
+/// <see cref="Alignment"/>, and the end padded to the record's alignment (<see cref="ByteSize"/>). The bytes of a record with no field held in a
+/// reference slot, the fields of the records it nests included, are the record's memory image as <see cref="VBUserDefinedTypeLayout"/> lays it out for
+/// the pointer width of its <c>LongPtr</c> fields, which <see cref="IsLaidOutAs"/> tells. The bytes of a record with a field held in a reference slot are
+/// not its memory image, which depends on the pointer width and on the lengths of fixed-size array fields: a shape is one per type, so that an offset into
+/// the bytes is a constant for the type.
 /// </para>
 /// <para>
 /// A field is held as bytes when its type is <c>Byte</c>, <c>Integer</c>, <c>Boolean</c>, <c>Long</c>, <c>LongLong</c>, <c>LongPtr</c>, <c>Single</c>,
@@ -132,8 +133,8 @@ public sealed class RecordShape
     public int ByteSize { get; }
 
     /// <summary>
-    /// The boundary a record of the type is aligned to in the bytes of a record that nests it, and of an array of it: the widest of its bytes fields, and the
-    /// alignment of each record it nests; 1 for a record with no bytes field.
+    /// The boundary a record of the type is aligned to in the bytes of a record that nests it, and of an array of it: the largest of the widths of its
+    /// bytes fields and the alignments of the records it nests; 1 for a record with no bytes field.
     /// </summary>
     /// <remarks>
     /// A bytes field is at most 8 bytes wide, so the alignment is 1, 2, 4 or 8, as <see cref="VBUserDefinedTypeLayout.Alignment"/> is for a type whose fields
@@ -200,13 +201,14 @@ public sealed class RecordShape
     /// <para>
     /// A runtime that gives native code the address of a record's bytes (<see cref="ValueBlock.TryGetAddress"/>) asks this first: when it is
     /// <see langword="true"/>, native code that reads or writes the record where MS-VBA would have laid it out reads and writes its bytes, padding included.
-    /// When it is <see langword="false"/>, the record's memory image is made apart from its bytes.
+    /// When it is <see langword="false"/>, the bytes are not the record's memory image, and native code that is given their address does not see the record.
     /// </para>
     /// <para>
-    /// It is <see langword="false"/> for a record with a <c>String</c>, a <c>Variant</c>, a <c>Decimal</c>, an object or an array field, of either kind,
-    /// which the shape holds in a reference slot and the layout inline or as a pointer; and for a <c>LongPtr</c> field whose width is not the layout's
-    /// <see cref="VBUserDefinedTypeLayout.PointerWidth"/>. A nested record is compared with the layout of its own type for the same pointer width
-    /// (<see cref="VBUserDefinedTypeLayout.Of(VBUserDefinedType, int)"/>).
+    /// It is <see langword="false"/> for a record with a <c>String</c> (fixed-length or not), a <c>Variant</c>, a <c>Decimal</c>, an object or an array
+    /// (fixed-size or resizable) field, which the shape holds in a reference slot and the layout inline or as a pointer; for a <c>LongPtr</c> field whose
+    /// width is not the layout's <see cref="VBUserDefinedTypeLayout.PointerWidth"/>; and when the layout has another number of fields, another total
+    /// <see cref="VBUserDefinedTypeLayout.Size"/>, or a field at another offset or of another width. A nested record is compared with the layout of its own
+    /// type for the same pointer width (<see cref="VBUserDefinedTypeLayout.Of(VBUserDefinedType, int)"/>).
     /// </para>
     /// </remarks>
     /// <param name="layout">The memory layout of the record's type, or of a record of it (<see cref="VBUserDefinedTypeLayout.Of(VBUserDefinedTypeValue, int)"/>).</param>
