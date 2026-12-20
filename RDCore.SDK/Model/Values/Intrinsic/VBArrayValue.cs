@@ -463,13 +463,15 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <remarks>
     /// <para>
     /// The binding holds the record <see cref="TryGetRecordAt(int, out VBUserDefinedTypeValue)"/> gives, with the binding as the view's handle, so the
-    /// view needs no handle of its own. When that answers <see langword="false"/>, the binding holds the record of the element's cell (<see cref="CellAt"/>), which is then made. The binding builds
+    /// view needs no handle of its own. When that answers <see langword="false"/>, the binding holds the record of the element's cell (<see cref="CellAt"/>),
+    /// which is then made. The binding builds
     /// no boxed value until its <see cref="RecordElementBinding.Value"/> is read: a caller that reads and writes the fields of
     /// <see cref="RecordElementBinding.Record"/> makes two objects, the binding and the view.
     /// </para>
     /// <para>
     /// The binding is the element's for as long as its record is (<see cref="TryGetRecordAt(int, out VBUserDefinedTypeValue)"/>): until the array is
-    /// resized (<c>ReDim</c>, <strong>MS-VBAL §5.4.3.3</strong>), which makes the variable hold another array. A fixed-size array that is erased (<c>Erase</c>,
+    /// resized (<c>ReDim</c>, <strong>MS-VBAL §5.4.3.3</strong>), which makes the variable hold another array. 
+    /// A fixed-size array that is erased (<c>Erase</c>,
     /// <strong>MS-VBAL §5.4.3.4</strong>) or assigned whole is written in place, and the binding reads the result. A caller holds the binding only while the
     /// array cannot be resized, erased or assigned whole, as a <c>ByRef</c> argument locks the array for its call.
     /// </para>
