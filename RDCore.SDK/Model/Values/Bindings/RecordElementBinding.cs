@@ -66,7 +66,7 @@ public sealed class RecordElementBinding : IBindingHandle
     /// </summary>
     /// <remarks>
     /// A value that is not a known record of the element's shape, which the copy cannot write, is held by the binding instead: <see cref="Value"/> reads it,
-    /// <see cref="Record"/> reads the record it holds, if it holds one, and the element is left as it was, as a <see cref="ValueBindingHandle"/> given it
+    /// <see cref="Record"/> reads the record it holds, if it holds one, and the element is left as it was, the way a <see cref="ValueBindingHandle"/> holds a value given to it
     /// would hold it.
     /// </remarks>
     /// <param name="resolver">Not used.</param>
