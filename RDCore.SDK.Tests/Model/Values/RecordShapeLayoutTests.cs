@@ -48,19 +48,19 @@ public sealed class RecordShapeLayoutTests
     {
         // Excel: TBN, a Byte then a record of a Byte and a Long: Inner at 4, Inner.L at 8, LenB 12.
         "N1" => Udt(Byte, Udt(Byte, Long)),
-        // Excel oracle record-layout 2026-12-19N2: a Byte then a record of a Double: at 8, 16 in all.
+        // Excel oracle record-layout 2026-12-19, N2: a Byte then a record of a Double: at 8, 16 in all.
         "N2" => Udt(Byte, Udt(Double)),
-        // Excel oracle record-layout 2026-12-19N3: a Byte then a record of an Integer: at 2, 4 in all.
+        // Excel oracle record-layout 2026-12-19, N3: a Byte then a record of an Integer: at 2, 4 in all.
         "N3" => Udt(Byte, Udt(Integer)),
-        // Excel oracle record-layout 2026-12-19N4: a Byte then a record of a Byte: at 1, 2 in all.
+        // Excel oracle record-layout 2026-12-19, N4: a Byte then a record of a Byte: at 1, 2 in all.
         "N4" => Udt(Byte, Udt(Byte)),
-        // Excel oracle record-layout 2026-12-19E1: a Long and an Integer: 8 in all, the last 2 padding (Excel TIB, an Integer and a Byte, is 4 apart in an array).
+        // Excel oracle record-layout 2026-12-19, E1: a Long and an Integer: 8 in all, the last 2 padding (Excel TIB, an Integer and a Byte, is 4 apart in an array).
         "E1" => Udt(Long, Integer),
-        // Excel oracle record-layout 2026-12-19E2: a Byte, a Double and a Byte: 0, 8, 16, 24 in all (Excel TBCB, the same with a Currency: B2 at 16, LenB 24).
+        // Excel oracle record-layout 2026-12-19, E2: a Byte, a Double and a Byte: 0, 8, 16, 24 in all (Excel TBCB, the same with a Currency: B2 at 16, LenB 24).
         "E2" => Udt(Byte, Double, Byte),
         // Excel TBCB: a Byte, a Currency and a Byte.
         "TBCB" => Udt(Byte, Currency, Byte),
-        // Excel oracle record-layout 2026-12-19E3: a Long then a record of a Long and an Integer, at the end: at 4, 12 in all.
+        // Excel oracle record-layout 2026-12-19, E3: a Long then a record of a Long and an Integer, at the end: at 4, 12 in all.
         "E3" => Udt(Long, Udt(Long, Integer)),
         // Excel TBD: a Byte and a Double, 16 apart in an array.
         "TBD" => Udt(Byte, Double),
