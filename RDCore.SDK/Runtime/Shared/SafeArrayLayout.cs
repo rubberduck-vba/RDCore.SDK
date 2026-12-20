@@ -4,8 +4,8 @@ using System.Collections.Immutable;
 namespace RDCore.SDK.Runtime.Shared;
 
 /// <summary>
-/// The bytes of a <c>SAFEARRAY</c> descriptor, the structure a dynamic array, and a <c>Variant</c> holding an array, is a pointer to in a program that runs
-/// as MS-VBA does: where each field is for a session of a given pointer width, and the reading and writing of the whole.
+/// The bytes of a <c>SAFEARRAY</c> descriptor, the structure that an array, and a <c>Variant</c> holding an array, points to in a program that runs as MS-VBA
+/// does: where each field is for a pointer width of 4 or 8 bytes, and <see cref="TryRead"/> and <see cref="Write"/> for the descriptor as a whole.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -20,34 +20,54 @@ namespace RDCore.SDK.Runtime.Shared;
 /// </remarks>
 public static class SafeArrayLayout
 {
-    /// <summary><c>FADF_AUTO</c>: the array is allocated on the stack.</summary>
+    /// <summary>
+    /// <c>FADF_AUTO</c>: the array is allocated on the stack.
+    /// </summary>
     public const short FadfAuto = 0x0001;
 
-    /// <summary><c>FADF_STATIC</c>: the array is statically allocated.</summary>
+    /// <summary>
+    /// <c>FADF_STATIC</c>: the array is statically allocated.
+    /// </summary>
     public const short FadfStatic = 0x0002;
 
-    /// <summary><c>FADF_EMBEDDED</c>: the array is embedded in a structure.</summary>
+    /// <summary>
+    /// <c>FADF_EMBEDDED</c>: the array is embedded in a structure.
+    /// </summary>
     public const short FadfEmbedded = 0x0004;
 
-    /// <summary><c>FADF_FIXEDSIZE</c>: the array may not be resized or reallocated.</summary>
+    /// <summary>
+    /// <c>FADF_FIXEDSIZE</c>: the array may not be resized or reallocated.
+    /// </summary>
     public const short FadfFixedSize = 0x0010;
 
-    /// <summary><c>FADF_HAVEIID</c>: the array has an interface identifier (the elements are interface pointers).</summary>
+    /// <summary>
+    /// <c>FADF_HAVEIID</c>: the array has an interface identifier (the elements are interface pointers).
+    /// </summary>
     public const short FadfHaveIid = 0x0040;
 
-    /// <summary><c>FADF_HAVEVARTYPE</c>: the array has a <c>VARTYPE</c> that says what its elements are.</summary>
+    /// <summary>
+    /// <c>FADF_HAVEVARTYPE</c>: the array has a <c>VARTYPE</c> that says what its elements are.
+    /// </summary>
     public const short FadfHaveVarType = 0x0080;
 
-    /// <summary><c>FADF_BSTR</c>: an array of <c>BSTR</c>s.</summary>
+    /// <summary>
+    /// <c>FADF_BSTR</c>: an array of <c>BSTR</c>s.
+    /// </summary>
     public const short FadfBstr = 0x0100;
 
-    /// <summary><c>FADF_UNKNOWN</c>: an array of <c>IUnknown</c> pointers.</summary>
+    /// <summary>
+    /// <c>FADF_UNKNOWN</c>: an array of <c>IUnknown</c> pointers.
+    /// </summary>
     public const short FadfUnknown = 0x0200;
 
-    /// <summary><c>FADF_DISPATCH</c>: an array of <c>IDispatch</c> pointers.</summary>
+    /// <summary>
+    /// <c>FADF_DISPATCH</c>: an array of <c>IDispatch</c> pointers.
+    /// </summary>
     public const short FadfDispatch = 0x0400;
 
-    /// <summary><c>FADF_VARIANT</c>: an array of <c>VARIANT</c>s.</summary>
+    /// <summary>
+    /// <c>FADF_VARIANT</c>: an array of <c>VARIANT</c>s.
+    /// </summary>
     public const short FadfVariant = 0x0800;
 
     // cDims, fFeatures, cbElements, cLocks: where pvData would begin were a pointer 1 byte wide.
@@ -99,7 +119,8 @@ public static class SafeArrayLayout
     /// <see langword="false"/> when <paramref name="bytes"/> are fewer than <see cref="SizeFor"/> says the descriptor they begin with occupies (which includes
     /// fewer than <see cref="BoundsOffset"/>, where <c>cDims</c> cannot be told), when <c>cDims</c> is less than 1 (it is 16 bits, so more than 32767 is
     /// taken for negative: no array has either), or when a dimension's <c>cElements</c> is more than <see cref="int.MaxValue"/>; otherwise <see langword="true"/>.
-    /// An address of 4 bytes is read as unsigned. Nothing else is checked: an address, a lock count or an element size that makes no sense is the caller's to judge.
+    /// A 4-byte <c>pvData</c> is read as unsigned. An 8-byte one is read as signed, so one with its high bit set gives a negative
+    /// <see cref="SafeArrayHeader.Data"/>, which <see cref="Write"/> refuses. Nothing else is checked: an address, a lock count or an element size that makes no sense is the caller's to judge.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="pointerWidth"/> is not 4 or 8.</exception>
     public static bool TryRead(ReadOnlySpan<byte> bytes, int pointerWidth, out SafeArrayHeader header)
@@ -142,8 +163,9 @@ public static class SafeArrayLayout
     }
 
     /// <summary>
-    /// Writes <paramref name="header"/> as the descriptor that begins <paramref name="destination"/>: <see cref="SizeFor"/> of its dimensions' bytes, the
-    /// padding of the 64-bit layout as zeros; whatever follows them in <paramref name="destination"/> is left as it is.
+    /// Writes <paramref name="header"/> as the descriptor that begins <paramref name="destination"/>. It sets the first <see cref="SizeFor"/> bytes for
+    /// <see cref="SafeArrayHeader.Dims"/> dimensions, with the padding of the 64-bit layout as zeros; the bytes that follow are left as they are.
+    /// Nothing is written when an exception is thrown.
     /// </summary>
     /// <param name="destination">Where the descriptor goes.</param>
     /// <param name="pointerWidth">How wide a pointer is in the session, in bytes: 4 or 8.</param>
@@ -151,8 +173,10 @@ public static class SafeArrayLayout
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="pointerWidth"/> is not 4 or 8.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="destination"/> is shorter than <see cref="SizeFor"/> of <see cref="SafeArrayHeader.Dims"/>; <see cref="SafeArrayHeader.Dims"/> is less than 1;
-    /// <see cref="SafeArrayHeader.Bounds"/> has not <see cref="SafeArrayHeader.Dims"/> items or one of them has a negative count; or the address is
-    /// negative or, with 4-byte pointers, more than <see cref="uint.MaxValue"/> (what <see cref="TryRead"/> would not give back).
+    /// <see cref="SafeArrayHeader.Bounds"/> is the default value, has not <see cref="SafeArrayHeader.Dims"/> items, or has an item with a negative count; or
+    /// <see cref="SafeArrayHeader.Data"/> is a negative address (with either pointer width, so the negative address that
+    /// <see cref="TryRead"/> returns for an 8-byte <c>pvData</c> with its high bit set is refused) or, with 4-byte pointers, an address above
+    /// <see cref="uint.MaxValue"/>.
     /// </exception>
     public static void Write(Span<byte> destination, int pointerWidth, SafeArrayHeader header)
     {
