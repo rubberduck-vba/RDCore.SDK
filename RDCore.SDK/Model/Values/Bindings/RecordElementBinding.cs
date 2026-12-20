@@ -6,11 +6,12 @@ namespace RDCore.SDK.Model.Values.Bindings;
 
 /// <summary>
 /// Represents the binding of an element of an array of records, which a caller gives a <c>ByRef</c> parameter declared as the record's type: the parameter
-/// is a second name for the element (<strong>MS-VBAL §5.3.1.11</strong>). Made by <see cref="VBArrayValue.RecordBindingAt"/>.
+/// is a second name for the element (<strong>MS-VBAL §5.3.1.11</strong>). Made by <see cref="VBArrayValue.RecordElementAt"/> for an element that has a cell,
+/// or that the array's block cannot give a view of: the binding of an element the block holds with no cell is a <see cref="RecordElementValue"/>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The binding holds the element's <see cref="Record"/>, the element itself: a field written in it, or a record let to it
+/// The binding holds the element's <see cref="Record"/>, the record of the element's cell, the element itself: a field written in it, or a record let to it
 /// (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>, <strong>MS-VBAL §5.4.3.8</strong>), is the element's. It also says which element of which array it is
 /// (<see cref="Array"/>, <see cref="FlatIndex"/>), so that a runtime that gives variables addresses can give the parameter the element's address.
 /// </para>
@@ -25,12 +26,12 @@ namespace RDCore.SDK.Model.Values.Bindings;
 /// call.
 /// </para>
 /// </remarks>
-public sealed class RecordElementBinding : IBindingHandle
+public sealed class RecordElementBinding : IRecordElementBinding
 {
     private VBUserDefinedTypeValue? _record;
     private IRuntimeValue? _value;
 
-    // the binding of the element at flatIndex of array, which holds no record until VBArrayValue.RecordBindingAt gives it one (Holding).
+    // the binding of the element at flatIndex of array, which holds no record until VBArrayValue.RecordElementAt gives it one (Holding).
     internal RecordElementBinding(VBArrayValue array, int flatIndex) => (Array, FlatIndex) = (array, flatIndex);
 
     /// <summary>
@@ -44,8 +45,8 @@ public sealed class RecordElementBinding : IBindingHandle
     public int FlatIndex { get; }
 
     /// <summary>
-    /// The element's record: a view of the array's block at the element's offsets, bound to this binding, or the record of the element's cell
-    /// (<see cref="VBArrayValue.RecordBindingAt"/>).
+    /// The element's record: the record of the element's cell (<see cref="VBArrayValue.CellAt"/>), or the record of a value let to this binding that could
+    /// not be written in the element (<see cref="SetValue"/>).
     /// </summary>
     public VBUserDefinedTypeValue Record => _record!;
 

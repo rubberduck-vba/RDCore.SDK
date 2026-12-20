@@ -396,32 +396,61 @@ public sealed class VBArrayValueRecordLetTests
         Assert.AreEqual((7L, 0.25, 3L, 1.5), ReadInPlace(resized, 0), "the array made keeps what was there, and no write since");
     }
 
-    // the binding of an element with no cell (RecordBindingAt): its record is the element, a view bound to the binding itself, and no cell is made.
+    // the binding of an element with no cell (RecordElementAt): one object, the view of the element, which is its own binding and its own record; no cell
+    // is made.
     [TestMethod]
-    public void TheBindingOfAnElementWithNoCell_HoldsTheElement_AsAViewBoundToIt()
+    public void TheBindingOfAnElementWithNoCell_IsTheElementItself_OneObject()
     {
         var lines = Lines();
 
-        var binding = lines.RecordBindingAt(1)!;
+        var binding = lines.RecordElementAt(1)!;
         Write(binding.Record, 7, 0.25, 3, 1.5);
 
         Assert.AreSame(lines, binding.Array);
         Assert.AreEqual(1, binding.FlatIndex);
-        Assert.AreSame(binding, binding.Record.Handle, "the view has no handle of its own");
+        Assert.AreSame<object>(binding, binding.Record, "the binding is the record");
+        Assert.AreSame<object>(binding, binding.Record.Handle, "the record is bound to itself");
         Assert.IsFalse(lines.MadeCells.Any(), "no cell is made of the element");
         Assert.AreEqual((7L, 0.25, 3L, 1.5), ReadInPlace(lines, 1));
         Assert.AreEqual((0L, 0.0, 0L, 0.0), ReadInPlace(lines, 0), "another element is not written");
     }
 
+    // what a call that gives an element to a ByRef parameter allocates: one object, not a binding and a view (two, about 120 bytes).
+    [TestMethod]
+    public void TheBindingOfAnElementWithNoCell_AllocatesOneObjectPerCall()
+    {
+        const int calls = 1000;
+        var lines = new VBFixedSizeArrayValue([(1, calls)], Line);
+        GC.KeepAlive(lines.RecordElementAt(0));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var index = 0; index < calls; index++)
+        {
+            GC.KeepAlive(lines.RecordElementAt(index));
+        }
+
+        var perCall = (GC.GetAllocatedBytesForCurrentThread() - before) / (double)calls;
+        Assert.IsTrue(perCall <= 96, $"{perCall} bytes a call");
+    }
+
     [TestMethod]
     public void TheValueOfTheBinding_IsItsRecordBoxed_TheSameObjectAtEachRead()
     {
-        var binding = Lines().RecordBindingAt(0)!;
+        var binding = Lines().RecordElementAt(0)!;
 
         var value = binding.GetValue(Substitute.For<IRuntimeSymbolResolver>());
 
         Assert.AreSame(binding.Record, ((VBRuntimeValue<VBRuntimeUserDefinedTypeValue>)value).StoredValue.UserDefinedType);
         Assert.AreSame(value, binding.Value);
+    }
+
+    // the record is its own handle: printing it prints neither, or it would print itself forever.
+    [TestMethod]
+    public void TheBindingOfAnElementWithNoCell_PrintsItsIndex()
+    {
+        var binding = Lines().RecordElementAt(1)!;
+
+        StringAssert.Contains(binding.ToString(), "FlatIndex = 1");
     }
 
     // a record with reference fields has none in a view: its binding holds the record its cell holds, made then.
@@ -431,9 +460,24 @@ public sealed class VBArrayValueRecordLetTests
         var named = Udt("TNamedBound", ("Quantity", VBLongType.TypeInfo), ("Name", VBStringType.TypeInfo));
         var array = new VBFixedSizeArrayValue([(1, 3)], named);
 
-        var binding = array.RecordBindingAt(2)!;
+        var binding = array.RecordElementAt(2)!;
 
+        Assert.IsInstanceOfType<RecordElementBinding>(binding);
         Assert.AreSame(CellRecordAt(array, 2), binding.Record);
+        Assert.AreEqual(2, binding.FlatIndex);
+    }
+
+    // an element with a cell already made is the record its cell holds, not a view beside it.
+    [TestMethod]
+    public void TheBindingOfAnElementWithACell_HoldsTheRecordItsCellHolds()
+    {
+        var lines = Lines();
+        var record = CellRecordAt(lines, 1);
+
+        var binding = lines.RecordElementAt(1)!;
+
+        Assert.IsInstanceOfType<RecordElementBinding>(binding);
+        Assert.AreSame(record, binding.Record);
     }
 
     // a record let to the binding (MS-VBAL §5.4.3.8) is a copy written in the element, where it is.
@@ -441,7 +485,7 @@ public sealed class VBArrayValueRecordLetTests
     public void ARecordLetToTheBinding_IsWrittenInTheElement()
     {
         var lines = Lines();
-        var binding = lines.RecordBindingAt(1)!;
+        var binding = lines.RecordElementAt(1)!;
         var record = binding.Record;
 
         binding.SetValue(Substitute.For<IRuntimeSymbolResolver>(),
@@ -454,8 +498,8 @@ public sealed class VBArrayValueRecordLetTests
     [TestMethod]
     public void NoElement_OrNoArrayOfRecords_HasNoBinding()
     {
-        Assert.IsNull(Lines().RecordBindingAt(3), "no element there");
-        Assert.IsNull(Lines().RecordBindingAt(-1));
-        Assert.IsNull(new VBFixedSizeArrayValue([(1, 3)], VBLongType.TypeInfo).RecordBindingAt(0), "not an array of records");
+        Assert.IsNull(Lines().RecordElementAt(3), "no element there");
+        Assert.IsNull(Lines().RecordElementAt(-1));
+        Assert.IsNull(new VBFixedSizeArrayValue([(1, 3)], VBLongType.TypeInfo).RecordElementAt(0), "not an array of records");
     }
 }
