@@ -596,9 +596,10 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     /// <param name="source">The array of records the element is in.</param>
     /// <param name="flatIndex">From 0 to <see cref="VBArrayValue.Length"/> minus 1, in the order <see cref="VBArrayValue.ElementAt"/> reads the
     /// elements.</param>
-    /// <returns><see langword="false"/> when <paramref name="source"/> is not known or is not an array of records of this record's <see cref="Shape"/>, there
-    /// is no element at <paramref name="flatIndex"/>, or the element is not known: the elements with no cell were forgotten
-    /// (<see cref="VBArrayValue.ForgetElements"/>), or its cell or the record it holds is not known.</returns>
+    /// <returns><see langword="false"/> when <paramref name="source"/> is not known or is not an array of records of this record's <see cref="Shape"/>,
+    /// there is no element at <paramref name="flatIndex"/>, the element starts as a record of another shape, or the element is not known: the elements with
+    /// no cell were forgotten (<see cref="VBArrayValue.ForgetElements"/>), or its cell is not known or cannot be read, or the record it holds is not
+    /// known.</returns>
     public bool TryLetFromElement(VBArrayValue source, int flatIndex)
     {
         if (!source.TryLocateRecord(flatIndex, _shape, written: false, out var from))

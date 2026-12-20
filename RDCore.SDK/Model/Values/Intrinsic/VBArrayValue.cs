@@ -336,8 +336,9 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <param name="flatIndex">From 0 to <see cref="Length"/> minus 1, in the order <see cref="ElementAt"/> reads the elements.</param>
     /// <param name="source">The record assigned, the element's own record included.</param>
     /// <returns><see langword="false"/> when this array is not known or holds no records of <paramref name="source"/>'s
-    /// <see cref="VBUserDefinedTypeValue.Shape"/>, there is no element at the index, or <paramref name="source"/> or the element is not known: the elements
-    /// with no cell were forgotten (<see cref="ForgetElements"/>), or its cell or the record it holds is not known.</returns>
+    /// <see cref="VBUserDefinedTypeValue.Shape"/>, there is no element at the index, the element starts as a record of another shape, or
+    /// <paramref name="source"/> or the element is not known: the elements with no cell were forgotten (<see cref="ForgetElements"/>), or its cell is not
+    /// known or cannot be read and written, or the record it holds is not known.</returns>
     public bool TryLetRecordAt(int flatIndex, VBUserDefinedTypeValue source)
     {
         if (source.IsIndeterminate || !TryLocateRecord(flatIndex, source.Shape, written: true, out var to))
@@ -364,7 +365,8 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <param name="source">The array of records the element assigned from is in.</param>
     /// <param name="sourceIndex">The element assigned from, a flat index of <paramref name="source"/>.</param>
     /// <returns><see langword="false"/> when either array is not known or the two do not hold records of one <see cref="RecordShape"/>, there is no element at
-    /// either index, or either element is not known, as <see cref="TryLetRecordAt(int, VBUserDefinedTypeValue)"/> says.</returns>
+    /// either index, either element starts as a record of another shape, or either element is not known, as
+    /// <see cref="TryLetRecordAt(int, VBUserDefinedTypeValue)"/> says.</returns>
     public bool TryLetRecordAt(int flatIndex, VBArrayValue source, int sourceIndex)
     {
         if (_store.Records is not { } shape || !source.TryLocateRecord(sourceIndex, shape, written: false, out var from)
@@ -427,28 +429,31 @@ public abstract record class VBArrayValue : VBTypedValue
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The record is the element itself, a variable of the array (<strong>MS-VBAL §2.1</strong>): a field written in it (<see cref="VBUserDefinedTypeValue.TryLetFieldAt"/>,
-    /// <see cref="VBUserDefinedTypeValue.TryWriteBytesField"/>) or a record let to it (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>,
-    /// <strong>MS-VBAL §5.4.3.8</strong>, <strong>§5.5.1.2.8</strong>) is the element's, and the element read through its cell, made then or later, reads
-    /// it. A caller that gives the record to a <c>ByRef</c> parameter (<strong>MS-VBAL §5.3.1.11</strong>) gives the element.
+    /// The record is the element itself, a variable of the array (<strong>MS-VBAL §2.1</strong>): a field written in it
+    /// (<see cref="VBUserDefinedTypeValue.TryLetFieldAt"/>, <see cref="VBUserDefinedTypeValue.TryWriteBytesField"/>) or a record let to it
+    /// (<see cref="VBUserDefinedTypeValue.TryLetFrom"/>, <strong>MS-VBAL §5.4.3.8</strong>, <strong>§5.5.1.2.8</strong>) is the element's, and the element
+    /// read through its cell, made then or later, reads it. A caller that gives the record to a <c>ByRef</c> parameter (<strong>MS-VBAL §5.3.1.11</strong>)
+    /// gives the element.
     /// </para>
     /// <para>
     /// A view is given only of a record of bytes alone (<see cref="RecordShape.SlotCount"/> 0), all of which the block holds: the reference fields of a
     /// record are filled when its cell is made, so a view of one with no cell would have none. Two views of one element are two objects that read and write
-    /// the same bytes, and a cell made of the element afterwards is a third. Nothing made of a view's fields (<see cref="VBUserDefinedTypeValue.StoredFieldAt"/>)
-    /// is lost: it is kept in the block, as a cell's record keeps it.
+    /// the same bytes, and a cell made of the element afterwards is a third. A cell made of a field of a view
+    /// (<see cref="VBUserDefinedTypeValue.StoredFieldAt"/>) reads and writes the block, so what is written through it is the element's.
     /// </para>
     /// <para>
-    /// The record is the element's until the array is resized (<c>ReDim</c>, <strong>MS-VBAL §5.4.3.3</strong>), erased (<c>Erase</c>,
-    /// <strong>MS-VBAL §5.4.3.4</strong>) or assigned whole: those make the variable hold another array, whose elements this record is not. A caller holds
-    /// it no longer than the array cannot be any of these, as a <c>ByRef</c> argument locks the array for its call.
+    /// The record is the element's until the array is resized (<c>ReDim</c>, <strong>MS-VBAL §5.4.3.3</strong>): that makes the variable hold another array,
+    /// whose elements this record is not. A fixed-size array that is erased (<c>Erase</c>, <strong>MS-VBAL §5.4.3.4</strong>, <see cref="ResetElements"/>) or
+    /// assigned whole (<see cref="TryLetFrom"/>) is written in place, and the record reads the result. A caller holds the record only while the array cannot
+    /// be resized, erased or assigned whole, as a <c>ByRef</c> argument locks the array for its call.
     /// </para>
     /// </remarks>
     /// <param name="flatIndex">From 0 to <see cref="Length"/> minus 1, in the order <see cref="ElementAt"/> reads the elements.</param>
     /// <param name="record">The element's record; <see langword="null"/> when the answer is <see langword="false"/>.</param>
     /// <returns><see langword="false"/> when this array is not known or holds no records, there is no element at the index, or the element is not known (the
-    /// elements with no cell were forgotten, <see cref="ForgetElements"/>; its cell or the record it holds is not known), or has no cell and is a record with
-    /// reference fields or starts as a record of another shape: the caller reads the record its cell holds (<see cref="CellAt"/>).</returns>
+    /// elements with no cell were forgotten, <see cref="ForgetElements"/>; its cell is not known or cannot be read, or the record it holds is not known), or
+    /// has no cell and is a record with reference fields or starts as a record of another shape: the caller reads the record its cell holds
+    /// (<see cref="CellAt"/>).</returns>
     public bool TryGetRecordAt(int flatIndex, [NotNullWhen(true)] out VBUserDefinedTypeValue? record)
     {
         record = null;
