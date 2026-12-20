@@ -252,6 +252,26 @@ public sealed class VBArrayValueRecordLetTests
         Assert.IsFalse(((IKnowledgeBinding)lines.CellAt(0)!).IsKnown, "the element read in its cell is not known");
     }
 
+    // an array whose elements start as records of another shape (a type of the same symbol with another members array: one edited) holds each in a record
+    // of its own once made, not in the block: no element of it is let or given in the block.
+    [TestMethod]
+    public void AnElementThatStartsAsARecordOfAnotherShape_IsNotLetOrGivenInTheBlock()
+    {
+        // a type of its own: the shapes are cached by symbol, which other tests running at the same time read.
+        var declared = Udt("TDeclared", ("N", VBLongType.TypeInfo), ("D", VBDoubleType.TypeInfo));
+        var edited = new VBUserDefinedType(declared.Symbol, [.. declared.Members]);
+        var lines = new VBFixedSizeArrayValue([(1, 3)], declared, elementDefault: () => new VBUserDefinedTypeValue(edited));
+        var line = new VBUserDefinedTypeValue(declared);
+        Assert.IsTrue(line.TryWriteBytesField(0, RecordFieldEncoding.Int32, 7, 0));
+        Assert.AreNotSame(line.Shape, RecordShape.Of(edited), "the premise: another members array is another shape");
+
+        Assert.IsFalse(lines.TryGetRecordAt(1, out _));
+        Assert.IsFalse(line.TryLetFromElement(lines, 2));
+        Assert.IsFalse(lines.TryLetRecordAt(0, line));
+
+        Assert.AreEqual(7, line.FieldAt(0)!.RuntimeValue.BoxedValue, "nothing is written");
+    }
+
     [TestMethod]
     public void ARecordOfAnotherShape_AnArrayOfAnotherKind_NoElement_OrASourceNotKnown_IsNotLet()
     {
@@ -265,6 +285,7 @@ public sealed class VBArrayValueRecordLetTests
         Assert.IsFalse(lines.TryLetRecordAt(0, spots, 0), "an element of another type");
         Assert.IsFalse(line.TryLetFromElement(spots, 0));
         Assert.IsFalse(longs.TryLetRecordAt(0, line), "not an array of records");
+        Assert.IsFalse(longs.TryLetRecordAt(0, lines, 0));
         Assert.IsFalse(line.TryLetFromElement(longs, 0));
         Assert.IsFalse(lines.TryLetRecordAt(3, line), "no element there");
         Assert.IsFalse(lines.TryLetRecordAt(-1, line));
