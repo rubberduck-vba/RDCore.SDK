@@ -111,11 +111,13 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     }
 
     // the element at index of an array's block of records of shape, each field as start holds it, or its type's default without one: start is a record of
-    // shape that each element of the array starts as, whose bytes are zero and known, as a record's are when it starts.
-    internal static VBUserDefinedTypeValue ElementOf(ValueBlock block, RecordShape shape, int index, VBUserDefinedTypeValue? start)
+    // shape that each element of the array starts as, whose bytes are zero and known, as a record's are when it starts. Bound to handle, when given: the
+    // binding of the element the record is (RecordElementBinding), so that the view needs no handle of its own.
+    internal static VBUserDefinedTypeValue ElementOf(ValueBlock block, RecordShape shape, int index, VBUserDefinedTypeValue? start,
+        IBindingHandle? handle = null)
     {
-        var element = new VBUserDefinedTypeValue(new ValueBindingHandle(new VBRuntimeReference(MemoryAddress.Zero)), block, shape, index * shape.ByteSize,
-            index * shape.SlotCount, index * shape.PlaceCount);
+        var element = new VBUserDefinedTypeValue(handle ?? new ValueBindingHandle(new VBRuntimeReference(MemoryAddress.Zero)), block, shape,
+            index * shape.ByteSize, index * shape.SlotCount, index * shape.PlaceCount);
         if (shape.SlotCount == 0)
         {
             return element;

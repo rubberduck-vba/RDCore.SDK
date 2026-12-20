@@ -454,7 +454,45 @@ public abstract record class VBArrayValue : VBTypedValue
     /// elements with no cell were forgotten, <see cref="ForgetElements"/>; its cell is not known or cannot be read, or the record it holds is not known), or
     /// has no cell and is a record with reference fields or starts as a record of another shape: the caller reads the record its cell holds
     /// (<see cref="CellAt"/>).</returns>
-    public bool TryGetRecordAt(int flatIndex, [NotNullWhen(true)] out VBUserDefinedTypeValue? record)
+    public bool TryGetRecordAt(int flatIndex, [NotNullWhen(true)] out VBUserDefinedTypeValue? record) => TryGetRecordAt(flatIndex, handle: null, out record);
+
+    /// <summary>
+    /// The binding of the element at a flat index of an array of records, which a caller gives a <c>ByRef</c> parameter declared as the record's type
+    /// (<strong>MS-VBAL §5.3.1.11</strong>): one object, which holds the element's record and says which element of which array it is.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The binding holds the record <see cref="TryGetRecordAt"/> gives, with the binding as the view's handle, so the view needs no handle of its own. When
+    /// that answers <see langword="false"/>, the binding holds the record of the element's cell (<see cref="CellAt"/>), which is then made. The binding builds
+    /// no boxed value until its <see cref="RecordElementBinding.Value"/> is read: a caller that reads and writes the fields of
+    /// <see cref="RecordElementBinding.Record"/> makes two objects, the binding and the view.
+    /// </para>
+    /// <para>
+    /// The binding is the element's for as long as its record is (<see cref="TryGetRecordAt"/>): until the array is resized (<c>ReDim</c>,
+    /// <strong>MS-VBAL §5.4.3.3</strong>), which makes the variable hold another array. A fixed-size array that is erased (<c>Erase</c>,
+    /// <strong>MS-VBAL §5.4.3.4</strong>) or assigned whole is written in place, and the binding reads the result. A caller holds the binding only while the
+    /// array cannot be resized, erased or assigned whole, as a <c>ByRef</c> argument locks the array for its call.
+    /// </para>
+    /// </remarks>
+    /// <param name="flatIndex">From 0 to <see cref="Length"/> minus 1, in the order <see cref="ElementAt"/> reads the elements.</param>
+    /// <returns><see langword="null"/> when this array is not known or holds no records, there is no element at the index, or the element's record is not
+    /// known.</returns>
+    public RecordElementBinding? RecordBindingAt(int flatIndex)
+    {
+        if (IsIndeterminate || (uint)flatIndex >= (uint)_length || _store.Records is null)
+        {
+            return null;
+        }
+
+        var binding = new RecordElementBinding(this, flatIndex);
+        var record = TryGetRecordAt(flatIndex, binding, out var viewed) ? viewed
+            : Cell(flatIndex).Value is VBRuntimeValue<VBRuntimeUserDefinedTypeValue> { StoredValue.UserDefinedType: var held } ? held
+            : null;
+        return record is null ? null : binding.Holding(record);
+    }
+
+    // the record TryGetRecordAt gives, a view bound to handle when one is given.
+    private bool TryGetRecordAt(int flatIndex, IBindingHandle? handle, [NotNullWhen(true)] out VBUserDefinedTypeValue? record)
     {
         record = null;
         if (IsIndeterminate || (uint)flatIndex >= (uint)_length || _store.Records is not { } shape)
@@ -473,7 +511,7 @@ public abstract record class VBArrayValue : VBTypedValue
             return false;
         }
 
-        record = VBUserDefinedTypeValue.ElementOf(_store.Block, shape, flatIndex, start: null);
+        record = VBUserDefinedTypeValue.ElementOf(_store.Block, shape, flatIndex, start: null, handle);
         return true;
     }
 
