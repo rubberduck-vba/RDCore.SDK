@@ -395,4 +395,67 @@ public sealed class VBArrayValueRecordLetTests
 
         Assert.AreEqual((7L, 0.25, 3L, 1.5), ReadInPlace(resized, 0), "the array made keeps what was there, and no write since");
     }
+
+    // the binding of an element with no cell (RecordBindingAt): its record is the element, a view bound to the binding itself, and no cell is made.
+    [TestMethod]
+    public void TheBindingOfAnElementWithNoCell_HoldsTheElement_AsAViewBoundToIt()
+    {
+        var lines = Lines();
+
+        var binding = lines.RecordBindingAt(1)!;
+        Write(binding.Record, 7, 0.25, 3, 1.5);
+
+        Assert.AreSame(lines, binding.Array);
+        Assert.AreEqual(1, binding.FlatIndex);
+        Assert.AreSame(binding, binding.Record.Handle, "the view has no handle of its own");
+        Assert.IsFalse(lines.MadeCells.Any(), "no cell is made of the element");
+        Assert.AreEqual((7L, 0.25, 3L, 1.5), ReadInPlace(lines, 1));
+        Assert.AreEqual((0L, 0.0, 0L, 0.0), ReadInPlace(lines, 0), "another element is not written");
+    }
+
+    [TestMethod]
+    public void TheValueOfTheBinding_IsItsRecordBoxed_TheSameObjectAtEachRead()
+    {
+        var binding = Lines().RecordBindingAt(0)!;
+
+        var value = binding.GetValue(Substitute.For<IRuntimeSymbolResolver>());
+
+        Assert.AreSame(binding.Record, ((VBRuntimeValue<VBRuntimeUserDefinedTypeValue>)value).StoredValue.UserDefinedType);
+        Assert.AreSame(value, binding.Value);
+    }
+
+    // a record with reference fields has none in a view: its binding holds the record its cell holds, made then.
+    [TestMethod]
+    public void TheBindingOfAnElementWithAReferenceField_HoldsTheRecordItsCellHolds()
+    {
+        var named = Udt("TNamedBound", ("Quantity", VBLongType.TypeInfo), ("Name", VBStringType.TypeInfo));
+        var array = new VBFixedSizeArrayValue([(1, 3)], named);
+
+        var binding = array.RecordBindingAt(2)!;
+
+        Assert.AreSame(CellRecordAt(array, 2), binding.Record);
+    }
+
+    // a record let to the binding (MS-VBAL §5.4.3.8) is a copy written in the element, where it is.
+    [TestMethod]
+    public void ARecordLetToTheBinding_IsWrittenInTheElement()
+    {
+        var lines = Lines();
+        var binding = lines.RecordBindingAt(1)!;
+        var record = binding.Record;
+
+        binding.SetValue(Substitute.For<IRuntimeSymbolResolver>(),
+            new VBRuntimeValue<VBRuntimeUserDefinedTypeValue>(new VBRuntimeUserDefinedTypeValue(NewLine(7, 0.25, 3, 1.5))));
+
+        Assert.AreEqual((7L, 0.25, 3L, 1.5), ReadInPlace(lines, 1));
+        Assert.AreSame(record, binding.Record, "the element is still the record");
+    }
+
+    [TestMethod]
+    public void NoElement_OrNoArrayOfRecords_HasNoBinding()
+    {
+        Assert.IsNull(Lines().RecordBindingAt(3), "no element there");
+        Assert.IsNull(Lines().RecordBindingAt(-1));
+        Assert.IsNull(new VBFixedSizeArrayValue([(1, 3)], VBLongType.TypeInfo).RecordBindingAt(0), "not an array of records");
+    }
 }
