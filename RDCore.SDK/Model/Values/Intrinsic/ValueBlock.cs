@@ -3,8 +3,10 @@ using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
+using RDCore.SDK.Runtime.Shared;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace RDCore.SDK.Model.Values.Intrinsic;
 
@@ -87,7 +89,8 @@ public sealed class ValueBlock
     /// then calls another method, awaits (it is still set after the <see langword="await"/>, on whatever thread the method resumes), or starts a task or
     /// a thread, sees it set there. A flow that never set it, such as another thread's own, sees <see langword="false"/>. A change made inside an
     /// <see langword="async"/> method is not seen by its caller once the method returns, so a method that is awaited and sets it does not set it for the
-    /// code that awaited it: set it in the flow that runs the program, before the first value is made. It is <see langword="false"/> until it is set, and a
+    /// code that awaited it: set it in the flow that runs the program, before the first value is made, with <see cref="PinNewBlocks"/>, whose scope sets
+    /// it back when the program ends. It is <see langword="false"/> until it is set, and a
     /// block made while it is <see langword="false"/> is the same as one made by a runtime that never sets it. Every reader and writer of a block works the
     /// same on a pinned block.
     /// </para>
@@ -106,6 +109,77 @@ public sealed class ValueBlock
     /// <see cref="PinsNewBlocks"/> was set.
     /// </remarks>
     public bool IsPinned { get; }
+
+    /// <summary>
+    /// Sets <see cref="PinsNewBlocks"/> in the current flow of execution until the returned scope is disposed, which sets it back to what it was before.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This method is not <see langword="async"/>, so the setting it makes is its caller's: it holds in the caller, in each method the caller calls and each
+    /// task it starts, and after each <see langword="await"/> of the caller, until the scope is disposed. Disposing the scope where it was made (a
+    /// <see langword="using"/> in the method that runs the program) ends it there, so that the flow that ran the program makes no pinned block after the
+    /// program ends: a host that runs one program after another, such as a REPL, pins the blocks of a program that gives addresses and of no other.
+    /// </para>
+    /// <para>
+    /// Scopes nest: an inner scope disposed sets back the value the outer one set. A task started inside a scope keeps the value it started with after the
+    /// scope is disposed; one started after sees the value set back. Disposing a scope twice sets back the same value twice; disposing the default
+    /// <see cref="PinningScope"/> does nothing.
+    /// </para>
+    /// </remarks>
+    /// <returns>The scope, which a <see langword="using"/> disposes.</returns>
+    public static PinningScope PinNewBlocks()
+    {
+        var scope = new PinningScope(PinsNewBlocks);
+        PinsNewBlocks = true;
+        return scope;
+    }
+
+    /// <summary>
+    /// The address in the process of the byte at <paramref name="offset"/> of the block's <see cref="Bytes"/>, which native code reads and writes: the
+    /// address stays the byte's for the block's life.
+    /// </summary>
+    /// <remarks>
+    /// Only a pinned block's bytes have an address (<see cref="IsPinned"/>): the garbage collector moves the bytes of any other block. A writer at the address
+    /// writes the block's bytes behind the cells made of them, which read what was written once <see cref="Written"/> is called.
+    /// </remarks>
+    /// <param name="offset">The byte's offset in <see cref="Bytes"/>.</param>
+    /// <param name="address">The byte's address; <see cref="MemoryAddress.Zero"/> when there is none.</param>
+    /// <returns>
+    /// <see langword="false"/> when the block is not pinned, has no bytes, or <paramref name="offset"/> is not the offset of one of its bytes.
+    /// </returns>
+    public bool TryGetAddress(int offset, out MemoryAddress address)
+    {
+        if (!IsPinned || (uint)offset >= (uint)Bytes.Length)
+        {
+            address = MemoryAddress.Zero;
+            return false;
+        }
+
+        address = new MemoryAddress((long)Marshal.UnsafeAddrOfPinnedArrayElement(Bytes, offset));
+        return true;
+    }
+
+    /// <summary>
+    /// The scope of a <see cref="PinNewBlocks"/>: disposing it sets <see cref="PinsNewBlocks"/> back to what it was when the scope was made.
+    /// </summary>
+    public readonly struct PinningScope : IDisposable
+    {
+        private readonly bool _made;
+        private readonly bool _was;
+
+        internal PinningScope(bool was) => (_made, _was) = (true, was);
+
+        /// <summary>
+        /// Sets <see cref="PinsNewBlocks"/> back to what it was when the scope was made, in the current flow of execution.
+        /// </summary>
+        public void Dispose()
+        {
+            if (_made)
+            {
+                PinsNewBlocks = _was;
+            }
+        }
+    }
 
     // count zero bytes, pinned when the flow says so. A block of no bytes holds the empty array, which has no address worth keeping.
     private static (byte[], bool) NewBytes(int count) => PinsNewBlocks

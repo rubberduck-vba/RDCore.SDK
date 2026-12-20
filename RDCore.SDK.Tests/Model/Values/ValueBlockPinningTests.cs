@@ -133,4 +133,83 @@ public sealed class ValueBlockPinningTests
         Assert.IsTrue(await started, "started while pinning");
         Assert.IsFalse(await other, "started after the switch was turned off");
     }
+
+    // a byte of a pinned block has the address the bytes array has for it, which native code writes and the field's cell reads once the block is written.
+    [TestMethod]
+    public void AByteOfAPinnedBlock_HasItsAddress_WhichAWriterThereWritesTheFieldThrough()
+    {
+        var record = Pinning(() => new VBUserDefinedTypeValue(InvalidBindingHandle.Default, Udt("T", ("A", VBLongType.TypeInfo), ("B", VBLongType.TypeInfo))));
+        var block = record.Block;
+        _ = record.FieldAt(1)!.RuntimeValue;
+
+        Assert.IsTrue(block.TryGetAddress(4, out var address));
+        Assert.AreEqual((long)Marshal.UnsafeAddrOfPinnedArrayElement(block.Bytes, 4), address.Value);
+        Marshal.WriteInt32((nint)address.Value, 1234);
+        block.Written();
+        Assert.AreEqual(1234, record.FieldAt(1)!.RuntimeValue.BoxedValue, "the field written at its address");
+    }
+
+    // only a pinned block's bytes have an address, and only its own bytes: none for an offset out of its bytes, nor for a block of no bytes.
+    [TestMethod]
+    [DataRow("unpinned", 0)]
+    [DataRow("pinned", -1)]
+    [DataRow("pinned", 8)]
+    [DataRow("pinned, no bytes", 0)]
+    public void NoAddress_ForAByteOfAnUnpinnedBlock_OrOutOfItsBytes(string block, int offset)
+    {
+        var shape = RecordShape.Of(block == "pinned, no bytes" ? Udt("T", ("S", VBStringType.TypeInfo)) : Udt("T", ("A", VBLongType.TypeInfo), ("B", VBLongType.TypeInfo)));
+        var made = block == "unpinned" ? new ValueBlock(shape) : Pinning(() => new ValueBlock(shape));
+        Assert.AreEqual(block != "unpinned", made.IsPinned, "the premise");
+
+        Assert.IsFalse(made.TryGetAddress(offset, out var address));
+        Assert.AreEqual(RDCore.SDK.Runtime.Shared.MemoryAddress.Zero, address);
+    }
+
+    // the scope sets the switch for the flow that made it until it is disposed, which sets back what was set before: an outer scope's value, or none.
+    [TestMethod]
+    public void APinningScope_SetsTheSwitch_UntilDisposed_ThenSetsBackWhatWasSet()
+    {
+        Assert.IsFalse(ValueBlock.PinsNewBlocks, "the premise: the switch is off");
+        var outer = ValueBlock.PinNewBlocks();
+        Assert.IsTrue(ValueBlock.PinsNewBlocks, "outer");
+        Assert.IsTrue(new ValueBlock(RecordShape.Of(Udt("T", ("A", VBLongType.TypeInfo)))).IsPinned, "a block made in the scope");
+
+        using (ValueBlock.PinNewBlocks())
+        {
+            Assert.IsTrue(ValueBlock.PinsNewBlocks, "inner");
+        }
+
+        Assert.IsTrue(ValueBlock.PinsNewBlocks, "the inner scope set back the outer's");
+        outer.Dispose();
+        Assert.IsFalse(ValueBlock.PinsNewBlocks, "the outer scope set back none");
+        Assert.IsFalse(new ValueBlock(RecordShape.Of(Udt("T", ("A", VBLongType.TypeInfo)))).IsPinned, "a block made after it");
+        default(ValueBlock.PinningScope).Dispose();
+        Assert.IsFalse(ValueBlock.PinsNewBlocks, "the default scope sets nothing");
+    }
+
+    // a scope made by a method its caller calls is the caller's (an AsyncLocal set in a method that is not async stays set in its caller): it holds after
+    // an await of the caller, flows into a task started in it, which keeps it, and no longer holds in the caller once disposed.
+    [TestMethod]
+    public async Task APinningScope_HoldsInTheFlowThatMadeIt_AcrossAwaits_AndEndsWhenDisposed()
+    {
+        Task<bool> started;
+        var gate = new TaskCompletionSource();
+        using (StartPinning())
+        {
+            await Task.Yield();
+            Assert.IsTrue(ValueBlock.PinsNewBlocks, "after an await in the scope");
+            started = Task.Run(async () =>
+            {
+                await gate.Task;
+                return ValueBlock.PinsNewBlocks;
+            });
+        }
+
+        Assert.IsFalse(ValueBlock.PinsNewBlocks, "after the scope");
+        gate.SetResult();
+        Assert.IsTrue(await started, "a task started in the scope keeps it");
+        Assert.IsFalse(await Task.Run(() => ValueBlock.PinsNewBlocks), "a task started after the scope");
+    }
+
+    private static ValueBlock.PinningScope StartPinning() => ValueBlock.PinNewBlocks();
 }
