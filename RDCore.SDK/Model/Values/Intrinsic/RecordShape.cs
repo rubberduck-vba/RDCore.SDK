@@ -14,9 +14,12 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The bytes of a block are laid out by the shape in declaration order, a bytes field at an offset aligned to its own width and a nested record at a
-/// multiple of 8. They are not the record's memory image (<see cref="VBUserDefinedTypeLayout"/>), which depends on the pointer width and on the lengths
-/// of fixed-size array fields: a shape is one per type, so that an offset into the bytes is a constant for the type.
+/// The bytes of a block are laid out by the shape in declaration order as MS-VBA lays out a record in memory (<strong>MS-VBAL §2.1</strong> leaves the
+/// padding to the implementation): a bytes field at an offset aligned to its own width, a nested record at a multiple of its own
+/// <see cref="Alignment"/>, and the end padded to the record's alignment (<see cref="ByteSize"/>). A record whose fields are all bytes fields, and whose
+/// nested records' fields are too, has its bytes laid out as its memory image (<see cref="VBUserDefinedTypeLayout"/>) is, which
+/// <see cref="IsLaidOutAs"/> tells. A record with a field held in a reference slot has bytes that are not its memory image, which depends on the pointer
+/// width and on the lengths of fixed-size array fields: a shape is one per type, so that an offset into the bytes is a constant for the type.
 /// </para>
 /// <para>
 /// A field is held as bytes when its type is <c>Byte</c>, <c>Integer</c>, <c>Boolean</c>, <c>Long</c>, <c>LongLong</c>, <c>LongPtr</c>, <c>Single</c>,
@@ -34,11 +37,12 @@ public sealed class RecordShape
     // is not a bytes field.
     private readonly (int Offset, RecordFieldEncoding Encoding)[] _bytesAt;
 
-    private RecordShape(VBUserDefinedType type, ImmutableArray<RecordShapeField> fields, int byteSize, int slotCount, int placeCount)
+    private RecordShape(VBUserDefinedType type, ImmutableArray<RecordShapeField> fields, int byteSize, int alignment, int slotCount, int placeCount)
     {
         Type = type;
         Fields = fields;
         ByteSize = byteSize;
+        Alignment = alignment;
         SlotCount = slotCount;
         PlaceCount = placeCount;
         _bytesAt = new (int, RecordFieldEncoding)[placeCount];
@@ -117,9 +121,25 @@ public sealed class RecordShape
     public ImmutableArray<RecordShapeField> Fields { get; }
 
     /// <summary>
-    /// How many bytes a record of the type holds, the bytes of the records it nests included.
+    /// How many bytes a record of the type holds, the bytes of the records it nests included, and the padding after its last bytes field up to a multiple
+    /// of its <see cref="Alignment"/>.
     /// </summary>
+    /// <remarks>
+    /// The record's end is padded as MS-VBA pads it, so that each element of an array of records of the type is at a multiple of the type's alignment: a
+    /// record of a <c>Long</c> and an <c>Integer</c> is 8 bytes, the last 2 of them padding, and the elements of an array of it are 8 bytes apart. A record
+    /// with no bytes field is 0 bytes.
+    /// </remarks>
     public int ByteSize { get; }
+
+    /// <summary>
+    /// The boundary a record of the type is aligned to in the bytes of a record that nests it, and of an array of it: the widest of its bytes fields, and the
+    /// alignment of each record it nests; 1 for a record with no bytes field.
+    /// </summary>
+    /// <remarks>
+    /// A bytes field is at most 8 bytes wide, so the alignment is 1, 2, 4 or 8, as <see cref="VBUserDefinedTypeLayout.Alignment"/> is for a type whose fields
+    /// are all bytes fields. A field held in a reference slot is not in the bytes and asks for no alignment.
+    /// </remarks>
+    public int Alignment { get; }
 
     /// <summary>
     /// How many reference slots a record of the type holds, the slots of the records it nests included.
@@ -169,6 +189,50 @@ public sealed class RecordShape
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// Whether the bytes of a record of this shape are the whole record as <paramref name="layout"/> lays it out in memory: no field held in a reference
+    /// slot, each field at the layout's offset and as wide as the layout says, each nested record laid out so too, and as many bytes as the layout's
+    /// <see cref="VBUserDefinedTypeLayout.Size"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A runtime that gives native code the address of a record's bytes (<see cref="ValueBlock.TryGetAddress"/>) asks this first: when it is
+    /// <see langword="true"/>, native code that reads or writes the record where MS-VBA would have laid it out reads and writes its bytes, padding included.
+    /// When it is <see langword="false"/>, the record's memory image is made apart from its bytes.
+    /// </para>
+    /// <para>
+    /// It is <see langword="false"/> for a record with a <c>String</c>, a <c>Variant</c>, a <c>Decimal</c>, an object or an array field, of either kind,
+    /// which the shape holds in a reference slot and the layout inline or as a pointer; and for a <c>LongPtr</c> field whose width is not the layout's
+    /// <see cref="VBUserDefinedTypeLayout.PointerWidth"/>. A nested record is compared with the layout of its own type for the same pointer width
+    /// (<see cref="VBUserDefinedTypeLayout.Of(VBUserDefinedType, int)"/>).
+    /// </para>
+    /// </remarks>
+    /// <param name="layout">The memory layout of the record's type, or of a record of it (<see cref="VBUserDefinedTypeLayout.Of(VBUserDefinedTypeValue, int)"/>).</param>
+    /// <returns><see langword="true"/> when the bytes are the record's memory image as <paramref name="layout"/> lays it out.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
+    public bool IsLaidOutAs(VBUserDefinedTypeLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        if (SlotCount != 0 || ByteSize != layout.Size || Fields.Length != layout.Fields.Count)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < Fields.Length; index++)
+        {
+            var (field, laidOut) = (Fields[index], layout.Fields[index]);
+            var width = field.Nested is { } nested ? nested.ByteSize : WidthOf(field.Encoding);
+            if (field.Kind is RecordFieldKind.Reference || field.Offset != laidOut.Offset || width != laidOut.Width
+                || field.Nested is { } inner && (laidOut.Symbol.ResolvedType is not VBUserDefinedType nestedType
+                    || !inner.IsLaidOutAs(VBUserDefinedTypeLayout.Of(nestedType, layout.PointerWidth))))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -235,14 +299,16 @@ public sealed class RecordShape
     {
         var declared = type.DeclaredFields;
         var fields = ImmutableArray.CreateBuilder<RecordShapeField>(declared.Length);
-        var (bytes, slots, places) = (0, 0, declared.Length);
+        var (bytes, slots, places, alignment) = (0, 0, declared.Length, 1);
         foreach (var field in declared)
         {
             var place = fields.Count;
             if (field.ResolvedType is VBUserDefinedType nestedType && !nesting.Contains(nestedType))
             {
                 var nested = Shapes.TryGetValue(nestedType.Symbol, out var held) && held.IsShapeOf(nestedType) ? held : Made(nestedType, nesting);
-                bytes = nested.ByteSize == 0 ? bytes : Aligned(bytes, 8);
+                // a nested record is at a multiple of its own alignment, as MS-VBA places it, and its bytes are its padded size (MS-VBAL §2.1).
+                bytes = Aligned(bytes, nested.Alignment);
+                alignment = Math.Max(alignment, nested.Alignment);
                 fields.Add(new RecordShapeField(field, RecordFieldKind.Nested, bytes, slots, place, places, RecordFieldEncoding.None, nested));
                 (bytes, slots, places) = (bytes + nested.ByteSize, slots + nested.SlotCount, places + nested.PlaceCount);
             }
@@ -250,6 +316,7 @@ public sealed class RecordShape
             {
                 var width = WidthOf(encoding);
                 bytes = Aligned(bytes, width);
+                alignment = Math.Max(alignment, width);
                 fields.Add(new RecordShapeField(field, RecordFieldKind.Bytes, bytes, -1, place, -1, encoding, null));
                 bytes += width;
             }
@@ -260,7 +327,8 @@ public sealed class RecordShape
             }
         }
 
-        return new RecordShape(type, fields.MoveToImmutable(), bytes, slots, places);
+        // the end is padded to the record's alignment, so that each record of an array of them starts where a record of the type is aligned.
+        return new RecordShape(type, fields.MoveToImmutable(), Aligned(bytes, alignment), alignment, slots, places);
     }
 
     private static RecordFieldEncoding EncodingOf(VBUserDefinedTypeFieldSymbol field) => EncodingOf(field.ResolvedType);

@@ -56,13 +56,22 @@ public sealed class VBUserDefinedTypeLayout
     /// </remarks>
     public const int MaxAlignment = 8;
 
-    private VBUserDefinedTypeLayout(IReadOnlyList<VBUserDefinedTypeField> fields, int size, int unpaddedSize, int alignment)
+    private VBUserDefinedTypeLayout(IReadOnlyList<VBUserDefinedTypeField> fields, int size, int unpaddedSize, int alignment, int pointerWidth)
     {
         Fields = fields;
         Size = size;
         UnpaddedSize = unpaddedSize;
         Alignment = alignment;
+        PointerWidth = pointerWidth;
     }
+
+    /// <summary>
+    /// The host's pointer width in bytes the layout was made for: the width of a <c>String</c>, an object, a resizable array or a <c>LongPtr</c> field.
+    /// </summary>
+    /// <remarks>
+    /// A nested record of the type is laid out for the same width, which <see cref="RecordShape.IsLaidOutAs"/> compares a nested record's bytes with.
+    /// </remarks>
+    public int PointerWidth { get; }
 
     /// <summary>
     /// Lays <paramref name="type"/> out.
@@ -309,7 +318,7 @@ public sealed class VBUserDefinedTypeLayout
         // "a linear concatenation of the aggregated data values possibly with implementation defined padding
         // between data values" - and trailing padding too, so that an array of the type keeps every element
         // aligned, which is what makes the type's own size a multiple of its own alignment.
-        return new VBUserDefinedTypeLayout(fields, AlignedTo(offset, alignment), unpadded, alignment);
+        return new VBUserDefinedTypeLayout(fields, AlignedTo(offset, alignment), unpadded, alignment, pointerWidth);
     }
 
     /// <summary>
