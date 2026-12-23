@@ -296,8 +296,7 @@ public static class SymbolUri
     /// <exception cref="ArgumentException"><paramref name="symbol"/> is a relative URI.</exception>
     public static string NameOf(Uri symbol)
     {
-        var path = PathOf(symbol);
-        return WithoutSuffix(path[(path.LastIndexOf('.') + 1)..]);
+        return WithoutSuffix(LastNameOf(PathOf(symbol)));
     }
 
     /// <summary>
@@ -320,8 +319,7 @@ public static class SymbolUri
     /// <exception cref="ArgumentException"><paramref name="symbol"/> is a relative URI.</exception>
     public static PropertyAccessors AccessorOf(Uri symbol)
     {
-        var path = PathOf(symbol);
-        var name = path[(path.LastIndexOf('.') + 1)..];
+        var name = LastNameOf(PathOf(symbol));
         var at = SuffixDelimiterAt(name);
         return (at < 0 ? null : name[(at + 1)..]) switch
         {
@@ -343,7 +341,53 @@ public static class SymbolUri
     /// <param name="symbol">The address of a symbol.</param>
     /// <returns>The symbol's qualified name, or an empty string for the root of a project or a library.</returns>
     /// <exception cref="ArgumentException"><paramref name="symbol"/> is a relative URI.</exception>
-    public static string QualifiedNameOf(Uri symbol) => string.Join('.', PathOf(symbol).Split('.').Select(WithoutSuffix));
+    public static string QualifiedNameOf(Uri symbol) => string.Join('.', NamesOf(PathOf(symbol)).Select(WithoutSuffix));
+
+    // where the name that begins at 'from' ends: the next dot that is not in brackets, or the end of the path. A foreign name may have brackets of its own,
+    // and a dot in them is part of the name (MS-VBAL §3.3.5.3). A suffix's ']' closes no '['.
+    private static int EndOfName(string path, int from)
+    {
+        var open = 0;
+        for (var at = from; at < path.Length; at++)
+        {
+            switch (path[at])
+            {
+                case '[':
+                    open++;
+                    break;
+                case SuffixDelimiter when open > 0:
+                    open--;
+                    break;
+                case '.' when open == 0:
+                    return at;
+            }
+        }
+
+        return path.Length;
+    }
+
+    private static IEnumerable<string> NamesOf(string path)
+    {
+        var start = 0;
+        for (var end = EndOfName(path, start); end < path.Length; end = EndOfName(path, start))
+        {
+            yield return path[start..end];
+            start = end + 1;
+        }
+
+        yield return path[start..];
+    }
+
+    private static string LastNameOf(string path)
+    {
+        var start = 0;
+        for (var end = EndOfName(path, start); end < path.Length; end = EndOfName(path, start))
+        {
+            start = end + 1;
+        }
+
+        return path[start..];
+    }
 
     /// <summary>
     /// The address of a symbol that is a member of another - a procedure of a module, a variable of a procedure, a field of a type - or of a module, when the
