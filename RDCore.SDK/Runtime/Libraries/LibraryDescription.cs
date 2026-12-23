@@ -625,7 +625,8 @@ public sealed record class ParameterDescription
     public bool IsOptional { get; init; }
 
     /// <summary>
-    /// The value an optional parameter takes when its argument is left out, written as a VBA literal, when the library states one.
+    /// The value an optional parameter takes when its argument is left out, written as a VBA literal, when the library states one. One stated of a parameter
+    /// of type <c>Object</c> or of a class is not read: the parameter is <c>Nothing</c> when its argument is left out.
     /// </summary>
     public string? DefaultValue { get; init; }
 
