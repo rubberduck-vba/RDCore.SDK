@@ -290,6 +290,17 @@ public sealed class SymbolUriTests
     }
 
     [TestMethod]
+    [DataRow("Item]Let", "Module1.Item.value", DisplayName = "a Property Let")]
+    [DataRow("a[.]b]Let", "Module1.a[.]b.value", DisplayName = "a Property Let named with a dot in brackets")]
+    public void AMemberUnderASuffix_IsReadAfterTheDot(string accessor, string qualifiedName)
+    {
+        var value = SymbolUri.Member(SymbolUri.Member(SymbolUri.Module(Root, "Module1"), accessor), "value");
+
+        Assert.AreEqual("value", SymbolUri.NameOf(value));
+        Assert.AreEqual(qualifiedName, SymbolUri.QualifiedNameOf(value));
+    }
+
+    [TestMethod]
     public void TheDefaultInstanceOfAReferencedProjectsClass_IsAMemberOfItsModule_NamedAfterTheClass()
     {
         var classModule = SymbolUri.Module(Root, "Board");
