@@ -51,6 +51,29 @@ public sealed class BaseClassNamesTests
         Assert.IsLessThan(Array.IndexOf(labels, "BackColor"), Array.IndexOf(labels, "Caption"));
     }
 
+    // Form1 has Left and ScrollTop, a member RD-VBA adds, as its own; the module Shared has a public variable of each name.
+    [TestMethod]
+    [DataRow("Left", false, DisplayName = "the form's own member")]
+    [DataRow("ScrollTop", true, DisplayName = "a member RD-VBA adds")]
+    public void ANameTheFormAndTheProjectHave_IsOfferedOnce_AsTheOneItBindsTo(string name, bool isTheProjects)
+    {
+        var form = new VBClassModuleSymbol(Root, Root, "Form1");
+        var shared = new VBStandardModuleSymbol(Root, Root, "Shared");
+        var tree = ScopeTreeBuilder.Build(
+        [
+            form, Field(form.Uri, "Left", AccessModifier.Public),
+            Field(form.Uri, "ScrollTop", AccessModifier.Public).With(SymbolProperties.LibraryAddition, true),
+            Field(form.Uri, "ScrollLeft", AccessModifier.Public).With(SymbolProperties.LibraryAddition, true),
+            shared, Field(shared.Uri, "Left", AccessModifier.Public), Field(shared.Uri, "ScrollTop", AccessModifier.Public),
+        ], AccessModifierVisibility.Instance);
+
+        var names = CompletionCandidates.Names(tree, Substitute.For<ISymbolResolver>(), form.Uri);
+
+        var offered = Assert.ContainsSingle(names.Where(candidate => candidate.Label == name));
+        Assert.AreEqual(isTheProjects ? shared.Uri : form.Uri, offered.Symbol!.ParentUri);
+        Assert.IsTrue(names.Any(candidate => candidate.Label == "ScrollLeft"), "an addition whose name nothing else has");
+    }
+
     [TestMethod]
     public void AnEventOfTheBaseClass_IsNoName()
     {

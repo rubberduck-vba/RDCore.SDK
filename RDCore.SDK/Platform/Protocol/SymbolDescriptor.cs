@@ -150,6 +150,15 @@ public record class SymbolDescriptor
     public string? ExternalTarget { get; init; }
 
     /// <summary>
+    /// Whether a member of a form's class is one that RD-VBA adds to its designer's class (<see cref="SymbolProperties.LibraryAddition"/>), as
+    /// <c>ScrollTop</c> is on a <c>VB.Form</c>.
+    /// </summary>
+    /// <remarks>
+    /// It travels because the host looks the name up again: alone in the form's code, it is the project's own declaration of that name when there is one.
+    /// </remarks>
+    public bool IsLibraryAddition { get; init; }
+
+    /// <summary>
     /// The member's <c>VB_UserMemId</c>, or a variable's <c>VB_VarUserMemId</c> (<strong>MS-VBAL §5.2.1</strong>), when its module says one: <c>0</c> marks the default
     /// member of a class, <c>-4</c> its enumeration member (<c>_NewEnum</c>). <see langword="null"/> for a member with none.
     /// </summary>

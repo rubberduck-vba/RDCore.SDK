@@ -157,8 +157,10 @@ public enum CompletionMatch
 /// <remarks>
 /// <para>
 /// The names are the ones the resolver would bind (<c>ScopeTreeSymbolResolver</c>): a name declared nearer shadows one of the same name declared farther, and
-/// is the only one offered. What a scope declares that is not a name in the binding context the list is for is not offered - a user-defined type is no value, a
-/// local is no type (<strong>MS-VBAL §5.6.4</strong>). A member declared <c>Private</c> is offered only where it is accessible, which is in its own module
+/// is the only one offered. A member RD-VBA adds to the library's class a form or a UserControl is built on
+/// (<see cref="SymbolProperties.LibraryAddition"/>) is the exception: any other name in scope shadows it.
+/// What a scope declares that is not a name in the binding context the list is for is not offered - a user-defined type is no value, a local is no type
+/// (<strong>MS-VBAL §5.6.4</strong>). A member declared <c>Private</c> is offered only where it is accessible, which is in its own module
 /// (<strong>MS-VBAL §5.2.3</strong>), and a member a library hides (<c>VB_MemberFlags</c>, <see cref="SymbolProperties.HiddenMemberFlag"/>) is not offered at all,
 /// as the VBE's own lists leave it out.
 /// </para>
@@ -640,20 +642,25 @@ public static class CompletionCandidates
     {
         var candidates = new Candidates();
         var scopes = tree.ScopeFor(origin).SelfAndAncestors().ToList();
+        var additions = new List<Symbol>();
         foreach (var scope in scopes)
         {
             var rank = RankOf(scope.Kind);
-            foreach (var symbol in scope.Declarations.Where(symbol => IsValueName(symbol, scope.Kind)))
-            {
-                candidates.Add(Describe(symbol), rank);
-            }
-
+            var declared = scope.Declarations.Where(symbol => IsValueName(symbol, scope.Kind));
             if (scope.Kind == LexicalScopeKind.Module)
             {
-                foreach (var member in LibraryClassMembersOf(scopes, scope).Where(member => IsValueName(member, scope.Kind)))
+                declared = declared.Concat(LibraryClassMembersOf(scopes, scope).Where(member => IsValueName(member, scope.Kind)));
+            }
+
+            foreach (var symbol in declared)
+            {
+                if (scope.Kind == LexicalScopeKind.Module && symbol.GetProperty(SymbolProperties.LibraryAddition))
                 {
-                    candidates.Add(Describe(member), rank);
+                    additions.Add(symbol);
+                    continue;
                 }
+
+                candidates.Add(Describe(symbol), rank);
             }
         }
 
@@ -661,6 +668,12 @@ public static class CompletionCandidates
             name => resolver.ResolveValue(name, ScopeKind.Global, origin)))
         {
             candidates.Add(Describe(symbol), GlobalRank);
+        }
+
+        // last, so that a name the project or a library declares is the one offered; ranked as the members of the module they are.
+        foreach (var addition in additions)
+        {
+            candidates.Add(Describe(addition), RankOf(LexicalScopeKind.Module));
         }
 
         return candidates.ToList();
