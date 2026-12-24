@@ -893,19 +893,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <summary>
     /// The declared <see cref="VBType"/> of the elements in this array.
     /// </summary>
-    /// <remarks>
-    /// A <c>with</c> that replaces it makes a view of the same elements, which stay as this array holds them: the type is one whose elements are held the
-    /// same way, such as an <c>Enum</c> for a <c>Long</c> (<see cref="ElementEncoding"/>).
-    /// </remarks>
-    /// <exception cref="ArgumentException">A <c>with</c> gives a type whose elements are held another way. An array whose elements are not held as bytes can
-    /// be given no other type.</exception>
-    public VBType ItemType
-    {
-        get;
-        init => field = _store is not { } store || store.Holds(value)
-            ? value
-            : throw new ArgumentException($"The elements of this array are not held as elements of type {value.Name} are.", nameof(value));
-    }
+    public VBType ItemType { get; init; }
 
     /// <summary>
     /// The bounds of each dimension (outermost first). Empty for an uninitialized array.
@@ -1512,9 +1500,6 @@ public abstract record class VBArrayValue : VBTypedValue
 
         // how many elements there are: as many as the array was made with, whatever the bounds of a view say.
         public int Length => length;
-
-        // whether elements of a type are held as these are, so that a view can be one of that type.
-        public bool Holds(VBType type) => Equals(type, itemType) || (IsBytes && RecordShape.EncodingOf(type) == Encoding);
 
         // what makes an element beyond its type's default: the shape of an element that is a record and the record each starts as, or else elementCell,
         // which an array of records is never given. One field for either, so that an array of another type pays nothing for records.

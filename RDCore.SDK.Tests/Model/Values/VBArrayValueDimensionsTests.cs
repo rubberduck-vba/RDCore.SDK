@@ -1,17 +1,11 @@
-using RDCore.SDK.Model;
-using RDCore.SDK.Model.Source;
-using RDCore.SDK.Model.Symbols.Abstract;
-using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
-using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Intrinsic;
 
 namespace RDCore.Tests.Model.Values;
 
 /// <summary>
-/// A <c>with</c> that replaces the bounds of an array makes a view of its elements with as many as the bounds say, up to those the array was made with; one
-/// that replaces the element type gives a type whose elements are held as the array's are.
+/// A <c>with</c> that replaces the bounds of an array makes a view of its elements with as many as the bounds say, up to those the array was made with.
 /// </summary>
 [TestClass]
 [TestCategory("RD-VBAL §2.5 Runtime Values")]
@@ -121,29 +115,5 @@ public sealed class VBArrayValueDimensionsTests
         Assert.IsTrue(view.TryReadVariantAt(2, out _, out var last));
         Assert.AreEqual(20L, last);
         Assert.IsFalse(view.TryReadVariantAt(3, out _, out _));
-    }
-
-    [TestMethod]
-    public void AnotherElementType_IsOneWhoseElementsAreHeldTheSameWay()
-    {
-        const string name = "Colours";
-        var uri = TestUri.TestModuleUserDefinedTypeUri(name);
-        var symbol = new VBUserDefinedTypeMemberSymbol(uri, uri, name, ScopeKind.Module, SourceRange.Empty, SourceRange.Empty, AccessModifier.Public);
-        var colours = new VBEnumType(symbol);
-
-        var view = Longs() with { ItemType = colours };
-
-        Assert.AreEqual(colours, view.ItemType);
-        Assert.AreEqual(30L, LongAt(view, 3));
-    }
-
-    [TestMethod]
-    public void AnotherElementType_WhoseElementsAreHeldAnotherWay_IsRefused()
-    {
-        var strings = new VBResizableArrayValue([(0, 1)], VBStringType.TypeInfo);
-
-        Assert.ThrowsExactly<ArgumentException>(() => Longs() with { ItemType = VBStringType.TypeInfo }, "bytes read as strings");
-        Assert.ThrowsExactly<ArgumentException>(() => Longs() with { ItemType = VBSingleType.TypeInfo }, "bytes of the same width, encoded otherwise");
-        Assert.ThrowsExactly<ArgumentException>(() => strings with { ItemType = VBVariantType.TypeInfo }, "cells of another type");
     }
 }
