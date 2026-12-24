@@ -57,7 +57,9 @@ public abstract record class VBArrayValue : VBTypedValue
     // the cells this view was given in place of the shared ones (TrySetElementAt), by flat index; null until it is given one.
     private IBindingHandle?[]? _own;
 
-    private readonly int _length;
+    // the bounds, and the number of elements they say: the init of Dimensions, which a `with` runs after the copy, is the one place that changes either.
+    private ImmutableArray<VBArrayDimension> _dimensions;
+    private int _length;
 
     /// <summary>
     /// Creates an array value with the given dimension bounds and element type.
@@ -76,8 +78,8 @@ public abstract record class VBArrayValue : VBTypedValue
         : base(VBArrayType.TypeInfo)
     {
         ItemType = itemType;
-        Dimensions = [.. dimensions.Select(d => new VBArrayDimension(d.lBound, d.uBound))];
-        _length = LengthOf(Dimensions);
+        _dimensions = [.. dimensions.Select(d => new VBArrayDimension(d.lBound, d.uBound))];
+        _length = LengthOf(_dimensions);
         _store = new ElementStore(_length, itemType, elementDefault, itemType is VBUserDefinedType ? null : elementCell);
     }
 
@@ -101,7 +103,7 @@ public abstract record class VBArrayValue : VBTypedValue
     protected VBArrayValue(VBArrayValue original) : base(original)
     {
         ItemType = original.ItemType;
-        Dimensions = original.Dimensions;
+        _dimensions = original._dimensions;
         _length = original._length;
         _store = original._store;
         _own = original._own is null ? null : [.. original._own];
@@ -116,7 +118,8 @@ public abstract record class VBArrayValue : VBTypedValue
     // whether any cell of this view is made: an array none of whose cells is made holds its element type's default value in each element.
     private bool AnyMade => _own is not null || _store.AnyMade;
 
-    private void SetCell(int index, IBindingHandle cell) => (_own ??= new IBindingHandle?[_length])[index] = cell;
+    // as many as the shared cells, and not as this view's bounds say: a view of this one can have more elements (Dimensions).
+    private void SetCell(int index, IBindingHandle cell) => (_own ??= new IBindingHandle?[_store.Length])[index] = cell;
 
     /// <summary>
     /// A copy of this array that shares no cell with it: the copy an assignment makes of an array (<see cref="DataValues"/>).
@@ -697,7 +700,7 @@ public abstract record class VBArrayValue : VBTypedValue
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryReadVariantAt(int flatIndex, [NotNullWhen(true)] out VBType? type, out long bits)
     {
-        if (_store.Variants is { } variants && (uint)flatIndex < (uint)variants.Length && _own?[flatIndex] is null)
+        if (_store.Variants is { } variants && (uint)flatIndex < (uint)_length && _own?[flatIndex] is null)
         {
             ref readonly var element = ref variants[flatIndex];
             (type, bits) = (element.Type, element.Bits);
@@ -890,12 +893,49 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <summary>
     /// The declared <see cref="VBType"/> of the elements in this array.
     /// </summary>
-    public VBType ItemType { get; init; }
+    /// <remarks>
+    /// A <c>with</c> that replaces it makes a view of the same elements, which stay as this array holds them: the type is one whose elements are held the
+    /// same way, such as an <c>Enum</c> for a <c>Long</c> (<see cref="ElementEncoding"/>).
+    /// </remarks>
+    /// <exception cref="ArgumentException">A <c>with</c> gives a type whose elements are held another way. An array whose elements are not held as bytes can
+    /// be given no other type.</exception>
+    public VBType ItemType
+    {
+        get;
+        init => field = _store is not { } store || store.Holds(value)
+            ? value
+            : throw new ArgumentException($"The elements of this array are not held as elements of type {value.Name} are.", nameof(value));
+    }
 
     /// <summary>
     /// The bounds of each dimension (outermost first). Empty for an uninitialized array.
     /// </summary>
-    public ImmutableArray<VBArrayDimension> Dimensions { get; init; }
+    /// <remarks>
+    /// <para>
+    /// A <c>with</c> that replaces the bounds makes a view of the same elements with other bounds, as a program that writes the bounds of a
+    /// <c>SAFEARRAY</c> descriptor does. <see cref="Length"/> and every member that takes a subscript or a flat index follow the new bounds. The view's
+    /// elements are the first <see cref="Length"/> of the array's, in the order <see cref="ElementAt"/> reads them, and no element is moved, copied or lost.
+    /// </para>
+    /// <para>
+    /// A view can have fewer elements than the array was made with, or none, and a view of that one can have them back. It cannot have more: there is no
+    /// element for the others. <c>ReDim Preserve</c> (<strong>MS-VBAL §5.4.3.3</strong>) makes another array instead (<see cref="TryPreserveFrom"/>).
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">A <c>with</c> gives the bounds of more elements than the array was made with.</exception>
+    public ImmutableArray<VBArrayDimension> Dimensions
+    {
+        get => _dimensions;
+        init
+        {
+            var count = CountOf(value);
+            if (count > _store.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), $"These are the bounds of {count} elements, and the array was made with {_store.Length}.");
+            }
+
+            (_dimensions, _length) = (value, (int)count);
+        }
+    }
 
     /// <summary>
     /// The number of dimensions of this array. <c>0</c> for an uninitialized array.
@@ -960,7 +1000,7 @@ public abstract record class VBArrayValue : VBTypedValue
     }
 
     /// <summary>
-    /// The total number of elements across every dimension.
+    /// The total number of elements across every dimension, as <see cref="Dimensions"/> says.
     /// </summary>
     public int Length => _length;
 
@@ -1440,7 +1480,12 @@ public abstract record class VBArrayValue : VBTypedValue
 
     // the number of elements of the given dimensions: 0 for none, or where a dimension has none. A caller compares the bounds a program gives with the limit
     // of the element type first (MaximumLengthOf); more elements than any array has is not an array, rather than one of another length.
-    private static int LengthOf(ImmutableArray<VBArrayDimension> dimensions)
+    private static int LengthOf(ImmutableArray<VBArrayDimension> dimensions) => CountOf(dimensions) is var total && total <= Array.MaxLength
+        ? (int)total
+        : throw new InsufficientMemoryException($"An array of more than {Array.MaxLength} elements cannot be made.");
+
+    // the number of elements of the given dimensions, however many: no more than 2^31 is counted (TimesLength).
+    private static long CountOf(ImmutableArray<VBArrayDimension> dimensions)
     {
         if (dimensions.Length == 0)
         {
@@ -1453,9 +1498,7 @@ public abstract record class VBArrayValue : VBTypedValue
             total = TimesLength(total, dimension.LowerBound, dimension.UpperBound);
         }
 
-        return total <= Array.MaxLength
-            ? (int)total
-            : throw new InsufficientMemoryException($"An array of more than {Array.MaxLength} elements cannot be made.");
+        return total;
     }
 
     // the cells of an array and of the views a `with` makes of it, each made the first time it is needed, as the array's constructor was told to make
@@ -1466,6 +1509,12 @@ public abstract record class VBArrayValue : VBTypedValue
     {
         private IBindingHandle?[]? _made;
         private ValueBlock? _block;
+
+        // how many elements there are: as many as the array was made with, whatever the bounds of a view say.
+        public int Length => length;
+
+        // whether elements of a type are held as these are, so that a view can be one of that type.
+        public bool Holds(VBType type) => Equals(type, itemType) || (IsBytes && RecordShape.EncodingOf(type) == Encoding);
 
         // what makes an element beyond its type's default: the shape of an element that is a record and the record each starts as, or else elementCell,
         // which an array of records is never given. One field for either, so that an array of another type pays nothing for records.
