@@ -157,9 +157,9 @@ public enum CompletionMatch
 /// <remarks>
 /// <para>
 /// The names are the ones the resolver would bind (<c>ScopeTreeSymbolResolver</c>): a name declared nearer shadows one of the same name declared farther, and
-/// is the only one offered. A member RD-VBA adds to the library's class a form or a UserControl is built on
+/// is the only one offered. A member RD-VBA adds to the library's class a form, a UserControl or a PropertyPage is built on
 /// (<see cref="SymbolProperties.LibraryAddition"/>) is the exception: any other name in scope shadows it.
-/// What a scope declares that is not a name in the binding context the list is for is not offered - a user-defined type is no value, a local is no type
+/// What a scope declares that is not a name in the binding context the list is for is not offered: a user-defined type is not a value, a local is not a type
 /// (<strong>MS-VBAL §5.6.4</strong>). A member declared <c>Private</c> is offered only where it is accessible, which is in its own module
 /// (<strong>MS-VBAL §5.2.3</strong>), and a member a library hides (<c>VB_MemberFlags</c>, <see cref="SymbolProperties.HiddenMemberFlag"/>) is not offered at all,
 /// as the VBE's own lists leave it out.

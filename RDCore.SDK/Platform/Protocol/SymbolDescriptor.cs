@@ -154,7 +154,7 @@ public record class SymbolDescriptor
     /// <c>ScrollTop</c> is on a <c>VB.Form</c>.
     /// </summary>
     /// <remarks>
-    /// It travels because the host looks the name up again: alone in the form's code, it is the project's own declaration of that name when there is one.
+    /// The host looks names up again, so it needs the mark: written alone in the form's code, such a name means the project's declaration of it when there is one.
     /// </remarks>
     public bool IsLibraryAddition { get; init; }
 
