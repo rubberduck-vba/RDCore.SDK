@@ -52,14 +52,14 @@ public static class ModuleNodeExtensions
     }
 
     /// <summary>
-    /// The object expression of the innermost <c>With</c> block whose body holds <paramref name="range"/> (<strong>MS-VBAL §5.4.2.21</strong>): what a
+    /// The object expression of the innermost <c>With</c> block whose body holds <paramref name="location"/> (<strong>MS-VBAL §5.4.2.21</strong>): what a
     /// member access written there with nothing before its <c>.</c> or <c>!</c> is made on. <see langword="null"/> when no <c>With</c> block's body holds it.
     /// </summary>
     /// <param name="module">The module.</param>
-    /// <param name="range">Where the place is. Only positions are compared, not documents: in a tree that holds the nodes of several files, a block of
-    /// another file at the same positions is taken for one that holds the place.</param>
+    /// <param name="location">Where the place is: its document and its range. In a tree that holds the nodes of several files, only the blocks written in
+    /// that document are answered.</param>
     /// <returns>The <see cref="WithStatementNode.WithExpression"/> of the block, as written. An expression that itself starts with a <c>.</c> is a member
-    /// of the object this method gives for that expression's own range.</returns>
+    /// of the object this method gives for that expression's own location.</returns>
     /// <remarks>
     /// <para>
     /// The body of a block starts where its object expression ends, so the object expression is not in it: in <c>With .Child</c>, written in the body of
@@ -70,14 +70,15 @@ public static class ModuleNodeExtensions
     /// module once.
     /// </para>
     /// </remarks>
-    public static ExpressionNode? WithExpressionAround(this ModuleNode module, SourceRange range)
+    public static ExpressionNode? WithExpressionAround(this ModuleNode module, SourceLocation location)
     {
         ArgumentNullException.ThrowIfNull(module);
 
-        // the blocks that hold the range are nested in each other, and the walk reaches an outer one first.
+        // the blocks that hold the location are nested in each other, and the walk reaches an outer one first.
         return module.Descendants().OfType<WithStatementNode>().LastOrDefault(with
-            => with.WithExpression.SourceLocation.Range.End <= range.Start
-                && range.End <= with.SourceLocation.Range.End)?.WithExpression;
+            => with.SourceLocation.Uri == location.Uri
+                && with.WithExpression.SourceLocation.Range.End <= location.Range.Start
+                && location.Range.End <= with.SourceLocation.Range.End)?.WithExpression;
     }
 
     /// <summary>

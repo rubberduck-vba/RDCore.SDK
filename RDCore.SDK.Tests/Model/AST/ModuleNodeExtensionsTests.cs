@@ -181,13 +181,13 @@ public sealed class ModuleNodeExtensionsTests
     [DataRow(1, 9, 15, "outer", DisplayName = "the inner block's own With expression, the outer block's object")]
     [DataRow(0, 5, 10, null, DisplayName = "the outermost block's own With expression, none")]
     [DataRow(11, 4, 6, null, DisplayName = "after the outermost End With, none")]
-    public void WithExpressionAround_IsTheObjectOfTheInnermostBlockWhoseBodyHoldsTheRange(int line, int start, int end, string? expected)
+    public void WithExpressionAround_IsTheObjectOfTheInnermostBlockWhoseBodyHoldsTheLocation(int line, int start, int end, string? expected)
     {
         // With outer / With inner ... End With / End With
         var inner = With(new SourceRange(1, 4, 5, 12), "inner", new SourceRange(1, 9, 1, 15));
         var module = ModuleOf(With(new SourceRange(0, 0, 10, 8), "outer", new SourceRange(0, 5, 0, 10), inner));
 
-        var actual = module.WithExpressionAround(new SourceRange(line, start, line, end));
+        var actual = module.WithExpressionAround(Located(new SourceRange(line, start, line, end)));
 
         Assert.AreEqual(expected, (actual as SimpleNameExpressionNode)?.IdentifierName);
     }
@@ -199,7 +199,18 @@ public sealed class ModuleNodeExtensionsTests
         var otherwise = new ElseBlockStatementNode(Id(), At(2), new StatementBlock([block]));
         var module = ModuleOf(new IfBlockStatementNode(Id(), At(0), Simple("condition"), new StatementBlock([]), [], otherwise));
 
-        Assert.AreSame(block.WithExpression, module.WithExpressionAround(new SourceRange(4, 8, 4, 10)));
+        Assert.AreSame(block.WithExpression, module.WithExpressionAround(Located(new SourceRange(4, 8, 4, 10))));
+    }
+
+    [TestMethod]
+    public void WithExpressionAround_DoesNotAnswerABlockOfAnotherFileAtTheSamePositions()
+    {
+        var here = With(new SourceRange(3, 4, 5, 12), "here", new SourceRange(3, 9, 3, 13));
+        var elsewhere = new SourceLocation { Uri = new("file:///c:/ws/Module1.part.bas"), Range = here.SourceLocation.Range };
+        var there = With(new SourceRange(3, 4, 5, 12), "there", new SourceRange(3, 9, 3, 13)) with { SourceLocation = elsewhere };
+        var module = ModuleOf(here, there);
+
+        Assert.AreSame(here.WithExpression, module.WithExpressionAround(Located(new SourceRange(4, 8, 4, 10))));
     }
 
     private static WithStatementNode With(SourceRange range, string name, SourceRange expression, params SyntaxNode[] body)
