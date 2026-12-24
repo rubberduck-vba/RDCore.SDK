@@ -94,4 +94,32 @@ public record class ModuleParseResult
     public ModuleParseResult? First { get; init; }
 
     public bool IsSuccess => SyntaxTree is not null && SyntaxErrors.Length == 0;
+
+    /// <summary>
+    /// The parse with the directives of <see cref="SyntaxTree"/> and of each of <see cref="BlockModules"/> marked as
+    /// <see cref="ModuleNodeExtensions.WithExcludedDirectives"/> marks them (<strong>MS-VBAL §3.4</strong>). <see cref="First"/> is left as it is.
+    /// </summary>
+    /// <param name="dead">Where the branches that are not live are, each in the file it is written in. Empty when every branch is live.</param>
+    /// <returns>A copy of the parse with the directives marked; this instance when every directive already says what <paramref name="dead"/> says.</returns>
+    public ModuleParseResult WithExcludedDirectives(IReadOnlyCollection<Source.SourceLocation> dead)
+    {
+        ArgumentNullException.ThrowIfNull(dead);
+
+        var tree = SyntaxTree?.WithExcludedDirectives(dead);
+        ImmutableArray<BlockModule>.Builder? blocks = null;
+        for (var index = 0; index < BlockModules.Length; index++)
+        {
+            var block = BlockModules[index];
+            var marked = block.SyntaxTree.WithExcludedDirectives(dead);
+            if (!ReferenceEquals(marked, block.SyntaxTree))
+            {
+                blocks ??= BlockModules.ToBuilder();
+                blocks[index] = block with { SyntaxTree = marked };
+            }
+        }
+
+        return ReferenceEquals(tree, SyntaxTree) && blocks is null
+            ? this
+            : this with { SyntaxTree = tree, BlockModules = blocks?.ToImmutable() ?? BlockModules };
+    }
 }

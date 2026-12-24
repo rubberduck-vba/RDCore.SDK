@@ -1,5 +1,6 @@
 ﻿using RDCore.SDK.Model.Source;
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Model.AST.Abstract;
 
@@ -46,8 +47,73 @@ public sealed record class BlockBoundaryTriviaNode(
     SyntaxNodeId Identity, SourceLocation SourceLocation, Workspace.FileBlockKind Kind, bool IsEnd, string Source)
     : SyntaxNode(Identity, SourceLocation, []);
 
+/// <summary>
+/// An annotation written in a comment (<strong>RD-VBAL §3.0.1.1.2</strong>): <c>@HttpGet "orders"</c> of <c>'@HttpGet "orders" : every order</c>.
+/// </summary>
+/// <remarks>
+/// A comment after an annotation starts with a colon (<strong>RD-VBAL §3.0.1.1.1</strong>). Text that follows the annotations of a line without one is
+/// left over (<see cref="Leftover"/>), and leaves them without effect. Read an annotation against its declaration
+/// (<see cref="Extensibility.Annotations.AnnotationDeclaration.Bind"/>), which refuses one with leftover text.
+/// </remarks>
+/// <param name="Identity">A unique identifier for this specific syntax node.</param>
+/// <param name="SourceLocation">
+/// The document location (<c>Uri</c>+<c>Range</c>) of the annotation, from its <c>@</c> to the end of its name or of its arguments.
+/// </param>
+/// <param name="Name">The name of the annotation, as it is written, without the <c>@</c>.</param>
+/// <param name="Children">Its arguments, in the order they are written.</param>
 public record class AnnotationTriviaNode(SyntaxNodeId Identity, SourceLocation SourceLocation, string Name, ImmutableArray<SyntaxNode> Children)
-    : SyntaxNode(Identity, SourceLocation, Children);
+    : SyntaxNode(Identity, SourceLocation, Children)
+{
+    /// <summary>
+    /// The text left over after the last annotation of the line (<strong>RD-VBAL §3.0.1.1.1</strong>): <c>legacy code</c> of
+    /// <c>'@Ignore RDC00315 legacy code</c>. Every annotation of the line has the same.
+    /// </summary>
+    /// <value>
+    /// <see langword="null"/> when the parser recorded none: the line has none, or the node was built by a parser older than this property, or read from
+    /// JSON such a parser wrote. The node cannot tell these apart, so a consumer that relies on a null to accept an annotation, such as one that controls
+    /// access, should refuse a stored parse whose version is older than this property.
+    /// </value>
+    public AnnotationLeftover? Leftover { get; init; }
+
+    /// <summary>
+    /// Whether the annotation's arguments are written in parentheses (<strong>RD-VBAL §3.0.1.1.3</strong>), right after its name or after a blank:
+    /// <c>'@NoIndent("A")</c> and <c>'@NoIndent ("A")</c>, the closing parenthesis written or not. Parentheses that only begin the first argument
+    /// (<c>'@TestCase (1), 2</c>) are that argument's.
+    /// </summary>
+    /// <remarks>
+    /// It decides what an argument is for an annotation that declares no parameter: superfluous in parentheses, and leftover text without them
+    /// (<see cref="Extensibility.Annotations.AnnotationArgumentMismatchKind.LeftoverText"/>). A node built by a parser older than this property has
+    /// <see langword="false"/>, so such an argument is leftover text and the annotation is refused.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasParentheses { get; init; }
+}
+
+/// <summary>
+/// The text left over after the annotations of a line (<see cref="AnnotationTriviaNode.Leftover"/>, <strong>RD-VBAL §3.0.1.1.1</strong>): neither an
+/// argument, nor another annotation, nor a comment that starts with a colon.
+/// </summary>
+/// <param name="Range">
+/// Where the text is written: from its first character that is not a blank or a line continuation, to the end of the line or to the first colon that
+/// starts a comment.
+/// </param>
+public sealed record class AnnotationLeftover(SourceRange Range)
+{
+    /// <summary>
+    /// The name written right after each <c>@</c> of the text, as it is written, without the <c>@</c>, in order: <c>Authorize</c> of
+    /// <c>'@HttpGet "orders" needs @Authorize "Admins"</c>. Empty when there is none.
+    /// </summary>
+    /// <remarks>
+    /// An annotation named there is not read. A consumer whose annotations protect something can refuse the line, whichever annotation the text follows.
+    /// </remarks>
+    public ImmutableArray<string> Names { get; init; } = [];
+
+    /// <summary>
+    /// Whether the text starts with an apostrophe, as a comment after code does: <c>' admins only</c> of <c>'@Authorize "Admins" ' admins only</c>. A fix
+    /// that starts the comment with a colon then replaces the first character of <see cref="Range"/>; otherwise it inserts the colon before it.
+    /// </summary>
+    public bool StartsWithApostrophe { get; init; }
+}
 
 /// <summary>
 /// Preserves a unary <c>+</c> written before an expression (<strong>RD-VBAL §5.6.9.3</strong>): <c>x = +1</c>, <c>Foo +x</c>.

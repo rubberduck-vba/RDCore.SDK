@@ -64,6 +64,41 @@ public sealed class AppHostPlatformSettingsTests
         CollectionAssert.IsSubsetOf(new[] { "RDCore.Diagnostics", "RDCore.Web", "RDCore.UnitTesting" }, RecordingApp.Allowed);
     }
 
+    // the file is a real one here: the host adds it to its configuration as it starts.
+    [TestMethod]
+    [TestCategory("Slow")]
+    public async Task AServer_WhoseSettingsFileIsRefused_Starts_AndLogsWhyOnce()
+    {
+        File.WriteAllText(PlatformFile, "{ not json");
+        RecordingApp.Errors.Clear();
+
+        Assert.AreEqual(0, await new ServerTestAppHost().RunAsync([]));
+
+        Assert.HasCount(1, RecordingApp.Errors);
+        StringAssert.Contains(RecordingApp.Errors[0], PlatformFile);
+    }
+
+    [TestMethod]
+    [TestCategory("Slow")]
+    public async Task AServer_WhoseSettingsFileHasASettingThatCannotBeUsed_LogsWhichOnce()
+    {
+        File.WriteAllText(PlatformFile, """{ "Configuration": { "Environment": { "Lcid": "0x0409" } } }""");
+        RecordingApp.Errors.Clear();
+        RecordingApp.Warnings.Clear();
+
+        Assert.AreEqual(0, await new ServerTestAppHost().RunAsync([]));
+
+        Assert.IsEmpty(RecordingApp.Errors);
+        Assert.HasCount(1, RecordingApp.Warnings.Where(warning => warning.Contains("Environment:Lcid", StringComparison.Ordinal)));
+    }
+
+    private sealed class ServerTestAppHost : AppHost<RecordingApp>
+    {
+        protected override bool WritesToConsole => false;
+
+        protected override void Configure(IConfigurationBuilder configuration, IServiceCollection services, string[] args) { }
+    }
+
     private sealed class ExtensionTestAppHost : AppHost<RecordingApp>
     {
         protected override void Configure(IConfigurationBuilder configuration, IServiceCollection services, string[] args) { }
@@ -73,6 +108,10 @@ public sealed class AppHostPlatformSettingsTests
     {
         public static List<string>? Allowed { get; set; }
 
+        public static List<string> Errors { get; } = [];
+
+        public static List<string> Warnings { get; } = [];
+
         public CoreServerComponent PlatformComponent => CoreServerComponent.LanguageServer;
 
         public Task RunAsync(IServiceProvider provider, string[] args)
@@ -81,7 +120,17 @@ public sealed class AppHostPlatformSettingsTests
             return Task.CompletedTask;
         }
 
-        public void LogIfEnabled(LogLevel logLevel, string message) { }
+        public void LogIfEnabled(LogLevel logLevel, string message)
+        {
+            if (logLevel == LogLevel.Error)
+            {
+                Errors.Add(message);
+            }
+            else if (logLevel == LogLevel.Warning)
+            {
+                Warnings.Add(message);
+            }
+        }
 
         public void Dispose() { }
     }

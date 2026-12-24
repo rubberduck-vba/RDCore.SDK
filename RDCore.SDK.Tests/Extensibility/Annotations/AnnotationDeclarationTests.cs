@@ -199,6 +199,7 @@ public sealed class AnnotationDeclarationTests
     [DataRow(AnnotationArgumentKind.DiagnosticCode, "DiagnosticCode")]
     [DataRow(AnnotationArgumentKind.Literal, "Literal")]
     [DataRow(AnnotationArgumentKind.ErrorNumber, "ErrorNumber")]
+    [DataRow(AnnotationArgumentKind.Expression, "Expression")]
     public void WhatAParameterTakes_IsWrittenInAManifestAsItsName_AndReadBack(AnnotationArgumentKind kind, string name)
     {
         var json = JsonSerializer.Serialize(new AnnotationParameter { Name = "Error", Takes = kind });

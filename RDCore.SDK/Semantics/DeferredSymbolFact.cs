@@ -46,6 +46,13 @@ public sealed record class DeferredUseFact(DeferredUseKind Kind, SourceLocation 
     /// for an argument whose type is not known. Empty for any other use, and for a call with no arguments.
     /// </summary>
     public ImmutableArray<string> ArgumentTypes { get; init; } = [];
+
+    /// <summary>
+    /// The declared type of each argument, one for each entry of <see cref="ArgumentTypes"/> and in the same order, with what an array's elements are and
+    /// whether it is <c>LongPtr</c> (<see cref="DeclaredTypeFact"/>). Empty where <see cref="ArgumentTypes"/> is; <see langword="null"/> when the host does
+    /// not say.
+    /// </summary>
+    public ImmutableArray<DeclaredTypeFact>? ArgumentDeclaredTypes { get; init; }
 }
 
 /// <summary>
@@ -81,4 +88,10 @@ public sealed record class DeferredSymbolFact(string Name, SourceLocation Locati
     /// when there is no candidate.
     /// </summary>
     public string? Resolved { get; init; }
+
+    /// <summary>
+    /// The types <see cref="Candidates"/> names, each once, with what an array's elements are and whether each is <c>LongPtr</c>
+    /// (<see cref="DeclaredTypeFact"/>): an array is <c>Array</c> in <see cref="Candidates"/>. <see langword="null"/> when the host does not say.
+    /// </summary>
+    public ImmutableArray<DeclaredTypeFact>? CandidateTypes { get; init; }
 }

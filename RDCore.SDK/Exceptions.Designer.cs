@@ -439,6 +439,204 @@ namespace RDCore.SDK {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; is at the wrong level. Write it in a category of {2}..
+        /// </summary>
+        internal static string PolicyFile_FieldWrongLevel {
+            get {
+                return ResourceManager.GetString("PolicyFile_FieldWrongLevel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; can&apos;t be {2}. It takes a list of names in square brackets..
+        /// </summary>
+        internal static string PolicyFile_NotAList {
+            get {
+                return ResourceManager.GetString("PolicyFile_NotAList", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; can&apos;t be {2}. It takes an object in braces..
+        /// </summary>
+        internal static string PolicyFile_NotAnObject {
+            get {
+                return ResourceManager.GetString("PolicyFile_NotAnObject", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; is not a setting of the execution policy. Check the spelling, or whether the file is meant for a newer version of RDCore..
+        /// </summary>
+        internal static string PolicyFile_UnknownKey {
+            get {
+                return ResourceManager.GetString("PolicyFile_UnknownKey", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; can&apos;t be {2}. Write one of: {3}..
+        /// </summary>
+        internal static string PolicyFile_UnknownValue {
+            get {
+                return ResourceManager.GetString("PolicyFile_UnknownValue", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; is at the wrong level. Write it at {2}..
+        /// </summary>
+        internal static string PolicyFile_WrongLevel {
+            get {
+                return ResourceManager.GetString("PolicyFile_WrongLevel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: this file can&apos;t be opened. Check its permissions, and that no other program holds it..
+        /// </summary>
+        internal static string SettingsFile_CannotOpen {
+            get {
+                return ResourceManager.GetString("SettingsFile_CannotOpen", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: you don&apos;t have permission to read this file..
+        /// </summary>
+        internal static string SettingsFile_NotAllowed {
+            get {
+                return ResourceManager.GetString("SettingsFile_NotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; is written twice. Keep one..
+        /// </summary>
+        internal static string SettingsFile_DuplicateKey {
+            get {
+                return ResourceManager.GetString("SettingsFile_DuplicateKey", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: this file has to hold an object in braces..
+        /// </summary>
+        internal static string SettingsFile_NotAnObject {
+            get {
+                return ResourceManager.GetString("SettingsFile_NotAnObject", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: this file is not valid JSON. Look for a missing or extra comma, quote or bracket..
+        /// </summary>
+        internal static string SettingsFile_NotJson {
+            get {
+                return ResourceManager.GetString("SettingsFile_NotJson", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}, line {1}: this file is not valid JSON. Look for a missing or extra comma, quote or bracket..
+        /// </summary>
+        internal static string SettingsFile_NotJsonAtLine {
+            get {
+                return ResourceManager.GetString("SettingsFile_NotJsonAtLine", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: this file can&apos;t be loaded as settings. It has to hold an object in braces, with each setting written once..
+        /// </summary>
+        internal static string SettingsFile_NotLoaded {
+            get {
+                return ResourceManager.GetString("SettingsFile_NotLoaded", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; records fewer calls than the rule it is under. Its Audit has to be at least {2}..
+        /// </summary>
+        internal static string PolicyFile_RuleLessAudited {
+            get {
+                return ResourceManager.GetString("PolicyFile_RuleLessAudited", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; does not name a library or a member. Write a name such as {2}..
+        /// </summary>
+        internal static string PolicyFile_RuleNamesNothing {
+            get {
+                return ResourceManager.GetString("PolicyFile_RuleNamesNothing", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; has neither a Mode nor an Audit. Write at least one of them. A library is named by its file, without its folder..
+        /// </summary>
+        internal static string PolicyFile_RuleSetsNothing {
+            get {
+                return ResourceManager.GetString("PolicyFile_RuleSetsNothing", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; can&apos;t be used, because {2} has no rules for libraries or members. Write the Mode of {2} itself..
+        /// </summary>
+        internal static string PolicyFile_RuleWithoutTargets {
+            get {
+                return ResourceManager.GetString("PolicyFile_RuleWithoutTargets", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; is not a setting of a rule. A rule takes a Mode and an Audit..
+        /// </summary>
+        internal static string PolicyFile_UnknownRuleField {
+            get {
+                return ResourceManager.GetString("PolicyFile_UnknownRuleField", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} RDCore runs no code until this is corrected. It reads this file when it starts..
+        /// </summary>
+        internal static string SettingsFile_NoCodeRuns {
+            get {
+                return ResourceManager.GetString("SettingsFile_NoCodeRuns", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} Until this is corrected, RDCore does without it..
+        /// </summary>
+        internal static string SettingsFile_LeftOut {
+            get {
+                return ResourceManager.GetString("SettingsFile_LeftOut", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; can&apos;t be {2}. It takes a whole number..
+        /// </summary>
+        internal static string SettingsFile_NotANumber {
+            get {
+                return ResourceManager.GetString("SettingsFile_NotANumber", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: &apos;{1}&apos; takes a text in quotes..
+        /// </summary>
+        internal static string SettingsFile_NotAText {
+            get {
+                return ResourceManager.GetString("SettingsFile_NotAText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The platform root is not given: start the process with --platform-root &lt;path&gt;, or set the RDCORE_PLATFORM_ROOT environment variable to the platform&apos;s folder..
         /// </summary>
         internal static string PlatformRootNotGivenException_Message {

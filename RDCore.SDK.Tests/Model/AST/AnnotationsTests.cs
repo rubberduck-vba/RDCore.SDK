@@ -7,6 +7,7 @@ using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Intrinsic;
+using System.Text.Json;
 
 namespace RDCore.Tests.Model.AST;
 
@@ -143,6 +144,47 @@ public sealed class AnnotationsTests
         Assert.IsNull(Catalogue.Find("Unrecognized"), "the premise: no extension declares the annotation");
         Assert.IsEmpty(parse.GetModuleAnnotations(Catalogue));
         CollectionAssert.AreEqual(new[] { "Unrecognized" }, NamesOf(parse, orders));
+    }
+
+    // each comment's annotations as "A, B", the comments apart by " | ".
+    private static string LinesOf(ModuleParseResult parse) => string.Join(" | ", parse.GetAnnotationLines().Select(line => string.Join(", ", Names(line))));
+
+    [TestMethod]
+    public void TheAnnotationLines_AreTheAnnotationsOfEachComment_AndNoneOfACommentWithoutOne()
+    {
+        var parse = Parse([Procedure("Orders", 5, 7)],
+            Comment(0, Annotation(0, "Controller"), Annotation(0, "Folder", startCharacter: 20)),
+            Comment(1),
+            Comment(2, Annotation(2, "Unrecognized")),
+            Comment(6, Annotation(6, "Ignore")));
+
+        Assert.AreEqual("Controller, Folder | Unrecognized | Ignore", LinesOf(parse));
+    }
+
+    // a line continuation makes two lines of the file one comment; the comment on the next line is another.
+    [TestMethod]
+    public void TheAnnotationsOfAContinuedComment_AreOneLine()
+    {
+        var parse = Parse([Procedure("Orders", 5, 7)],
+            [
+                new CommentTriviaNode(Id(), Lines(1, 2), "'@..."), Annotation(1, "HttpGet"),
+                new LineContinuationTriviaNode(Id(), Lines(1, 2, startCharacter: 40, endCharacter: 0)), Annotation(2, "Authorize"),
+            ],
+            Comment(3, Annotation(3, "Description")));
+
+        Assert.AreEqual("HttpGet, Authorize | Description", LinesOf(parse));
+    }
+
+    // the line an annotation is written on says which comment holds it, and not where the parse lists it.
+    [TestMethod]
+    public void AnAnnotation_IsOnTheLineOfItsComment_WhateverTheOrderOfTheTrivia_AndInItsOwnFile()
+    {
+        var parse = Parse([Procedure("Orders", 5, 7)],
+            [Annotation(1, "Folder", startCharacter: 20), Annotation(1, "HttpGet", file: OtherFile), Annotation(1, "Controller")],
+            Comment(1),
+            Comment(1, OtherFile, 0));
+
+        Assert.AreEqual("Controller, Folder | HttpGet", LinesOf(parse));
     }
 
     [TestMethod]
@@ -422,4 +464,41 @@ public sealed class AnnotationsTests
     [DataRow("IgnoreModules", false, DisplayName = "a longer name")]
     public void AnAnnotation_IsNamed_WhateverTheCaseOfTheName(string name, bool expected)
         => Assert.AreEqual(expected, Annotation(0, "IgnoreModule").IsNamed(name));
+
+    private static AnnotationTriviaNode ReadBack(AnnotationTriviaNode annotation, out string json)
+    {
+        json = JsonSerializer.Serialize<SyntaxNode>(annotation, SyntaxNodeJson.Options);
+        return (AnnotationTriviaNode)JsonSerializer.Deserialize<SyntaxNode>(json, SyntaxNodeJson.Options)!;
+    }
+
+    // what is left over crosses the wire as a parse result does.
+    [TestMethod]
+    public void TheTextLeftOverAfterAnAnnotation_IsReadBack_AsItWasWritten()
+    {
+        var range = new SourceRange(0, 20, 0, 33);
+        var annotation = Annotation(0, "HttpGet") with
+        {
+            HasParentheses = true,
+            Leftover = new(range) { Names = ["Authorize", "todo"], StartsWithApostrophe = true },
+        };
+
+        var read = ReadBack(annotation, out _);
+
+        Assert.IsTrue(read.HasParentheses);
+        Assert.AreEqual(range, read.Leftover!.Range);
+        CollectionAssert.AreEqual(new[] { "Authorize", "todo" }, read.Leftover.Names);
+        Assert.IsTrue(read.Leftover.StartsWithApostrophe);
+    }
+
+    // the JSON of an annotation with none is that of a parser that records none: nothing in it says which one wrote it.
+    [TestMethod]
+    public void AnAnnotationWithNothingLeftOver_WritesNothingOfIt_AndIsReadBackWithNone()
+    {
+        var read = ReadBack(Annotation(0, "HttpGet"), out var json);
+
+        Assert.IsNull(read.Leftover);
+        Assert.IsFalse(read.HasParentheses);
+        Assert.DoesNotContain(nameof(AnnotationTriviaNode.Leftover), json);
+        Assert.DoesNotContain(nameof(AnnotationTriviaNode.HasParentheses), json);
+    }
 }

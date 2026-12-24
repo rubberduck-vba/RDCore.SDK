@@ -52,7 +52,13 @@ public sealed class MemberFactTests
     [TestMethod]
     public void AnExpressionOfAClass_TravelsWithItsDefaultMember()
     {
-        var member = new DefaultMemberFact("Value", ExpressionClassification.Property, PropertyAccessors.Get, 0);
+        var member = new DefaultMemberFact("Value", ExpressionClassification.Property, PropertyAccessors.Get, 0)
+        {
+            DeclaredType = "LongPtr",
+            TypeKind = DeclaredTypeKind.Intrinsic,
+            IsArray = false,
+            IsLongPtr = true,
+        };
 
         Assert.AreEqual(member, RoundTrip(Fact(ExpressionClassification.Variable) with { DefaultMember = member }).DefaultMember);
     }

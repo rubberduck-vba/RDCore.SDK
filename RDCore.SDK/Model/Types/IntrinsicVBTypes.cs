@@ -15,8 +15,8 @@ namespace RDCore.SDK.Model.Types;
 /// side is <c>VBUnknownType</c> on the other.
 /// </summary>
 /// <remarks>
-/// <c>LongPtr</c> is deliberately absent: its width depends on the host bitness
-/// (<c>RuntimeEnvironmentProfile.Is64Bit</c>), so a resolver that knows the profile must bind it.
+/// The type <c>LongPtr</c> names depends on the bitness of the environment (<c>RuntimeEnvironmentProfile.Is64Bit</c>), so <see cref="LongPtrOf"/> and
+/// <see cref="TryResolve"/> are given it.
 /// </remarks>
 public static class IntrinsicVBTypes
 {
@@ -49,17 +49,29 @@ public static class IntrinsicVBTypes
     }.ToImmutableDictionary();
 
     /// <summary>
-    /// Resolves an intrinsic type by its reserved name (case-insensitive).
-    /// </summary>
-    public static bool TryResolve(string typeName, [NotNullWhen(true)] out VBType? type)
-        => _byName.TryGetValue(typeName, out type);
-
-    /// <summary>
-    /// Resolves an intrinsic type by its reserved name (case-insensitive), <c>LongPtr</c> among them, as an environment of the given bitness has it.
+    /// The declared type <c>LongPtr</c> names in an environment of the given bitness: <c>LongLong</c> in a 64-bit one, <c>Long</c> in a 32-bit one
+    /// (<strong>MS-VBAL §2.2</strong>).
     /// </summary>
     /// <remarks>
-    /// MS-VBAL §2.2: "an implementation-defined LongPtr type alias is also defined", a <c>Long</c> on a 32-bit implementation and a <c>LongLong</c> on a 64-bit one -
-    /// which is why it is a name only an environment can resolve.
+    /// The type is equal to the type the alias stands for: a semantic with a rule for <c>LongLong</c> or <c>Long</c> needs none for <c>LongPtr</c>.
+    /// <see cref="VBType.IsLongPtr"/> tells it from that type, for tooling that reports what a declaration names.
+    /// </remarks>
+    /// <param name="is64Bit">Whether the environment is 64-bit.</param>
+    /// <returns><see cref="VBLongLongType.LongPtr"/> or <see cref="VBLongType.LongPtr"/>.</returns>
+    public static VBType LongPtrOf(bool is64Bit) => is64Bit ? VBLongLongType.LongPtr : VBLongType.LongPtr;
+
+    /// <summary>
+    /// Resolves an intrinsic type by its reserved name (case-insensitive), <c>LongPtr</c> among them, as an environment of the given bitness has it
+    /// (<see cref="LongPtrOf"/>).
+    /// </summary>
+    /// <remarks>
+    /// MS-VBAL §2.2: "an implementation-defined LongPtr type alias is also defined", a <c>Long</c> on a 32-bit implementation and a <c>LongLong</c> on a
+    /// 64-bit one, so only an environment can resolve the name.
+    /// <para>
+    /// An analyzer reads the bitness of the code from <see cref="RDCore.SDK.Semantics.ModuleSemanticModel.Is64Bit"/>. When that does not say, the analyzer
+    /// reports nothing that depends on the bitness. Where the answer cannot change what is reported (whether the name is an intrinsic type, which literal
+    /// writes its default value), either value will do. <c>LongPtr</c> is the one name the bitness changes the answer for.
+    /// </para>
     /// </remarks>
     /// <param name="typeName">The name.</param>
     /// <param name="is64Bit">Whether the environment is 64-bit.</param>
@@ -68,29 +80,33 @@ public static class IntrinsicVBTypes
     {
         if (string.Equals(typeName, VBTypeNames.VBLongPtr, StringComparison.OrdinalIgnoreCase))
         {
-            type = is64Bit ? VBLongPtrType_x64.TypeInfo : VBLongPtrType_x86.TypeInfo;
+            type = LongPtrOf(is64Bit);
             return true;
         }
 
-        return TryResolve(typeName, out type);
+        return _byName.TryGetValue(typeName, out type);
     }
 
     /// <summary>
-    /// The type that <paramref name="type"/> is an alias of: for a <c>LongPtr</c>, <c>LongLong</c> in a 64-bit environment
-    /// (<see cref="VBLongPtrType_x64"/>) and <c>Long</c> in a 32-bit one (<see cref="VBLongPtrType_x86"/>). Any other type is itself.
+    /// The type that <paramref name="type"/> is an alias of, under its own name: for a <c>LongPtr</c>, <see cref="VBLongLongType.TypeInfo"/> in a 64-bit
+    /// environment and <see cref="VBLongType.TypeInfo"/> in a 32-bit one. Any other type is itself.
     /// </summary>
     /// <remarks>
-    /// <strong>MS-VBAL §2.2</strong>: "The LongPtr type alias is valid anywhere its underlying declared type is valid." An operator, a conversion or a
-    /// <c>For</c> loop does with a <c>LongPtr</c> what it does with that type, so a semantic with a rule for each numeric type asks for the aliased
-    /// type first instead of adding a <c>LongPtr</c> rule of its own. A declaration keeps its <c>LongPtr</c>: the alias is the type it is converted
-    /// and operated on as, and a value of it is still a <see cref="VBLongPtrValue"/>, as wide as the environment's pointer.
+    /// <strong>MS-VBAL §2.2</strong>: "The LongPtr type alias is valid anywhere its underlying declared type is valid." The declared type
+    /// <see cref="LongPtrOf"/> gives is equal to the type it stands for, and a semantic treats it as that type without asking for it here. This method is
+    /// for what needs the shared instance or the name of the type itself, such as the type of a value, and for <see cref="VBLongPtrType_x64"/> and
+    /// <see cref="VBLongPtrType_x86"/>, the types of a <see cref="VBLongPtrValue"/>, which are equal to neither. It loses <see cref="VBType.IsLongPtr"/>: it is
+    /// not for a declared type that tooling reads.
     /// </remarks>
     /// <param name="type">The type.</param>
-    /// <returns><see cref="VBLongLongType"/> or <see cref="VBLongType"/> for a <c>LongPtr</c>; <paramref name="type"/> itself otherwise.</returns>
+    /// <returns>
+    /// The shared instance of <see cref="VBLongLongType"/> or <see cref="VBLongType"/> for a <c>LongPtr</c> and for that type itself;
+    /// <paramref name="type"/> otherwise.
+    /// </returns>
     public static VBType AliasedTypeOf(VBType type) => type switch
     {
-        VBLongPtrType_x64 => VBLongLongType.TypeInfo,
-        VBLongPtrType_x86 => VBLongType.TypeInfo,
+        VBLongLongType or VBLongPtrType_x64 => VBLongLongType.TypeInfo,
+        VBLongType or VBLongPtrType_x86 => VBLongType.TypeInfo,
         _ => type,
     };
 
@@ -104,6 +120,8 @@ public static class IntrinsicVBTypes
     /// Resolves the intrinsic type named by an MS-VBAL 3.3.1 type-declaration character
     /// (<c>%</c>, <c>&amp;</c>, <c>^</c>, <c>!</c>, <c>#</c>, <c>@</c>, <c>$</c>).
     /// </summary>
+    /// <param name="typeHint">The character.</param>
+    /// <param name="type">The type.</param>
     public static bool TryResolveTypeHint(string typeHint, [NotNullWhen(true)] out VBType? type)
         => _byTypeHint.TryGetValue(typeHint, out type);
 
@@ -163,11 +181,11 @@ public static class IntrinsicVBTypes
     /// interfaces are declared that way.
     /// <para>
     /// The mapping covers exactly the intrinsics a declaration can name, which is the same set
-    /// <see cref="TryResolve(string, out VBType)"/> resolves by name. The values that have no declarable type (a
+    /// <see cref="TryResolve"/> resolves by name, but for <c>LongPtr</c>. The values that have no declarable type (a
     /// <see cref="VBEmptyValue"/>, a <see cref="VBMissingValue"/>, a <see cref="VBErrorValue"/>) are
     /// subtypes a <c>Variant</c> holds rather than types anything is declared as, and resolve here no
-    /// more than <c>Dim x As Empty</c> compiles. <c>LongPtr</c> is absent for the same reason it is
-    /// absent by name: its width depends on the host bitness.
+    /// more than <c>Dim x As Empty</c> compiles. <see cref="VBLongPtrValue"/> is absent: the type
+    /// <c>LongPtr</c> names depends on the bitness of the environment (<see cref="LongPtrOf"/>).
     /// </para>
     /// </remarks>
     /// <param name="valueType">The <see cref="VBTypedValue"/> implementation to resolve the type of.</param>

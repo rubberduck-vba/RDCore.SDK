@@ -50,6 +50,7 @@ public sealed class AnnotationCompletionTests
     [DataRow("    '@Desc", "Desc")]
     [DataRow("x = 1 '@Desc", "Desc")]
     [DataRow("s = \"it's\" '@Pre", "Pre")]
+    [DataRow("[it's] = 1 '@Pre", "Pre")]
     [DataRow("Dim x@", null)]
     [DataRow("s = \"'@", null)]
     [DataRow("' some text '@", null)]
@@ -78,6 +79,16 @@ public sealed class AnnotationCompletionTests
     [DataRow("'@IgnoreModule RDC01001, RDC01002, ", 2)]
     [DataRow("'@Route(\"a\")", null)]
     [DataRow("'@Route)", null)]
+    [DataRow("'@Route \"x\" : ", null)]
+    [DataRow("'@Route \"x\" : see a, ", null)]
+    [DataRow("'@Route(\"x\" : see a, ", null)]
+    [DataRow("'@Route 1#, 2: see a, ", null)]
+    [DataRow("'@Route x_#, 2: see a, ", null)]
+    [DataRow("'@Route #1:30#, 2: see a, ", null)]
+    [DataRow("'@Route # : see a, ", null)]
+    [DataRow("'@Route \":\", ", 1)]
+    [DataRow("'@Route #1:30#, ", 1)]
+    [DataRow("'@Route Path:=", 0)]
     public void TheArgumentBeingWritten_IsTheOneAfterTheCommasOfTheArgumentList(string text, int? index)
     {
         var site = AnnotationSite.Read(text);

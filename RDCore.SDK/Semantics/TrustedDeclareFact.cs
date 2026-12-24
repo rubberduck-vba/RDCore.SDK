@@ -13,7 +13,9 @@ public enum TrustedDeclareHostReason
 
     /// <summary>
     /// The project's code gives an address in its own memory (<c>VarPtr</c>, <c>StrPtr</c>, <c>ObjPtr</c>, <c>AddressOf</c>, or an <c>LSet</c> of a record
-    /// that holds an object), which native code in the program's process cannot read.
+    /// that holds an object), which native code in the program's process cannot read unless the host gives it memory the process owns.
+    /// A host that gives those addresses from memory the process owns reports no fact with this reason.
+    /// The value stays so that a fact from a host that does not still reads.
     /// </summary>
     GivesAnAddress,
 

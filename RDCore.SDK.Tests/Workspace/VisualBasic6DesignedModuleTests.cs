@@ -73,4 +73,35 @@ public sealed class VisualBasic6DesignedModuleTests
         CollectionAssert.AreEqual(new[] { "Report.dsr" }, import.Project.OtherFiles.Select(file => file.RelativeUri).ToArray());
         CollectionAssert.Contains(import.Notes.ToArray(), new VbpImportNote(VbpImportNoteKind.NotAModule, "Report.dsr"));
     }
+
+    // Sub Main is the entry point of the project's build section; a form is none, and is noted.
+    [TestMethod]
+    [DataRow("\"Sub Main\"", "Main", null)]
+    [DataRow("\"sub main\"", "Main", null)]
+    [DataRow("\"Form1\"", null, "Form1")]
+    [DataRow("\"(None)\"", null, null)]
+    public void TheStartupOfAVbp_IsTheEntryPointOfTheProject_WhenItIsSubMain(string startup, string? entryPoint, string? noted)
+    {
+        var import = VbpProjectImporter.Import($"Startup={startup}\r\n", "Gauges.vbp", Substitute.For<ILibrarySource>());
+
+        Assert.AreEqual(entryPoint, import.Project.Build?.EntryPoint);
+        Assert.AreEqual(entryPoint, import.Into(null, Root).ProjectInfo.Build?.EntryPoint);
+        Assert.AreEqual(noted, import.Notes.SingleOrDefault(note => note.Kind == VbpImportNoteKind.Startup)?.Subject);
+    }
+
+    // what the project file says of its build that the .vbp does not is kept, and so is the entry point it names.
+    [TestMethod]
+    [DataRow("Sub Main", null, "Main")]
+    [DataRow("Sub Main", "Module1.Main", "Module1.Main")]
+    [DataRow("Form1", "Module1.Main", "Module1.Main")]
+    [DataRow("Form1", null, null)]
+    public void AVbpImportedIntoAProjectFile_GivesItsSubMain_ToABuildSectionThatNamesNoEntryPoint(string startup, string? existing, string? expected)
+    {
+        var file = new ProjectFile(Root, new RDCoreProject { Build = new ProjectBuild { OutputType = ProjectOutputType.ConsoleApplication, EntryPoint = existing } });
+
+        var build = VbpProjectImporter.Import($"Startup=\"{startup}\"\r\n", "Gauges.vbp", Substitute.For<ILibrarySource>()).Into(file, Root).ProjectInfo.Build;
+
+        Assert.AreEqual(expected, build?.EntryPoint);
+        Assert.AreEqual(ProjectOutputType.ConsoleApplication, build?.OutputType);
+    }
 }

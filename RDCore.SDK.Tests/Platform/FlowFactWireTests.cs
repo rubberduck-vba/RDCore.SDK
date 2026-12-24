@@ -81,8 +81,8 @@ public sealed class FlowFactWireTests
     [TestMethod]
     public void TheSubtypesThatReachAVariantRead_AreReadBackAsTheyWereWritten()
     {
-        var both = new VariantReadFact(Total, "total", At(5, 8, 13), VariantSubtypes.Of(["String", "Integer"], isComplete: true));
-        var open = new VariantReadFact(Total, "total", At(7, 8, 13), VariantSubtypes.Of(["Long"], isComplete: false));
+        var both = new VariantReadFact(Total, "total", At(5, 8, 13), VariantSubtypes.Of(["String", "Integer"], isComplete: true, is64Bit: null));
+        var open = new VariantReadFact(Total, "total", At(7, 8, 13), VariantSubtypes.Of(["Long"], isComplete: false, is64Bit: null));
 
         var read = RoundTrip(new ProcedureSemanticModel(new SemanticId(Procedure), []) { VariantReads = [both, open] }).VariantReads;
 
@@ -95,7 +95,7 @@ public sealed class FlowFactWireTests
     [TestMethod]
     public void TheSubtypesTheWritesOfAVariantLocalGiveIt_AreReadBackWithItsDeclaration()
     {
-        var subtypes = VariantSubtypes.Of(["Integer", "Empty"], isComplete: true);
+        var subtypes = VariantSubtypes.Of(["Integer", "Empty"], isComplete: true, is64Bit: null);
         var declaration = new DeclarationFact(new SemanticId(Total), "total", DeclarationKind.Variable, AccessModifier.Private, false, At(2, 8, 13), null)
         {
             AssignedSubtypes = subtypes,

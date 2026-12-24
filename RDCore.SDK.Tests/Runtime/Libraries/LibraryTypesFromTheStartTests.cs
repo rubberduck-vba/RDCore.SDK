@@ -128,7 +128,7 @@ public sealed class LibraryTypesFromTheStartTests
         Assert.AreEqual(name, Assert.IsInstanceOfType<VBUnresolvedType>(ReturnOf(ClassOf(symbols, "Node"), member)).DeclaredName);
     }
 
-    // A's Node raises Moved and its default interface does not: the class is what raises an event (MS-VBAL §5.3.1.8), and only INode's members are the
+    // A's Node raises Moved and its default interface does not: the class is what raises an event (MS-VBAL §5.2.4.3), and only INode's members are the
     // interface's.
     [TestMethod]
     public void TheTypeOfADefaultInterface_HasTheClassesMembers_AndNotItsEvents()
@@ -140,6 +140,18 @@ public sealed class LibraryTypesFromTheStartTests
         CollectionAssert.Contains(members, "Parent");
         CollectionAssert.DoesNotContain(members, "Moved");
         CollectionAssert.Contains(TypeOf(symbols, "Node").Members.Select(member => member.Name).ToArray(), "Moved");
+    }
+
+    [TestMethod]
+    public void TheSymbolOfADefaultInterface_HasTheClassesMembers_AndNotItsEvents()
+    {
+        var symbols = ReadAll();
+
+        var members = ClassOf(symbols, "INode").DefaultInterfaceMembers.Select(member => member.Name).ToArray();
+
+        CollectionAssert.Contains(members, "Parent");
+        CollectionAssert.DoesNotContain(members, "Moved");
+        CollectionAssert.Contains(ClassOf(symbols, "Node").DefaultInterfaceMembers.Select(member => member.Name).ToArray(), "Moved");
     }
 
     // Host depends on Editor, which has an Application too, and Host's own is listed after the class that returns it: a name is the library's own first.
@@ -194,6 +206,29 @@ public sealed class LibraryTypesFromTheStartTests
 
         Assert.AreEqual(member, ClassOf(symbols, name).Members.Single().Name);
         Assert.AreSame(TypeOf(symbols, name), ReturnOf(ClassOf(symbols, "User"), "Use"));
+    }
+
+    // of a class listed twice, the first is the one read: what only the second has as its default interface is not a class of the library, whichever case the
+    // second is written in.
+    [TestMethod]
+    [DataRow("Twice")]
+    [DataRow("TWICE")]
+    public void TheDefaultInterfaceOfTheSecondClassOfAName_IsUnresolved(string second)
+    {
+        var library = new LibraryDescription
+        {
+            Name = "L",
+            Classes =
+            [
+                new ClassDescription { Name = "Twice" },
+                new ClassDescription { Name = second, DefaultInterface = "ISecond" },
+                new ClassDescription { Name = "User", Members = [new MemberDescription { Name = "Use", Type = "ISecond" }] },
+            ],
+        };
+
+        var symbols = new LibrarySymbolReader(Root, true).Read([library]);
+
+        Assert.IsInstanceOfType<VBUnresolvedType>(ReturnOf(ClassOf(symbols, "User"), "Use"));
     }
 
     // Visual Basic's Global is a standard module of its library: Screen is a name of the project, and Global names no type.

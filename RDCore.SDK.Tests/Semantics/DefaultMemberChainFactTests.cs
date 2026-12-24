@@ -36,8 +36,8 @@ public sealed class DefaultMemberChainFactTests
     [TestMethod]
     public void TheDefaultMembersAnAccessGoesThrough_TravelInTheOrderTheyAreCalled()
     {
-        var inner = new DefaultMemberFact("Inner", ExpressionClassification.Property, PropertyAccessors.Get, 0);
-        var child = new DefaultMemberFact("Child", ExpressionClassification.Function, PropertyAccessors.None, 0);
+        var inner = new DefaultMemberFact("Inner", ExpressionClassification.Property, PropertyAccessors.Get, 0) { IsLongPtr = false };
+        var child = new DefaultMemberFact("Child", ExpressionClassification.Function, PropertyAccessors.None, 0) { DeclaredType = "LongPtr", IsLongPtr = true };
         var item = new DefaultMemberFact("Item", ExpressionClassification.Property, PropertyAccessors.Get | PropertyAccessors.Let, 1);
 
         var read = RoundTrip([inner, child, item]).DefaultMembers;

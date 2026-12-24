@@ -1,13 +1,16 @@
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.Source;
+using System.Collections.Immutable;
 
 namespace RDCore.SDK.Extensibility.Diagnostics;
 
 /// <summary>
-/// The edits of a fix (<see cref="EditFix"/>) that remove or move a comment annotation (<strong>RD-VBAL §3.0.1.1</strong>), found in the parse of the
-/// module it is in: the comment that holds it, its text, the range that removes it, and the edits that write it on a line of its own elsewhere.
+/// The edits of a fix (<see cref="EditFix"/>) that remove, move or rename a comment annotation (<strong>RD-VBAL §3.0.1.1</strong>), or make the text left
+/// over after it a comment, and what they are found from in the parse of the module it is in: the comment that holds it, its text, and the range that
+/// removes it.
 /// </summary>
 /// <remarks>
 /// An annotation is written in a comment, after its <c>'</c>, and a comment can hold several (<c>'@Folder("Tools") @Ignore RDC00315</c>). Removing one
@@ -29,7 +32,7 @@ public static class AnnotationEdits
         => Locate(parse, annotation)?.Comment;
 
     /// <summary>
-    /// The annotation as it is written, from its <c>@</c> to the end of its arguments: <c>@Ignore RDC00315</c> of <c>' @Ignore RDC00315 ' unused</c>.
+    /// The annotation as it is written, from its <c>@</c> to the end of its arguments: <c>@Ignore RDC00315</c> of <c>'@Ignore RDC00315 : unused</c>.
     /// </summary>
     /// <param name="parse">The parse of the module the annotation is in.</param>
     /// <param name="annotation">The annotation.</param>
@@ -63,6 +66,11 @@ public static class AnnotationEdits
     /// </summary>
     /// <remarks>
     /// The line is written without indentation, as <see cref="LineEdits"/> writes lines.
+    /// <para>
+    /// The text left over after the annotations of the line (<see cref="AnnotationTriviaNode.Leftover"/>) does not move with the annotation, so one that it
+    /// leaves without effect can take effect where it is moved. A caller that must not change what the code means does not move an annotation whose
+    /// <see cref="AnnotationTriviaNode.Leftover"/> is not <see langword="null"/>.
+    /// </para>
     /// </remarks>
     /// <param name="parse">The parse of the module the annotation and the range are in.</param>
     /// <param name="annotation">The annotation.</param>
@@ -95,6 +103,49 @@ public static class AnnotationEdits
 
         var start = annotation.SourceLocation.Range.Start;
         return SyntaxEdits.Replace(SyntaxEdits.Following(new SourcePosition(start.Line, start.Character + 1), annotation.Name.Length), name);
+    }
+
+    /// <summary>
+    /// The edit that makes the text left over after the annotations of a line a comment, which starts with a colon (<strong>RD-VBAL §3.0.1.1.1</strong>):
+    /// <c>'@Ignore RDC00315 legacy code</c> becomes <c>'@Ignore RDC00315 : legacy code</c>, and <c>'@Folder "Tools" ' shared</c> becomes
+    /// <c>'@Folder "Tools" : shared</c>.
+    /// </summary>
+    /// <remarks>
+    /// The declarations decide where the text starts: <c>some words</c> of <c>'@NoIndent some words</c> is left over from its first word when
+    /// <c>'@NoIndent</c> declares no parameter. Nothing after the colon is read, so there is no edit where the colon would hide an annotation, such as an
+    /// <c>'@Authorize</c> that protects an endpoint.
+    /// </remarks>
+    /// <param name="line">
+    /// Every annotation of the comment line, as <see cref="Model.AST.Annotations.GetAnnotationLines"/> gives them, declared or not.
+    /// </param>
+    /// <param name="bind">
+    /// Reads an annotation of the line against its declaration, such as <see cref="AnnotationCatalogue.Bind"/>; it gives <see langword="null"/> for one that
+    /// nothing declares.
+    /// </param>
+    /// <returns>
+    /// The edit that writes the colon in place of the apostrophe that starts the text, or before the text when none does; <see langword="null"/> when no
+    /// text is left over (<see cref="AnnotationArgumentMismatchKind.LeftoverText"/>), when an annotation of the line has another error
+    /// (<see cref="BoundAnnotation.Errors"/>), which the colon would not correct, and when the text names an annotation
+    /// (<see cref="AnnotationLeftover.Names"/>) or one is written after it.
+    /// </returns>
+    public static TextEdit? CommentLeftover(ImmutableArray<AnnotationTriviaNode> line, Func<AnnotationTriviaNode, BoundAnnotation?> bind)
+    {
+        AnnotationArgumentMismatch[] errors = [.. line.Select(bind).OfType<BoundAnnotation>().SelectMany(annotation => annotation.Errors)];
+        if (errors.Length == 0 || errors.Any(error => error.Kind is not AnnotationArgumentMismatchKind.LeftoverText))
+        {
+            return null;
+        }
+
+        var start = errors.Min(error => error.Range.Start);
+        if (line.Any(annotation => annotation.Leftover is { Names.IsEmpty: false } || annotation.SourceLocation.Range.Start >= start))
+        {
+            return null;
+        }
+
+        // the text of an annotation that declares no parameter starts at its argument, before what the parser left over: an apostrophe there is inside it.
+        return line[0].Leftover is { StartsWithApostrophe: true } leftover && leftover.Range.Start == start
+            ? SyntaxEdits.Replace(SyntaxEdits.Following(start, 1), ":")
+            : SyntaxEdits.Insert(start, ": ");
     }
 
     // the one-line comment that holds the annotation, and where the annotation starts in its text.

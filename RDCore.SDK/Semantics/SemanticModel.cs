@@ -128,6 +128,16 @@ public sealed record class ModuleSemanticModel(
     public bool? OptionExplicit { get; init; }
 
     /// <summary>
+    /// Whether the environment the module is analyzed for is a 64-bit one, where <c>LongPtr</c> is <c>LongLong</c> (<strong>MS-VBAL §2.2</strong>);
+    /// <see langword="false"/> in a 32-bit one, where it is <c>Long</c>; <see langword="null"/> when the host does not say, and nothing may be assumed
+    /// then.
+    /// </summary>
+    /// <remarks>
+    /// The facts say which declarations and expressions are <c>LongPtr</c> (<see cref="Model.Types.Abstract.VBType.IsLongPtr"/>).
+    /// </remarks>
+    public bool? Is64Bit { get; init; }
+
+    /// <summary>
     /// The directives the module is under (<see cref="Model.Symbols.ModuleDirectives"/>): its options (<strong>MS-VBAL §5.2.1</strong>), which are
     /// <c>Option Base</c>, <c>Option Compare</c>, <c>Option Explicit</c> and <c>Option Private Module</c>, RD-VBA's <c>'@OptionStrict</c> annotation, and
     /// what its attributes and its block headers state of it.

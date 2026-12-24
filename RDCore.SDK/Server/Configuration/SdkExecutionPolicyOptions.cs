@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.IO.Abstractions;
 using Microsoft.Extensions.Configuration;
 using RDCore.SDK.Runtime;
 
@@ -13,6 +14,12 @@ namespace RDCore.SDK.Server.Configuration;
 /// </remarks>
 public record class SdkExecutionPolicyOptions
 {
+    /// <summary>
+    /// Why the platform's settings file was refused, which leaves these options without what it says; <see langword="null"/> when it was not. It is not a
+    /// setting: the component that read the file sets it, and the policy these options say has it (<see cref="ExecutionPolicy.RefusedSettings"/>).
+    /// </summary>
+    public PlatformSettingsRefusal? RefusedSettings { get; internal set; }
+
     /// <summary>
     /// The rule of a call of a procedure a <c>Declare</c> statement imports (<see cref="ExecutionCategory.LibraryImports"/>), and the libraries trusted to
     /// run in the process that calls them.
@@ -65,29 +72,58 @@ public record class SdkExecutionPolicyOptions
     public SdkExecutionRuleOptions FileIO { get; set; } = new();
 
     /// <summary>
-    /// The execution policy a platform settings file says, read the way the platform reads its own: for a host that runs a program under the policy of the
-    /// platform it is deployed with.
+    /// The execution policy a platform settings file says, for a host that runs a program under the policy of the platform it is deployed with. A file that
+    /// cannot be read, or that says it in a way that may lose a restriction, is refused.
     /// </summary>
     /// <remarks>
-    /// A file that is not there gives a policy that allows everything (<see cref="ExecutionPolicy.Default"/>). So does a file that cannot be read, such as one
-    /// that is not valid JSON, and nothing in <paramref name="issues"/> says so: a caller that needs to know checks the file itself. The file is read when this
-    /// is called, and a later change to it has no effect on the policy.
+    /// <para>
+    /// A file that is not there (the file or one of its folders is not found), and one with neither a policy nor a switch turned off, give a policy that
+    /// allows everything (<see cref="ExecutionPolicy.Default"/>). The policy is the <c>Configuration:Environment:ExecutionPolicy</c> section, with
+    /// <c>Configuration:Environment:AllowDllImports</c> and <c>AllowAutomation</c> applied (<see cref="ExecutionPolicy.Allowing"/>). The file is read
+    /// when this is called, and a later change to it has no effect on the policy.
+    /// </para>
+    /// <para>
+    /// A file that is there and cannot be opened or read (the caller may lack the permission), is not valid JSON, or does not hold a JSON object is refused.
+    /// A program that saves the file may hold it for a moment, so it is tried five times, a tenth of a second apart, before that.
+    /// </para>
+    /// <para>
+    /// These are refused too, when something is written in them, since a restriction could be lost with them: a setting of the policy, or a switch, written
+    /// twice; a section or a list of the policy written as something else, such as a text for <c>TrustedLibraries</c>; a key of the policy, or of a rule of a
+    /// library or member, that is not one of its settings; a mode, an audit level or a switch that is not one of its names, a number included;
+    /// <c>ExecutionPolicy</c>, <c>AllowDllImports</c> or <c>AllowAutomation</c> anywhere in the file but at its own path, a name written with a <c>.</c>
+    /// included; and a category or a field of a rule written beside the policy or above it, where it is not a setting of the platform. So is a rule of a
+    /// library or member with a stricter mode than the rule it is under whose key names no library or member, whose category has no such rules, or whose audit
+    /// level is lower than that rule's, and a key of <c>UntrustedFunctions</c> that names no library.
+    /// </para>
+    /// <para>
+    /// What restricts nothing is left out, and is one of the <paramref name="issues"/>: something of the policy that cannot be used and has nothing written in
+    /// it (an empty object or list, or a <see langword="null"/>), such as a rule that sets nothing; and any other setting of the platform that is written twice
+    /// or whose value is not of its kind, such as a text for a number.
+    /// </para>
     /// </remarks>
     /// <param name="settingsPath">The full path of the file (<see cref="Platform.IPlatformEnvironment.SettingsPath"/>). A relative path is resolved from the
     /// application's base folder.</param>
-    /// <param name="issues">What is wrong with the rules of the file (<see cref="ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/>). Empty when nothing is
-    /// wrong, and when the file is not there or cannot be read.</param>
+    /// <param name="issues">The settings of the file that were left out, then what else is wrong with its rules of libraries and members, which makes the
+    /// policy no less strict than the file (<see cref="ToPolicy(out IReadOnlyList{ExecutionPolicyIssue})"/>). Empty when nothing is wrong, and when the
+    /// file is not there.</param>
     /// <returns>The policy.</returns>
     /// <exception cref="ArgumentException"><paramref name="settingsPath"/> is empty.</exception>
-    /// <exception cref="InvalidOperationException">A setting of the file has a value that is not of its type, such as a <c>Mode</c> that is not an
-    /// <see cref="ExecutionPolicyMode"/>.</exception>
+    /// <exception cref="InvalidDataException">The file cannot be used. The message names the file, and the setting and value where there is one.</exception>
     public static ExecutionPolicy ReadFrom(string settingsPath, out IReadOnlyList<ExecutionPolicyIssue> issues)
+        => ReadFromFile(settingsPath, new FileSystem(), Thread.Sleep, out issues);
+
+    internal static ExecutionPolicy ReadFromFile(
+        string settingsPath, IFileSystem fileSystem, Action<TimeSpan> wait, out IReadOnlyList<ExecutionPolicyIssue> issues)
     {
         ArgumentException.ThrowIfNullOrEmpty(settingsPath);
-        var bound = new SdkAppOptions();
-        new ConfigurationBuilder().AddPlatformSettings(settingsPath, SettingsSchema.Platform).Build()
-            .GetSection(SettingsSchema.Root).Bind(bound);
-        return bound.Environment.ExecutionPolicy.ToPolicy(out issues);
+        if (PlatformSettingsFile.Read(settingsPath, fileSystem, SettingsSchema.Platform, wait) is not { } file)
+        {
+            issues = [];
+            return ExecutionPolicy.Default;
+        }
+
+        issues = [.. file.LeftOut, .. file.Issues];
+        return file.Policy;
     }
 
     /// <summary>
@@ -154,6 +190,7 @@ public record class SdkExecutionPolicyOptions
         issues = found;
         var policy = new ExecutionPolicy
         {
+            RefusedSettings = RefusedSettings,
             LibraryImports = LibraryImports.ToRule(),
             Automation = Automation.ToRule(),
             ProcessLaunch = ProcessLaunch.ToRule(),
@@ -214,18 +251,19 @@ public record class SdkExecutionPolicyOptions
             return null;
         }
 
+        var parent = options.ToRule();
         var named = new List<(string Key, ExecutionTarget Target, SdkExecutionChildRuleOptions Options)>();
         foreach (var (key, child) in options.Rules.OrderBy(rule => rule.Key, StringComparer.Ordinal))
         {
             if (category is not { } known || !ExecutionTarget.HasTargets(known))
             {
-                found.Add(new(name, key, ExecutionPolicyIssueKind.NoTargets));
+                found.Add(new(name, key, ExecutionPolicyIssueKind.NoTargets, Said(child), parent));
                 continue;
             }
 
             if (ExecutionTarget.OfKey(known, key) is not { } target)
             {
-                found.Add(new(name, key, ExecutionPolicyIssueKind.BadKey));
+                found.Add(new(name, key, ExecutionPolicyIssueKind.BadKey, Said(child), parent));
                 continue;
             }
 
@@ -250,7 +288,6 @@ public record class SdkExecutionPolicyOptions
             named.Add((key, target, child));
         }
 
-        var parent = options.ToRule();
         var libraries = new Dictionary<string, (ExecutionRule? Rule, Dictionary<string, ExecutionRule> Members)>(StringComparer.Ordinal);
         foreach (var (key, target, child) in named.OrderBy(rule => rule.Target.Member is { } member ? member.Count(c => c == '.') + 1 : 0))
         {
@@ -284,6 +321,10 @@ public record class SdkExecutionPolicyOptions
             library => library.Key,
             library => new ExecutionLibraryRules(library.Value.Rule, library.Value.Members.ToImmutableDictionary()),
             StringComparer.Ordinal);
+
+        // what a rule that is ignored says, under its category; null when it sets nothing.
+        ExecutionRule? Said(SdkExecutionChildRuleOptions? child)
+            => child is { Mode: null, Audit: null } or null ? null : new ExecutionRule(child.Mode ?? parent.Mode, child.Audit ?? parent.Audit);
     }
 
     // the nearest rule kept that a target is under, and its key: a member's nearest part before a '.' that has one (an object's), its library's, its

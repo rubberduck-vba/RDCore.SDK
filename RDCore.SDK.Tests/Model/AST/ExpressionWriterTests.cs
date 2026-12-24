@@ -149,6 +149,26 @@ public sealed class ExpressionWriterTests
             Unary(OperatorSymbolNames.UnaryArithmeticPrecedenceOp, Name("x"))));
 
     [TestMethod]
+    [DataRow(OperatorSymbolNames.UnaryLetCoerceOp, OperatorSymbolNames.UnaryArithmeticPrecedenceOp)]
+    [DataRow(OperatorSymbolNames.UnaryArithmeticPrecedenceOp, OperatorSymbolNames.UnaryLetCoerceOp)]
+    public void WithoutParentheses_IsTheNodeInsideEveryPair(string outer, string inner)
+    {
+        var name = Name("x");
+
+        Assert.AreSame(name, Unary(outer, Unary(inner, name)).WithoutParentheses());
+    }
+
+    [TestMethod]
+    public void WithoutParentheses_AnExpressionThatIsNotInParentheses_IsItself()
+    {
+        var name = Name("x");
+        var negation = Unary(Tokens.NegationOp, Unary(OperatorSymbolNames.UnaryArithmeticPrecedenceOp, name));
+
+        Assert.AreSame(name, name.WithoutParentheses());
+        Assert.AreSame(negation, negation.WithoutParentheses());
+    }
+
+    [TestMethod]
     public void ANameWithATypeCharacter_IsNotTheNameWithout()
         => Assert.IsFalse(ExpressionEquivalence.AreEquivalent(Name("s", "$"), Name("s")));
 

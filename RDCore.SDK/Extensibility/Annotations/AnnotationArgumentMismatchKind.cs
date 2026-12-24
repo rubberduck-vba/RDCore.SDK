@@ -13,7 +13,7 @@ public enum AnnotationArgumentMismatchKind
 
     /// <summary>
     /// An argument comes after the last parameter, which does not repeat: <c>"Admins"</c> of <c>'@Authorize("", "Admins")</c>, whose one parameter is the
-    /// policy. It is ignored, as the rest of a comment is: the annotation is still valid (<see cref="BoundAnnotation.IsValid"/>), and the policy is <c>""</c>.
+    /// policy. It is ignored: the annotation is still valid (<see cref="BoundAnnotation.IsValid"/>), and the policy is <c>""</c>.
     /// </summary>
     Superfluous,
 
@@ -22,4 +22,12 @@ public enum AnnotationArgumentMismatchKind
     /// <c>42</c> of <c>'@Authorize 42</c>, a number where the policy is a text, which is a string or a name.
     /// </summary>
     WrongKind,
+
+    /// <summary>
+    /// Text is left over after the annotation (<strong>RD-VBAL §3.0.1.1.1</strong>), so the annotation has no effect: a comment after an annotation
+    /// starts with a colon. It is the text after the line's last annotation (<see cref="Model.AST.Abstract.AnnotationTriviaNode.Leftover"/>), such as
+    /// <c>legacy code</c> of <c>'@Ignore RDC00315 legacy code</c>, or the arguments written without parentheses after an annotation that declares no
+    /// parameter, such as <c>temporary</c> of <c>'@AllowAnonymous temporary</c>. In parentheses, those are <see cref="Superfluous"/>.
+    /// </summary>
+    LeftoverText,
 }

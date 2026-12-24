@@ -40,4 +40,13 @@ public enum AnnotationArgumentKind
     /// (<c>'@ExpectedError 13</c>, <c>'@ExpectedError vbObjectError + 513</c>).
     /// </summary>
     ErrorNumber,
+
+    /// <summary>
+    /// A constant expression (<strong>MS-VBAL §5.6.16.1</strong>) of any value: <c>2 * 3</c>, <c>"a" &amp; "b"</c>, <c>True</c>, a constant of the project.
+    /// </summary>
+    /// <remarks>
+    /// Only the form of the argument is checked. The consumer evaluates it from <see cref="AnnotationArgument.Node"/>, and reports an expression that has no
+    /// value, such as a name that is not a constant. A platform on an SDK that does not have this kind does not start an extension whose manifest names it.
+    /// </remarks>
+    Expression,
 }

@@ -42,7 +42,9 @@ namespace RDCore.SDK.Runtime.Libraries;
 /// <para>
 /// An object of a class is of the class's default interface (<see cref="ClassDescription.DefaultInterface"/>) and of each class its description names
 /// (<see cref="ClassDescription.Implements"/>): each is one of the class symbol's <see cref="VBClassModuleSymbol.ImplementedInterfaces"/>, the default
-/// interface first, and the class's type has the type of each among its <see cref="VBClassType.Supertypes"/>, whatever the order of the list.
+/// interface ahead of the others the library declares, and the class's type has the type of each among its <see cref="VBClassType.Supertypes"/>, whatever the
+/// order of the list.
+/// Several classes can have one default interface (<c>DAO.DBEngine</c> and <c>DAO.PrivDBEngine</c>): an object of any of them is of it.
 /// Where classes name one another so, a walk of the interfaces that starts at any of them reaches every other: the symbol that closes the cycle has no
 /// interfaces of its own, and is of a class the walk has been to.
 /// </para>
@@ -109,7 +111,8 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
                 symbols.AddRange(((VBEnumType)symbol.ResolvedType).Members.Select(member => Ranked(member.With(SymbolProperties.Library, library.Name))));
             }
 
-            foreach (var description in library.Classes.Where(description => !IsApplicationModule(library, description)))
+            // the first class of a name is the one read, so the default interface that only another of the name has is declared by nothing.
+            foreach (var description in library.Classes.Where(description => !IsApplicationModule(library, description)).DistinctBy(description => description.Name, StringComparer.OrdinalIgnoreCase))
             {
                 foreach (var name in new[] { description.Name, description.DefaultInterface }.OfType<string>())
                 {
@@ -126,16 +129,14 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
             foreach (var description in library.Classes.Where(description => !IsApplicationModule(library, description) && !bodies.Contains((library.Name, description.Name))))
             {
                 var symbol = Ranked(ReadClass(library, description, types));
-                var implemented = ClassBodies.NamesOf(library, description);
 
-                // the class's default interface is a type name too (`As MSForms.IReturnBoolean`), with the class's members, and an object of the class is one.
+                // the class's default interface is a type name too (`As MSForms.IReturnBoolean`), with the members of the first class that has it.
                 if (description.DefaultInterface is { Length: > 0 } name && !named.Contains(name) && !bodies.Contains((library.Name, name)))
                 {
                     bodies.Add((library.Name, name), Ranked(InterfaceOf(library, symbol, name)), []);
-                    implemented = implemented.Prepend((library.Name, name));
                 }
 
-                bodies.Add((library.Name, description.Name), symbol, [.. implemented]);
+                bodies.Add((library.Name, description.Name), symbol, [.. ClassBodies.NamesOf(library, description)]);
             }
         }
 
@@ -171,7 +172,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
             .. constants.Select(constant => ReadConstant(library, constant, module.Uri, types)).OfType<Symbol>()];
     }
 
-    // the classes read, each with the classes an object of it is as well (ClassDescription.Implements, after its default interface), which are given to the
+    // the classes read, each with the classes an object of it is as well (its default interface, then ClassDescription.Implements), which are given to the
     // class's symbol once all of them are read: each is one of its implemented interfaces.
     private sealed class ClassBodies
     {
@@ -191,11 +192,13 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
             Keys.Add(key);
         }
 
-        // a qualified name is a class of the library it names, and one that is not is a class of this library; the class itself is left out.
+        // the default interface, whether or not another class has it too, then the classes the description names: a qualified name is a class of the library
+        // it names, and one that is not is a class of this library; the class itself is left out.
         public static IEnumerable<(string Library, string Name)> NamesOf(LibraryDescription library, ClassDescription description)
             => description.Implements
                 .Select(name => name.Trim())
                 .Select(name => name.IndexOf('.') is var split and > 0 ? (name[..split], name[(split + 1)..]) : (library.Name, name))
+                .Prepend((library.Name, description.DefaultInterface ?? string.Empty))
                 .Where(key => !TypeKeyComparer.Instance.Equals(key, (library.Name, description.Name)));
 
         // the class with its interfaces, each with its own.
@@ -313,7 +316,8 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
         return symbol with { DefaultInterfaceMembers = VBClassType.FromClassModule(symbol).Members };
     }
 
-    // the default interface of a class: no class of its own, and none that is created; its members are the class's, called on the object as the class's are.
+    // the default interface of a class: no class of its own, and none that is created; its members are the class's, called on the object as the class's are. The
+    // events are not: the class is what raises them (MS-VBAL §5.2.4.3).
     private VBClassModuleSymbol InterfaceOf(LibraryDescription library, VBClassModuleSymbol coclass, string name)
     {
         var symbol = (VBClassModuleSymbol)ClassSymbolOf(library, name)
@@ -324,7 +328,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
         return symbol with
         {
             Members = [.. coclass.Members.OfType<VBTypeMemberSymbol>().Where(member => member is not VBEventMemberSymbol)],
-            DefaultInterfaceMembers = coclass.DefaultInterfaceMembers,
+            DefaultInterfaceMembers = [.. coclass.DefaultInterfaceMembers.Where(member => member is not VBEventMemberSymbol)],
         };
     }
 
@@ -393,8 +397,10 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
             return null;
         }
 
+        // a constant declared As LongPtr keeps the name (MS-VBAL §2.2): its type is equal to its value's, which is named LongLong or Long.
+        var declared = type.Equals(value.TypeInfo) ? type : value.TypeInfo;
         Symbol constant = new VBConstantMemberSymbol(
-            workspaceRoot, moduleUri, description.Name, ScopeKind.Module, value.TypeInfo, SourceRange.Empty, SourceRange.Empty, AccessModifier.Public,
+            workspaceRoot, moduleUri, description.Name, ScopeKind.Module, declared, SourceRange.Empty, SourceRange.Empty, AccessModifier.Public,
             new LiteralExpressionNode(new SyntaxNodeId(moduleUri.AbsolutePath, []), new SourceLocation(moduleUri, SourceRange.Empty), value))
             .With(SymbolProperties.Library, library.Name);
 
@@ -608,12 +614,7 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
                 return VBResizableArrayType.Of(Resolve(text[..^2], from));
             }
 
-            if (text.Equals("LongPtr", StringComparison.OrdinalIgnoreCase))
-            {
-                return is64Bit ? VBLongPtrType_x64.TypeInfo : VBLongPtrType_x86.TypeInfo;
-            }
-
-            if (IntrinsicVBTypes.TryResolve(text, out var intrinsic))
+            if (IntrinsicVBTypes.TryResolve(text, is64Bit, out var intrinsic))
             {
                 return intrinsic;
             }

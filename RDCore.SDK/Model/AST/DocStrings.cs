@@ -2,7 +2,6 @@ using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Directives;
-using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Runtime.CompilerServices;
 
@@ -24,8 +23,10 @@ namespace RDCore.SDK.Model.AST;
 /// An annotation is trivia (<see cref="ModuleParseResult.Trivia"/>), which no node of the tree holds, so these readers take the whole parse. For a file that
 /// has blocks, they take the parse of one module (<see cref="Workspace.RDCoreDocument.ParseOf"/>), which holds that module's trivia alone.
 /// <para>
-/// A description is the text of a string: its quotes are not part of it, and a doubled quote in it is one. An empty string, and an annotation whose first
-/// argument is not a string, describe nothing.
+/// A description is the text of a string: its quotes are not part of it, and a doubled quote in it is one. An annotation can write a description of one word
+/// as a name (<c>'@Description Counter</c>), which is the same argument (<see cref="AnnotationArgumentKind.Text"/>). An empty string describes nothing, and
+/// neither does an annotation that is not valid (<see cref="BoundAnnotation.IsValid"/>): one with no argument, one whose first argument is neither a string
+/// nor a name, or one that text without a colon follows (<c>'@Description Adds two numbers</c>, <strong>RD-VBAL §3.0.1.1.1</strong>).
 /// </para>
 /// </remarks>
 public static class DocStrings
@@ -161,6 +162,15 @@ public static class DocStrings
             return described;
         });
 
+    // the three description annotations, as they are read here: one text. Where each one binds is decided before its text is read.
+    private static readonly AnnotationDeclaration _description = new()
+    {
+        Name = ModuleDescriptionAnnotation,
+        Aliases = [MemberDescriptionAnnotation, VariableDescriptionAnnotation],
+        Targets = AnnotationTargets.Module | AnnotationTargets.Member | AnnotationTargets.Variable,
+        Parameters = [new AnnotationParameter { Name = "Text", Takes = AnnotationArgumentKind.Text }],
+    };
+
     // the text of a description attribute or annotation; null for one that describes nothing.
     private static string? TextOf(SyntaxNode node)
     {
@@ -169,7 +179,7 @@ public static class DocStrings
             AttributeDirectiveNode attribute => attribute.Value.Trim() is { Length: >= 2 } value && value[0] == '"' && value[^1] == '"'
                 ? VBStringValue.UnquoteLiteralToken(value)
                 : null,
-            AnnotationTriviaNode { Children: [LiteralExpressionNode { StaticValue: VBStringValue value }, ..] } => value.Value,
+            AnnotationTriviaNode annotation => _description.Bind(annotation) is { IsValid: true } bound ? bound.ArgumentOf("Text")?.Text : null,
             _ => null,
         };
 

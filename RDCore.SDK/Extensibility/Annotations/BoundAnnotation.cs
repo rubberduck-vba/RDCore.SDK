@@ -1,4 +1,5 @@
 using RDCore.SDK.Model.AST.Abstract;
+using RDCore.SDK.Model.Source;
 using System.Collections.Immutable;
 
 namespace RDCore.SDK.Extensibility.Annotations;
@@ -9,10 +10,14 @@ namespace RDCore.SDK.Extensibility.Annotations;
 /// </summary>
 /// <remarks>
 /// The arguments go to the parameters by position; an argument after the last parameter goes to it when it repeats, and is superfluous otherwise. A
-/// superfluous argument is ignored, as the rest of a comment is: it is listed (<see cref="Mismatches"/>), for an editor to point at, and the annotation is
-/// valid without it. A consumer reads the arguments by parameter (<see cref="ArgumentOf"/>, <see cref="ArgumentsOf"/>) only when none is missing or of the
-/// wrong kind (<see cref="IsValid"/>), and reports each of its <see cref="Errors"/> otherwise. A tool that works on what is written, mismatches included, reads
-/// <see cref="Arguments"/>.
+/// superfluous argument is ignored: it is listed (<see cref="Mismatches"/>), for an editor to point at, and the annotation is valid without it. The
+/// arguments written without parentheses after an annotation that declares no parameter are leftover text instead. A consumer reads the arguments by
+/// parameter (<see cref="ArgumentOf"/>, <see cref="ArgumentsOf"/>) only when the annotation is valid (<see cref="IsValid"/>), and reports each of its
+/// <see cref="Errors"/> otherwise. A tool that works on what is written, mismatches included, reads <see cref="Arguments"/>.
+/// <para>
+/// A comment after an annotation starts with a colon (<strong>RD-VBAL §3.0.1.1.1</strong>). Text left over without one makes the annotation invalid,
+/// whatever its arguments are (<see cref="AnnotationArgumentMismatchKind.LeftoverText"/>).
+/// </para>
 /// </remarks>
 public sealed class BoundAnnotation
 {
@@ -24,12 +29,18 @@ public sealed class BoundAnnotation
         Arguments = [.. annotation.Children.Select((node, index) => new AnnotationArgument(index, node,
             index < parameters.Length ? parameters[index] : parameters is [.., { Repeats: true } last] ? last : null))];
 
+        // what follows the name of an annotation that declares no parameter is its argument list only in parentheses; else it is text left over.
+        var areArgumentsLeftover = parameters.Length == 0 && !annotation.HasParentheses && !Arguments.IsEmpty;
+
         var mismatches = ImmutableArray.CreateBuilder<AnnotationArgumentMismatch>();
         foreach (var argument in Arguments)
         {
             if (argument.Parameter is null)
             {
-                mismatches.Add(new(AnnotationArgumentMismatchKind.Superfluous, null, argument, argument.Range));
+                if (!areArgumentsLeftover)
+                {
+                    mismatches.Add(new(AnnotationArgumentMismatchKind.Superfluous, null, argument, argument.Range));
+                }
             }
             else if (argument.IsLeftOut)
             {
@@ -43,6 +54,15 @@ public sealed class BoundAnnotation
             {
                 mismatches.Add(new(AnnotationArgumentMismatchKind.WrongKind, argument.Parameter, argument, argument.Range));
             }
+        }
+
+        // one mismatch for all the text left over, where it starts: the arguments are before what is left over after the line's last annotation.
+        SourceRange? leftover = areArgumentsLeftover
+            ? new SourceRange(Arguments[0].Range.Start, Arguments[^1].Range.End)
+            : annotation.Leftover?.Range;
+        if (leftover is { } text)
+        {
+            mismatches.Add(new(AnnotationArgumentMismatchKind.LeftoverText, null, null, text));
         }
 
         for (var index = Arguments.Length; index < declaration.MinArguments; index++)
@@ -71,14 +91,15 @@ public sealed class BoundAnnotation
 
     /// <summary>
     /// Every way the arguments differ from the declaration: each argument that is superfluous, of the wrong kind, or left out before a written one (a gap,
-    /// <c>'@Annotation , "b"</c>) where the parameter is required and does not repeat, in the order they are written; then a missing argument for each
-    /// required parameter after the last argument written, in the order of the parameters. Empty when they match.
+    /// <c>'@Annotation , "b"</c>) where the parameter is required and does not repeat, in the order they are written; then the text left over, once, where
+    /// it starts; then a missing argument for each required parameter after the last argument written, in the order of the parameters. Empty when they
+    /// match.
     /// </summary>
     public ImmutableArray<AnnotationArgumentMismatch> Mismatches { get; }
 
     /// <summary>
-    /// The mismatches that make the annotation invalid (<see cref="IsValid"/>): each missing argument and each argument of the wrong kind, in the order of
-    /// <see cref="Mismatches"/>, superfluous arguments left out (they are ignored, as the rest of a comment is). Empty when the arguments can be read.
+    /// The mismatches that make the annotation invalid (<see cref="IsValid"/>): each missing argument, each argument of the wrong kind and the text left
+    /// over, in the order of <see cref="Mismatches"/>, superfluous arguments left out (they are ignored). Empty when the arguments can be read.
     /// </summary>
     /// <remarks>
     /// A consumer that refuses an invalid annotation reports these; an editor that points at every difference reports <see cref="Mismatches"/>.
@@ -86,8 +107,8 @@ public sealed class BoundAnnotation
     public ImmutableArray<AnnotationArgumentMismatch> Errors { get; }
 
     /// <summary>
-    /// Whether the arguments can be read by parameter: none is missing or of the wrong kind (<see cref="Errors"/> is empty). A superfluous argument is
-    /// ignored: it is a mismatch an editor can report, and the annotation is still valid.
+    /// Whether the arguments can be read by parameter: none is missing or of the wrong kind, and no text is left over (<see cref="Errors"/> is empty). A
+    /// superfluous argument is ignored: it is a mismatch an editor can report, and the annotation is still valid.
     /// </summary>
     public bool IsValid => Errors.IsEmpty;
 
@@ -102,7 +123,7 @@ public sealed class BoundAnnotation
     /// <exception cref="ArgumentException">
     /// The declaration has no parameter of that name, or the parameter repeats, whose arguments <see cref="ArgumentsOf"/> gives.
     /// </exception>
-    /// <exception cref="InvalidOperationException">An argument is missing or of the wrong kind (<see cref="IsValid"/>).</exception>
+    /// <exception cref="InvalidOperationException">The annotation is not valid (<see cref="IsValid"/>).</exception>
     public AnnotationArgument? ArgumentOf(string parameter)
     {
         var position = PositionOf(parameter);
@@ -124,7 +145,7 @@ public sealed class BoundAnnotation
     /// </remarks>
     /// <param name="parameter">The name of the parameter, as the declaration writes it (<see cref="AnnotationParameter.Name"/>); case matters.</param>
     /// <exception cref="ArgumentException">The declaration has no parameter of that name.</exception>
-    /// <exception cref="InvalidOperationException">An argument is missing or of the wrong kind (<see cref="IsValid"/>).</exception>
+    /// <exception cref="InvalidOperationException">The annotation is not valid (<see cref="IsValid"/>).</exception>
     public ImmutableArray<AnnotationArgument> ArgumentsOf(string parameter) => ArgumentsAt(PositionOf(parameter));
 
     // the arguments passed to the parameter at a position: the one written there, and every one after it when it repeats (it is the last: the declaration
@@ -134,7 +155,7 @@ public sealed class BoundAnnotation
         if (!IsValid)
         {
             throw new InvalidOperationException(
-                $"An argument of '@{Annotation.Name} is missing or of the wrong kind: report its Errors instead.");
+                $"An argument of '@{Annotation.Name} is missing or of the wrong kind, or text is left over after it: report its Errors instead.");
         }
 
         return Declaration.Parameters[position].Repeats ? Arguments[Math.Min(position, Arguments.Length)..]

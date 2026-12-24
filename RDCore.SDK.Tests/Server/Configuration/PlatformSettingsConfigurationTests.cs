@@ -3,6 +3,7 @@ using NSubstitute;
 using RDCore.SDK.Extensibility;
 using RDCore.SDK.Platform;
 using RDCore.SDK.Server.Configuration;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace RDCore.Tests.Server.Configuration;
 
@@ -261,10 +262,14 @@ public sealed class PlatformSettingsConfigurationTests
     [TestMethod]
     public void APlatformFileThatCannotBeRead_IsNoSetting()
     {
-        File.WriteAllText(PlatformFile, "{ not json");
-        Write(AppFile, "\"Plain\": \"app\"");
+        var files = new MockFileSystem();
+        files.AddFile(PlatformFile, new MockFileData("{ not json"));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("Configuration:Lock:Plain", "app"), new("Configuration:Lock:Mode", "Halt")])
+            .AddPlatformSettingsFile(PlatformFile, Schema, files, _ => { })
+            .Build();
 
-        var bound = Bound();
+        var bound = configuration.GetSection("Configuration:Lock").Get<LockOptions>()!;
 
         Assert.AreEqual("app", bound.Plain);
         Assert.AreEqual("Allow", bound.Mode);

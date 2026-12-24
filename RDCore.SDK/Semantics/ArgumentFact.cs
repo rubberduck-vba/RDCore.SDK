@@ -25,8 +25,8 @@ namespace RDCore.SDK.Semantics;
 /// declares it by reference, and <see cref="ParameterKind.ExplicitByVal"/> otherwise.
 /// </param>
 /// <param name="ParameterType">
-/// The name of the parameter's declared type, as <see cref="Platform.Protocol.ExpressionFactDto.DeclaredType"/> names a type; the name of the unknown type for a parameter declared
-/// <c>As Any</c>, and for one whose type did not resolve.
+/// The name of the parameter's declared type; the name of the unknown type for a parameter declared <c>As Any</c>, and for one whose type did not resolve.
+/// <c>Array</c> for an array and for a <c>ParamArray</c>, whose elements' type <see cref="ArgumentFact.ParameterDeclaredType"/> names.
 /// </param>
 /// <param name="IsOptional">Whether the parameter is declared <c>Optional</c>.</param>
 /// <param name="HasDefaultValue">Whether the parameter is declared with a default value (<c>Optional n As Long = 1</c>).</param>
@@ -60,4 +60,22 @@ public sealed record class ArgumentFact(
     /// elsewhere <see langword="false"/> says nothing of the argument.
     /// </summary>
     public bool IsConstantExpression { get; init; }
+
+    /// <summary>
+    /// The name of the parameter's declared type, or of its elements' type for an array (<see cref="DeclaredTypeKinds.NameOf"/>): <c>Variant</c> for a
+    /// <c>ParamArray</c>. <see langword="null"/> when the host does not say.
+    /// </summary>
+    public string? ParameterDeclaredType { get; init; }
+
+    /// <summary>
+    /// Whether the parameter is declared as an array or as a <c>ParamArray</c> (<strong>MS-VBAL §5.3.1.5</strong>); <see langword="null"/> when not
+    /// known, which is never "no".
+    /// </summary>
+    public bool? ParameterIsArray { get; init; }
+
+    /// <summary>
+    /// Whether the parameter's declared type, or its elements' type for an array, is <c>LongPtr</c> (<see cref="DeclaredTypeKinds.IsLongPtr"/>);
+    /// <see langword="null"/> when not known, which is never "no".
+    /// </summary>
+    public bool? ParameterIsLongPtr { get; init; }
 }

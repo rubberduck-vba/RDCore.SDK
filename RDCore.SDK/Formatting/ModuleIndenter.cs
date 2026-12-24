@@ -282,7 +282,7 @@ public static partial class ModuleIndenter
 
     /// <summary>
     /// Counts the indenting work of this thread from 0: <see cref="Indent(ModuleParseResult, string, CodeFormattingOptions, int, int)"/> does as it starts,
-    /// and so do <see cref="ModuleBlocks.OpenAt(ModuleParseResult, string, int)"/> and <see cref="ModuleBlocks.OnLineBreakAsync"/>.
+    /// and so do <see cref="ModuleBlocks.OpenAt(ModuleParseResult, string, int)"/> and the edits of a line break there.
     /// </summary>
     internal static void ResetWork() => (t_lines, t_nodes) = (0, 0);
 
@@ -548,6 +548,35 @@ public static partial class ModuleIndenter
 
     // what ends each line of the text but the last, which nothing ends.
     internal static string[] LineEndsIn(string text) => [.. LineEnd().Split(text).Where((_, index) => index % 2 == 1)];
+
+    // the first and the last line of the statement a line is of, by the line continuations.
+    internal static (int First, int Last) StatementAround(string[] lines, int line)
+    {
+        var module = new ModuleLines(lines);
+        var first = line;
+        while (module.IsContinuation(first))
+        {
+            first--;
+        }
+
+        return (first, module.HeaderEnd(line));
+    }
+
+    // the blanks a line that continues a statement starts with, as Indent has them, from the lines of the statement as they are written: no parse is needed,
+    // since what starts the statement is where the level of its first line has it already.
+    internal static string ContinuationIndentation(string[] statement, string line, CodeFormattingOptions options)
+    {
+        var first = statement[0];
+        var column = LineNumber().Match(first) is { Success: true } number ? number.Length : first.Length - first.TrimStart(Blanks.Characters).Length;
+        var continuation = new Continuation(options, column, isComment: false, isMember: false, IsDeclaration(first));
+        for (var index = 0; index < statement.Length; index++)
+        {
+            continuation.Saw(statement[index], index + 1 < statement.Length ? statement[index + 1] : line);
+        }
+
+        var placed = continuation.Place(line, next: null);
+        return placed[..(placed.Length - placed.TrimStart(Blanks.Characters).Length)];
+    }
 
     // a comment alone on its line: an apostrophe, or Rem.
     private static bool IsComment(string line) => CommentLine().IsMatch(line);

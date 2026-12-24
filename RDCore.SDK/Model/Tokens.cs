@@ -272,6 +272,11 @@ public static class Tokens
     /// </summary>
     public const string VB_VarDescription = "VB_VarDescription";
     public const string VB_UserMemId = "VB_UserMemId";
+    /// <summary>
+    /// The attribute that gives a module variable its dispatch identifier (<c>Attribute Name.VB_VarUserMemId = 0</c>), as <see cref="VB_UserMemId"/> gives
+    /// a member one.
+    /// </summary>
+    public const string VB_VarUserMemId = "VB_VarUserMemId";
     public const string VB_MemberFlags = "VB_MemberFlags";
     public const string VB_Customizable = "VB_Customizable";
     public const string VB_Invoke_Func = "VB_ProcData.VB_Invoke_Func";

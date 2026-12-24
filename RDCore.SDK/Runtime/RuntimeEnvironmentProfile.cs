@@ -161,12 +161,12 @@ public sealed record class RuntimeEnvironmentProfile(
     public Workspace.SupportedLanguage Language => SourceLanguage ?? Workspace.SupportedLanguages.RDVBA;
 
     /// <summary>
-    /// A 64-bit Windows, invariant-culture, Windows-1252, no-<c>Option Compare Database</c> profile for
+    /// A 64-bit Windows, en-US, Windows-1252, no-<c>Option Compare Database</c> profile for
     /// design-time and tests, whatever the operating system they run on.
     /// </summary>
     public static RuntimeEnvironmentProfile Default { get; } = new RuntimeEnvironmentProfile(
         Is64Bit: true,
-        Lcid: 0,
+        Lcid: Server.Configuration.SdkEnvironmentOptions.DefaultLcid,
         AnsiCodePage: 1252,
         SupportsOptionCompareDatabase: false);
 

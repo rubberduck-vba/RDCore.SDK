@@ -52,7 +52,7 @@ public sealed class VBUserDefinedTypeLayoutTests
     [DataRow(VBTypeNames.VBDate)]
     public void AScalarValue_IsAsWideAsAFieldOfItsType(string name)
     {
-        Assert.IsTrue(IntrinsicVBTypes.TryResolve(name, out var type), name);
+        Assert.IsTrue(IntrinsicVBTypes.TryResolve(name, is64Bit: true, out var type), name);
 
         Assert.AreEqual(VBUserDefinedTypeLayout.WidthOf(type, VBUserDefinedTypeLayout.DefaultPointerWidth), type.DefaultValue.Size);
     }

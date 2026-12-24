@@ -344,6 +344,19 @@ public sealed record class DeclarationFact(
     public bool IsFixedSize { get; init; }
 
     /// <summary>
+    /// The name of the type it is declared as, or for an array the name of its elements' type (<see cref="DeclaredTypeKinds.NameOf"/>), of the type
+    /// <see cref="TypeKind"/> is the kind of. <see langword="null"/> for a declaration that has no type, for one whose type did not resolve, and when
+    /// the host does not say.
+    /// </summary>
+    public string? DeclaredType { get; init; }
+
+    /// <summary>
+    /// Whether the type it is declared as, or for an array its elements' type, is <c>LongPtr</c> (<see cref="DeclaredTypeKinds.IsLongPtr"/>):
+    /// for a function or a property, the type it returns. <see langword="null"/> when not known, which is never "no".
+    /// </summary>
+    public bool? IsLongPtr { get; init; }
+
+    /// <summary>
     /// For an automatic local declared <c>Variant</c>, implicitly or not, the subtypes its writes give it (<see cref="Flow.VariantSubtypes"/>): what declaring
     /// it as a type of its own would have to hold. <see langword="null"/> for any other declaration, and when the language core could not see every write of
     /// the variable.

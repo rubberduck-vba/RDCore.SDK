@@ -3,6 +3,7 @@ using RDCore.SDK.Model.AST.Directives;
 using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
+using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Collections.Immutable;
 
@@ -61,7 +62,8 @@ public static class ModuleNodeExtensions
     /// <remarks>
     /// Every consumer that needs the whole set reads it here rather than assembling its own, so a
     /// directive added to <see cref="ModuleDirectives"/> reaches all of them at once. <c>Strict</c> is
-    /// not among them: it comes from an RD-VBA annotation rather than an <c>Option</c> directive.
+    /// not among them: it comes from an RD-VBA annotation rather than an <c>Option</c> directive. An <c>Option</c> directive that is
+    /// <see cref="DirectiveNode.IsExcluded"/> states nothing (<strong>MS-VBAL §3.4</strong>).
     /// </remarks>
     public static ModuleDirectives GetModuleDirectives(this ModuleNode? module) => module is null
         ? ModuleDirectives.None
@@ -76,26 +78,74 @@ public static class ModuleNodeExtensions
             Exposed: module.IsExposed());
 
     /// <summary>
-    /// Whether the module declares <c>Option Private Module</c> (<strong>MS-VBAL §5.2.1.4</strong>); <see langword="false"/> when it does not.
+    /// The module with <see cref="DirectiveNode.IsExcluded"/> saying, of each directive that is a direct child of it, whether it is written in one of the
+    /// dead branches (<strong>MS-VBAL §3.4</strong>).
+    /// </summary>
+    /// <param name="module">The module, as it is written.</param>
+    /// <param name="dead">Where the branches that are not live are, each in the file it is written in: a directive is in one when the start of its range
+    /// is, both ends of the branch included. Empty when every branch is live.</param>
+    /// <returns>A copy of the module with the directives marked; <paramref name="module"/> itself when every directive already says what
+    /// <paramref name="dead"/> says.</returns>
+    /// <remarks>
+    /// A directive outside every dead branch is marked as not excluded, so the module can be marked again when the conditional compilation constants
+    /// change.
+    /// </remarks>
+    public static ModuleNode WithExcludedDirectives(this ModuleNode module, IReadOnlyCollection<SourceLocation> dead)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(dead);
+
+        ImmutableArray<SyntaxNode>.Builder? marked = null;
+        for (var index = 0; index < module.Children.Length; index++)
+        {
+            if (module.Children[index] is not DirectiveNode directive)
+            {
+                continue;
+            }
+
+            var excluded = dead.Any(branch => Holds(branch, directive.SourceLocation));
+            if (excluded != directive.IsExcluded)
+            {
+                marked ??= module.Children.ToBuilder();
+                marked[index] = directive with { IsExcluded = excluded };
+            }
+        }
+
+        return marked is null ? module : module with { Children = marked.ToImmutable() };
+    }
+
+    // whether the branch holds where something starts: the range of a branch is inclusive of both its ends, and one of another file holds nothing.
+    private static bool Holds(SourceLocation branch, SourceLocation location)
+        => branch.Uri == location.Uri && location.Range.Start >= branch.Range.Start && location.Range.Start <= branch.Range.End;
+
+    // the module's Option directives that are part of it: not those of a dead branch (MS-VBAL §3.4).
+    private static IEnumerable<ModuleOptionDirectiveNode> OptionsOf(ModuleNode module)
+        => module.Children.OfType<ModuleOptionDirectiveNode>().Where(directive => !directive.IsExcluded);
+
+    /// <summary>
+    /// Whether the module declares <c>Option Private Module</c> (<strong>MS-VBAL §5.2.1.4</strong>); <see langword="false"/> when it does not. A
+    /// directive that is <see cref="DirectiveNode.IsExcluded"/> declares nothing.
     /// </summary>
     /// <param name="module">The module.</param>
     public static bool HasOptionPrivateModule(this ModuleNode module)
-        => module.Children.Any(child => child is ModuleOptionDirectiveNode { ModuleOption: ModuleOptions.OptionPrivateModule });
+        => OptionsOf(module).Any(directive => directive.ModuleOption == ModuleOptions.OptionPrivateModule);
 
     /// <summary>
-    /// Whether the module declares <c>Option Explicit</c> (<strong>MS-VBAL §5.2.1.3</strong>); <see langword="false"/> when it does not.
+    /// Whether the module declares <c>Option Explicit</c> (<strong>MS-VBAL §5.2.1.3</strong>); <see langword="false"/> when it does not. A directive that is
+    /// <see cref="DirectiveNode.IsExcluded"/> declares nothing.
     /// </summary>
     /// <param name="module">The module.</param>
     public static bool HasOptionExplicit(this ModuleNode module)
-        => module.Children.Any(child => child is ModuleOptionDirectiveNode { ModuleOption: ModuleOptions.OptionExplicit });
+        => OptionsOf(module).Any(directive => directive.ModuleOption == ModuleOptions.OptionExplicit);
 
     /// <summary>
     /// The comparison mode the module declares with an <c>Option Compare</c> directive (<strong>MS-VBAL §5.2.1.1</strong>),
-    /// <see cref="OptionCompare.Binary"/> when it declares none.
+    /// <see cref="OptionCompare.Binary"/> when it declares none. A directive that is <see cref="DirectiveNode.IsExcluded"/> declares nothing.
     /// </summary>
+    /// <param name="module">The module.</param>
     public static OptionCompare GetOptionCompare(this ModuleNode module)
     {
-        foreach (var child in module.Children.OfType<ModuleOptionDirectiveNode>())
+        foreach (var child in OptionsOf(module))
         {
             switch (child.ModuleOption)
             {
@@ -114,11 +164,13 @@ public static class ModuleNodeExtensions
     /// <summary>
     /// The lower bound an array dimension declared without one takes in this module
     /// (<strong>MS-VBAL §5.2.1.2</strong>): <c>1</c> when the module declares <c>Option Base 1</c>,
-    /// and <c>0</c> when it declares <c>Option Base 0</c> or no <c>Option Base</c> at all.
+    /// and <c>0</c> when it declares <c>Option Base 0</c> or no <c>Option Base</c> at all. A directive that is <see cref="DirectiveNode.IsExcluded"/>
+    /// declares nothing.
     /// </summary>
+    /// <param name="module">The module.</param>
     public static int GetOptionBase(this ModuleNode module)
     {
-        foreach (var child in module.Children.OfType<ModuleOptionDirectiveNode>())
+        foreach (var child in OptionsOf(module))
         {
             switch (child.ModuleOption)
             {
@@ -168,28 +220,74 @@ public static class ModuleNodeExtensions
     public static bool IsExtensible(this ModuleNode module)
         => AttributeSaysTrue(module, Tokens.VB_Extensible);
 
-    // whether the module's own Attribute <name> directive says True; false when the module declares none.
+    /// <summary>
+    /// Whether the value of an <c>Attribute</c> directive is true: the word <c>True</c>, or an integer literal that a <c>Long</c> holds and
+    /// that is not <c>0</c> (<c>Attribute VB_PredeclaredId = -1</c>).
+    /// </summary>
+    /// <param name="attribute">The directive, module-level or member-level.</param>
+    public static bool SaysTrue(this AttributeDirectiveNode attribute)
+    {
+        ArgumentNullException.ThrowIfNull(attribute);
+        return string.Equals(attribute.Value.Trim(), Tokens.True, StringComparison.OrdinalIgnoreCase)
+            || IntegerOf(attribute.Value) is { } number && number != 0;
+    }
+
+    // whether the module's own Attribute <name> directive says true; false when the module declares none.
     private static bool AttributeSaysTrue(ModuleNode module, string name)
         => module.Children.OfType<AttributeDirectiveNode>().FirstOrDefault(attribute => attribute.Binding is null
             && string.Equals(attribute.Name, name, StringComparison.OrdinalIgnoreCase)) is { } declared
-                && string.Equals(declared.Value.Trim(), "True", StringComparison.OrdinalIgnoreCase);
+                && declared.SaysTrue();
+
+    // the number an attribute's value writes: an integer literal (MS-VBAL §3.3.2), with a sign before it or none. A &H or &O literal is two's complement,
+    // of 16 bits when they hold it and no & suffix says otherwise, else of 32. null for anything else, and for a number no Long holds.
+    private static int? IntegerOf(string? value)
+    {
+        if (value?.Trim() is not { Length: > 0 } text)
+        {
+            return null;
+        }
+
+        var sign = text[0] == '-' ? -1 : 1;
+        if (text[0] is '-' or '+')
+        {
+            text = text[1..].TrimStart();
+        }
+
+        if (!VBFixedStringType.TryParseLengthLiteral(text, out var number))
+        {
+            return null;
+        }
+
+        if (text[0] == '&' && !text.EndsWith('^'))
+        {
+            number = number switch
+            {
+                >= 0 and <= ushort.MaxValue when !text.EndsWith('&') => unchecked((short)number),
+                >= 0 and <= uint.MaxValue => unchecked((int)number),
+                _ => number,
+            };
+        }
+
+        number *= sign;
+        return number is >= int.MinValue and <= int.MaxValue ? (int)number : null;
+    }
 
     /// <summary>
-    /// The value of a member's own <c>Attribute &lt;member&gt;.VB_UserMemId</c> directive, or
-    /// <c>null</c> when the module declares none for that member. RD-VBA's own use of the value:
-    /// <c>WellKnownDispIds.Value</c> (<c>0</c>) denotes the class's default member,
+    /// The value of a member's own <c>Attribute &lt;member&gt;.VB_UserMemId</c> directive, or of a module variable's
+    /// <c>Attribute &lt;variable&gt;.VB_VarUserMemId</c>; <c>null</c> when the module declares neither for that name, or writes a value that is not
+    /// an integer literal a <c>Long</c> holds. RD-VBA's own use of the value: <c>WellKnownDispIds.Value</c> (<c>0</c>) denotes the class's default member,
     /// <c>WellKnownDispIds.NewEnum</c> (<c>-4</c>) its enumeration member.
     /// </summary>
     /// <remarks>
-    /// Unlike a module-level attribute (<c>VB_Name</c>, <c>VB_Creatable</c>, ...), a member-qualified
-    /// attribute statement is written lexically inside the member's own body — the parser attaches it
-    /// as a child of that member's own <see cref="MemberDeclarationNode"/>, not the module's — so this
-    /// searches the named member's <c>Children</c>, not the module's own <see cref="Abstract.SyntaxNode.Children"/> directly.
+    /// A procedure's attribute is written in its body, so it is a child of that member's <see cref="MemberDeclarationNode"/>. A variable's is written
+    /// at module level, so it is a child of the module. The value is an integer literal, <c>&amp;H</c> and <c>&amp;O</c> included
+    /// (<strong>MS-VBAL §3.3.2</strong>).
     /// </remarks>
-    /// <param name="module">The module that declares the member.</param>
-    /// <param name="memberName">The name of the member.</param>
+    /// <param name="module">The module that declares the member or variable.</param>
+    /// <param name="memberName">The name of the member or variable, compared without regard to case.</param>
     public static int? GetMemberUserMemId(this ModuleNode module, string memberName)
-        => int.TryParse(module.GetMemberAttribute(memberName, Tokens.VB_UserMemId)?.Trim(), out var value) ? value : null;
+        => IntegerOf(module.GetMemberAttribute(memberName, Tokens.VB_UserMemId)
+            ?? module.GetMemberAttribute(memberName, Tokens.VB_VarUserMemId));
 
     /// <summary>
     /// The text of the module's own <c>Attribute VB_Description</c> directive (<strong>RD-VBAL §3.1.1.7</strong>): what the module is, as the VBE's Object
@@ -252,8 +350,8 @@ public static class ModuleNodeExtensions
             ? text
             : null;
 
-    // the value of a member's own attribute, as it is written; the attribute is written in the member's body (see GetMemberUserMemId). The first a module
-    // writes for that member, of the first member of that name that writes one.
+    // the value of a member's own attribute, as it is written; the attribute is written in the member's body, a variable's VB_VarUserMemId at module level
+    // (see GetMemberUserMemId). The first a module writes for that name.
     private static string? GetMemberAttribute(this ModuleNode module, string memberName, string attributeName)
         => MemberAttributesOf(module).TryGetValue((memberName, attributeName), out var value) ? value : null;
 
@@ -277,6 +375,14 @@ public static class ModuleNodeExtensions
                 }
             }
 
+            foreach (var attribute in node.Children.OfType<AttributeDirectiveNode>())
+            {
+                if (attribute.Binding is { } binding && string.Equals(attribute.Name, Tokens.VB_VarUserMemId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _ = attributes.TryAdd((binding, attribute.Name), attribute.Value);
+                }
+            }
+
             return attributes;
         });
 
@@ -293,11 +399,40 @@ public static class ModuleNodeExtensions
     }
 
     /// <summary>
+    /// The name of the type a declaration of the module is written with: the one its <c>As</c> clause names, else that of its type-declaration character
+    /// (<strong>MS-VBAL §3.3.5.3</strong>), else that of the <c>Def&lt;Type&gt;</c> directive that covers its name (<strong>MS-VBAL §5.2.2</strong>).
+    /// </summary>
+    /// <remarks>
+    /// It is for code that has a parse and no resolved symbols. Where a symbol is at hand, its resolved type is the declared type.
+    /// <para>
+    /// The name of a clause is as it is written, without its qualifier (<see cref="AsTypeExpressionNode.QualifierName"/>): <c>String</c> for
+    /// <c>As VBA.String</c>. An array gives the type of its elements, and a fixed-length string gives <c>String</c>.
+    /// </para>
+    /// <para>
+    /// A name used without a declaration has the same implicit type as one declared without a clause: it is asked for with the type-declaration character of
+    /// its use. It does not answer for a constant declared without a type, which has the type of its value whatever the directives say
+    /// (<strong>MS-VBAL §5.2.3.2</strong>).
+    /// </para>
+    /// </remarks>
+    /// <param name="module">The module the name is written in.</param>
+    /// <param name="name">The declared name, without its type-declaration character.</param>
+    /// <param name="typeHint">The type-declaration character the name is written with, or <see langword="null"/> when it is written with none.</param>
+    /// <param name="clause">The <c>As</c> clause of the declaration, or <see langword="null"/> when it has none.</param>
+    /// <returns>
+    /// The name of the type; <see langword="null"/> when nothing in the module says one, which makes a <c>Variant</c> of a variable, a parameter or a
+    /// function's result (<strong>MS-VBAL §5.2.3.1.5</strong>).
+    /// </returns>
+    public static string? GetWrittenTypeName(this ModuleNode module, string name, string? typeHint, AsTypeExpressionNode? clause = null)
+        => clause?.TypeName
+            ?? (typeHint is not null && IntrinsicVBTypes.TryResolveTypeHint(typeHint, out var hinted) ? hinted.Name : null)
+            ?? TypeDefDirectiveNode.Covering(module.Children.OfType<TypeDefDirectiveNode>(), name)?.TypeName;
+
+    /// <summary>
     /// The interface names named by this module's own <c>Implements</c> directives
     /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written: unresolved, in source order. The name is a
     /// <c>defined-type-expression</c>, so a qualified one (<c>Implements Lib.IFoo</c>) keeps its qualifier and yields <c>Lib.IFoo</c>:
     /// <see cref="VBProjectSymbol.ResolveWrittenType"/> binds it the way it binds <c>As Lib.IFoo</c>. A half-typed
-    /// <c>Implements</c> with no name at all is skipped.
+    /// <c>Implements</c> with no name at all is skipped, and so is one that is <see cref="DirectiveNode.IsExcluded"/> (<strong>MS-VBAL §3.4</strong>).
     /// </summary>
     /// <param name="module">The module whose directives are read.</param>
     public static ImmutableArray<string> GetImplementedInterfaceNames(this ModuleNode module)
@@ -305,7 +440,8 @@ public static class ModuleNodeExtensions
 
     /// <summary>
     /// Where each of <see cref="GetImplementedInterfaceNames"/> is written: the file and the range of its <c>Implements</c> directive,
-    /// one for each name and in the same order. Each location's file is the one its directive is written in.
+    /// one for each name and in the same order. Each location's file is the one its directive is written in. A directive that is
+    /// <see cref="DirectiveNode.IsExcluded"/> has neither a name nor a location here (<strong>MS-VBAL §3.4</strong>).
     /// </summary>
     /// <param name="module">The module whose directives are read.</param>
     public static ImmutableArray<SourceLocation> GetImplementedInterfaceLocations(this ModuleNode module)
@@ -313,7 +449,7 @@ public static class ModuleNodeExtensions
 
     private static IEnumerable<(string Name, SourceLocation Location)> ImplementsDirectivesOf(ModuleNode module)
     {
-        foreach (var directive in module.Children.OfType<ImplementsDirectiveNode>())
+        foreach (var directive in module.Children.OfType<ImplementsDirectiveNode>().Where(directive => !directive.IsExcluded))
         {
             if (WrittenNameOf(directive.NameExpression) is { } name)
             {

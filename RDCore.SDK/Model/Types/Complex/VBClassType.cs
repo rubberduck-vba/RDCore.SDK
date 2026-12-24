@@ -170,7 +170,7 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// The default member of the class, if any.
     /// </summary>
     /// <remarks>
-    /// Controlled by the <c>VB_UserMemId</c> attribute or <c>@DefaultMember</c> annotation.
+    /// Controlled by the <c>VB_UserMemId</c> attribute (<c>VB_VarUserMemId</c> for a variable) or <c>@DefaultMember</c> annotation.
     /// The type of the default member can be this class, or a class whose own default member leads back to it: DAO's <c>User</c> does through other
     /// classes, and Excel's <c>Range.Item</c> returns a <c>Range</c>. Code that follows default members keeps track of the classes it has visited, and ends
     /// when it comes back to one.

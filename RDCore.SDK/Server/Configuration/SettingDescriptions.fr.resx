@@ -68,7 +68,7 @@
     <value>Si Win64 est vrai sous Windows 64 bits seulement. Désactivé par défaut : il est vrai sur un Mac 64 bits aussi, comme dans Excel pour Mac, et chaque #If qui le lit reçoit un indice pour tester Is64BitEnv. Seule la configuration avec laquelle la plateforme est installée le définit.</value>
   </data>
   <data name="Environment_Lcid" xml:space="preserve">
-    <value>L'identificateur de paramètres régionaux de l'environnement; 0 désigne les paramètres invariants.</value>
+    <value>L'identificateur de paramètres régionaux de l'environnement : 1033 (en-US) par défaut; 0 désigne les paramètres invariants.</value>
   </data>
   <data name="Environment_AnsiCodePage" xml:space="preserve">
     <value>La page de codes ANSI selon laquelle une chaîne String est convertie en octets et inversement, qu'utilisent Chr et Asc, et dans laquelle est lu et écrit un fichier de module sans marque d'ordre des octets qui n'est pas en UTF-8.</value>
@@ -203,10 +203,13 @@
     <value>Si le Get, le Let et le Set d'une propriété sont gardés ensemble, l'un après l'autre.</value>
   </data>
   <data name="Formatting_FormatOnType" xml:space="preserve">
-    <value>Si la ligne qu'on vient de finir est formatée, et la nouvelle indentée, quand vous appuyez sur Entrée.</value>
+    <value>Si la ligne qu'on vient de finir est formatée, et la nouvelle indentée, quand vous appuyez sur Entrée. Une chaîne ouverte reçoit son guillemet fermant. Si l'option est désactivée, Entrée ne fait qu'insérer le saut de ligne : aucun bloc n'est complété, et aucune chaîne n'est coupée.</value>
   </data>
   <data name="Formatting_CompleteBlocks" xml:space="preserve">
     <value>Si appuyer sur Entrée après l'ouverture d'un bloc sans fermeture insère la fermeture et laisse le curseur dans le corps indenté.</value>
+  </data>
+  <data name="Formatting_SplitStrings" xml:space="preserve">
+    <value>Si appuyer sur Entrée ou Ctrl+Entrée dans une chaîne la coupe en deux morceaux joints par &amp;, et si effacer avec Retour arrière le guillemet qui ouvre le second les réunit.</value>
   </data>
   <data name="Formatting_Snippets" xml:space="preserve">
     <value>Si la complétion propose des extraits de blocs, avec des espaces réservés entre lesquels passer par tabulation.</value>

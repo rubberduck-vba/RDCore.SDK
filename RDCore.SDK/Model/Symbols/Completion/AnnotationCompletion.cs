@@ -34,6 +34,10 @@ public sealed record class AnnotationSite(int CommentStart, string Name, int? Ar
     /// (<c>'@IgnoreModule RDC01001, RDC01002</c>), separated by commas; a comma in a string literal separates none. Once the parentheses are closed, no
     /// argument is being written.
     /// </para>
+    /// <para>
+    /// A colon starts a comment after the annotations of the line (<strong>RD-VBAL §3.0.1.1.1</strong>), and nothing after it is an argument. The colon of
+    /// a string literal, of a time in a date literal (<c>#1:30#</c>) or of a <c>:=</c> starts none.
+    /// </para>
     /// </remarks>
     /// <param name="text">The text of the line, up to the cursor.</param>
     /// <returns>The annotation; <see langword="null"/> where none is being written.</returns>
@@ -41,8 +45,9 @@ public sealed record class AnnotationSite(int CommentStart, string Name, int? Ar
     public static AnnotationSite? Read(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var comment = CommentStartOf(text);
-        if (comment < 0 || comment + 1 >= text.Length || text[comment + 1] != '@')
+        var line = LineScan.Of(text);
+        var comment = line.EndStart;
+        if (line.End != LinePlace.Comment || text[comment] != '\'' || comment + 1 >= text.Length || text[comment + 1] != '@')
         {
             return null;
         }
@@ -69,35 +74,8 @@ public sealed record class AnnotationSite(int CommentStart, string Name, int? Ar
         return name.Length > 0 && ArgumentIndexOf(text[nameEnd..]) is { } index ? new(comment, name, index, isOnItsOwnLine) : null;
     }
 
-    // the offset of the `'` that starts the line's comment, outside a string literal; -1 for a line with no such comment, and for a Rem comment, whose
-    // text a `'` is part of.
-    private static int CommentStartOf(string text)
-    {
-        var inString = false;
-        for (var index = 0; index < text.Length; index++)
-        {
-            switch (text[index])
-            {
-                case '"':
-                    inString = !inString;
-                    break;
-                case '\'' when !inString:
-                    return index;
-                default:
-                    if (!inString && CompletionSite.IsRemAt(text, index))
-                    {
-                        return -1;
-                    }
-
-                    break;
-            }
-        }
-
-        return -1;
-    }
-
     // the position of the argument being written in what follows the name: the commas before it, outside string literals and nested parentheses; null
-    // when an argument list does not follow, or the one that follows is closed.
+    // when an argument list does not follow, when the one that follows is closed, or after the colon that starts a comment.
     private static int? ArgumentIndexOf(string arguments)
     {
         var parenthesized = arguments[0] == '(';
@@ -108,10 +86,12 @@ public sealed record class AnnotationSite(int CommentStart, string Name, int? Ar
 
         var depth = parenthesized ? 1 : 0;
         var inString = false;
+        var inDate = false;
         var commas = 0;
-        foreach (var character in arguments[1..])
+        for (var index = 1; index < arguments.Length; index++)
         {
-            switch (character)
+            var before = arguments[index - 1];
+            switch (arguments[index])
             {
                 case '"':
                     inString = !inString;
@@ -126,6 +106,13 @@ public sealed record class AnnotationSite(int CommentStart, string Name, int? Ar
                     }
 
                     break;
+                // a # right after a number or a name is its type character (1#); any other starts a date literal, or ends the one it is in.
+                case '#' when !inString:
+                    inDate = !inDate && !char.IsLetterOrDigit(before) && before is not ('_' or '.');
+                    break;
+                // the colon of a time follows its digits.
+                case ':' when !inString && !(inDate && char.IsDigit(before)) && !(index + 1 < arguments.Length && arguments[index + 1] == '='):
+                    return null;
                 case ',' when !inString && depth == (parenthesized ? 1 : 0):
                     commas++;
                     break;

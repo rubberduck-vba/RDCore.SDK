@@ -1,4 +1,6 @@
+using RDCore.SDK.Model;
 using RDCore.SDK.Runtime.Libraries;
+using RDCore.SDK.Workspace.Forms;
 using System.IO.Abstractions;
 using System.Text;
 using System.Text.Json;
@@ -28,9 +30,9 @@ public interface IProjectFileLoader
     /// before lists, is not read: every project has it (<see cref="RDCoreProject.References"/>).
     /// </summary>
     /// <remarks>
-    /// A project file that names no project is the project of a name all the same: its folder's when that is an identifier, and
-    /// <see cref="RDCoreProject.DefaultName"/> otherwise, as <see cref="LoadOrSynthesizeAsync"/> names a project the folder makes up. The file is not changed
-    /// for it (<see cref="ProjectFile.IsDirty"/>).
+    /// A project file that names no project is the project of a name all the same: the one its folder gives
+    /// (<see cref="ProjectFileLoader.ProjectNameOf"/>), as <see cref="LoadOrSynthesizeAsync"/> names a project the folder makes up. The file is not
+    /// changed for it (<see cref="ProjectFile.IsDirty"/>).
     /// </remarks>
     /// <param name="workspaceRoot">The absolute path of the workspace root directory.</param>
     /// <param name="token">A token that cancels the read.</param>
@@ -55,8 +57,12 @@ public interface IProjectFileLoader
     /// </para>
     /// <para>
     /// A module name is unique in a project (<strong>RD-VBAL §2.2.3.3</strong>): of two files that declare the same <c>VB_Name</c>, the first in that order
-    /// is the module, and the other is not in the project. The project is named after the folder when its name is an identifier, and <c>VBAProject</c>
-    /// otherwise, as the VBE names a new one.
+    /// is the module, and the other is not in the project. The project is named after the folder when its name can name a project
+    /// (<see cref="ProjectFileLoader.ProjectNameOf"/>), and <c>VBAProject</c> otherwise, as the VBE names a new one.
+    /// </para>
+    /// <para>
+    /// A project with a UserForm among its modules references <c>MSForms</c>, the library of the form's controls, as the VBE adds the reference when a
+    /// UserForm is inserted. It references no other library.
     /// </para>
     /// <para>
     /// A folder that holds exactly one Visual Basic 6 project (a <c>.vbp</c>) directly under it, and no project group (a <c>.vbg</c>), is that project, as
@@ -106,8 +112,8 @@ public interface IProjectFileLoader
 /// The descriptions of the libraries a <c>.vbp</c> references, which its import resolves them against.
 /// </param>
 /// <param name="ansiCodePage">
-/// The ANSI code page a <c>.vbp</c> without a byte order mark is written in: the environment's (<c>Environment.AnsiCodePage</c>), asked for each time a
-/// project file is read.
+/// The ANSI code page a <c>.vbp</c> or a module file that has no byte order mark and is not UTF-8 is written in: the environment's
+/// (<c>Environment.AnsiCodePage</c>), asked for each time one is read.
 /// </param>
 public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource libraries, Func<int> ansiCodePage) : IProjectFileLoader
 {
@@ -116,7 +122,7 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
     /// </summary>
     /// <param name="fileSystem">The file system the project is read from.</param>
     /// <param name="libraries">The descriptions of the libraries a <c>.vbp</c> references, which its import resolves them against.</param>
-    /// <param name="ansiCodePage">The ANSI code page a <c>.vbp</c> without a byte order mark is written in.</param>
+    /// <param name="ansiCodePage">The ANSI code page a <c>.vbp</c> or a module file that has no byte order mark and is not UTF-8 is written in.</param>
     public ProjectFileLoader(IFileSystem fileSystem, ILibrarySource libraries, int ansiCodePage)
         : this(fileSystem, libraries, () => ansiCodePage)
     {
@@ -195,11 +201,13 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
         var modules = new List<RDCoreModule>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var folders = new List<string>();
-        await ScanAsync(workspaceRoot, workspaceRoot, language, modules, names, folders, token);
+        var references = new List<RDCoreReference>();
+        await ScanAsync(workspaceRoot, workspaceRoot, language, modules, names, folders, references, token);
 
         var project = new RDCoreProject
         {
             Name = FolderNameOf(workspaceRoot),
+            References = [.. references],
             Modules = [.. modules],
             Folders = [.. folders.Order(StringComparer.Ordinal)],
         };
@@ -227,7 +235,7 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
     private bool HasExtension(string path, string extension) => string.Equals(fileSystem.Path.GetExtension(path), extension, StringComparison.OrdinalIgnoreCase);
 
     private async Task ScanAsync(string root, string directory, SupportedLanguage language,
-        List<RDCoreModule> modules, HashSet<string> names, List<string> folders, CancellationToken token)
+        List<RDCoreModule> modules, HashSet<string> names, List<string> folders, List<RDCoreReference> references, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         string[] files, directories;
@@ -245,10 +253,14 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
         foreach (var file in files.Where(language.IsModuleFile))
         {
             var relativeUri = RelativeUriOf(root, file);
-            var name = ModuleName.Resolve(await ReadSourceAsync(file, token), relativeUri);
-            if (names.Add(name))
+            var source = await ReadSourceAsync(file, token);
+            if (names.Add(ModuleName.Resolve(source, relativeUri)))
             {
                 modules.Add(new RDCoreModule { RelativeUri = relativeUri });
+                if (references.Count == 0 && FormDesigner.KindOf(source) == FormDesignerKind.MSForms)
+                {
+                    references.Add(new RDCoreReference { Name = "MSForms" });
+                }
             }
         }
 
@@ -261,7 +273,7 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
             }
 
             var count = modules.Count;
-            await ScanAsync(root, subdirectory, language, modules, names, folders, token);
+            await ScanAsync(root, subdirectory, language, modules, names, folders, references, token);
             if (modules.Count > count)
             {
                 folders.Add(RelativeUriOf(root, subdirectory));
@@ -273,7 +285,8 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
     {
         try
         {
-            return ProjectModuleKinds.ReadText(await fileSystem.File.ReadAllBytesAsync(path, token));
+            // decoded as the module's text is (ModuleFileText): the name is the one the module declares.
+            return ModuleFileText.Decode(await fileSystem.File.ReadAllBytesAsync(path, token), ansiCodePage()).Text;
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
         {
@@ -288,11 +301,20 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
     private string FolderNameOf(string workspaceRoot)
         => ProjectNameOf(fileSystem.Path.GetFileName(fileSystem.Path.TrimEndingDirectorySeparator(workspaceRoot)));
 
-    // an identifier (MS-VBAL §3.3.5): a letter, then letters, digits and underscores; not VBA, which names the standard library.
-    private static string ProjectNameOf(string? folderName)
-        => folderName is { Length: > 0 and <= 255 } name
-            && char.IsAsciiLetter(name[0])
-            && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
+    /// <summary>
+    /// The name of the project a folder gives when nothing else names it (<strong>RD-VBAL §2.2.3</strong>): the folder's name when it is an identifier
+    /// (<see cref="VBIdentifier.IsIdentifier"/>: the letters of any script among them), is at most 255 characters long and is not <c>VBA</c> in any case, which
+    /// names the standard library; <see cref="RDCoreProject.DefaultName"/> otherwise.
+    /// </summary>
+    /// <remarks>
+    /// A keyword, reserved or not (<c>Public</c>, <c>Input</c>), is kept as the folder writes it. The name is checked as it is given, without Unicode
+    /// normalization: a name that writes an accented letter as a letter and a combining mark is not an identifier.
+    /// </remarks>
+    /// <param name="folderName">The folder's own name, without its path; <see langword="null"/> or empty for a folder that has none, as a drive's root.</param>
+    /// <returns>The project's name.</returns>
+    public static string ProjectNameOf(string? folderName)
+        => folderName is { Length: <= 255 } name
+            && VBIdentifier.IsIdentifier(name)
             && !string.Equals(name, "VBA", StringComparison.OrdinalIgnoreCase)
             ? name
             : RDCoreProject.DefaultName;

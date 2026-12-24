@@ -27,10 +27,10 @@ public sealed class ArgumentFactWireTests
     {
         var written = new ArgumentFact(new SyntaxNodeId("/Module1.bas", [3, 0, 1]), Parameter, ParameterKind.ExplicitByVal, "Long",
             IsOptional: true, HasDefaultValue: true, IsParamArray: false, IsExternal: true, IsLibrary: false)
-        { IsConstantOnly = true, IsConstantExpression = false };
+        { IsConstantOnly = true, IsConstantExpression = false, ParameterDeclaredType = "Long", ParameterIsArray = false, ParameterIsLongPtr = false };
         var array = written with { Argument = new SyntaxNodeId("/Module1.bas", [3, 0, 2]), Mechanism = ParameterKind.ImplicitByRef, ParameterType = "Variant",
             IsOptional = false, HasDefaultValue = false, IsParamArray = true, IsExternal = false, IsLibrary = true, IsConstantOnly = false,
-            IsConstantExpression = true };
+            IsConstantExpression = true, ParameterDeclaredType = "LongPtr", ParameterIsArray = true, ParameterIsLongPtr = true };
 
         var read = RoundTrip(written, array).Procedures.Single().Arguments;
 
@@ -38,6 +38,18 @@ public sealed class ArgumentFactWireTests
         CollectionAssert.AreEqual(new[] { written, array }, read.Value.ToArray());
         // Uri equality ignores the fragment, which is what names the parameter.
         Assert.AreEqual(Parameter.AbsoluteUri, read.Value[0].Parameter.AbsoluteUri);
+    }
+
+    // a host that does not say: not known, and never "no".
+    [TestMethod]
+    public void AnArgumentFactWithoutItsParametersType_IsReadBackWithoutIt()
+    {
+        var read = RoundTrip(new ArgumentFact(new SyntaxNodeId("/Module1.bas", [3, 0, 1]), Parameter, ParameterKind.ExplicitByVal, "Long",
+            IsOptional: false, HasDefaultValue: false, IsParamArray: false, IsExternal: false, IsLibrary: false)).Procedures.Single().Arguments;
+
+        Assert.IsNotNull(read);
+        var fact = read.Value.Single();
+        Assert.AreEqual(((string?)null, (bool?)null, (bool?)null), (fact.ParameterDeclaredType, fact.ParameterIsArray, fact.ParameterIsLongPtr));
     }
 
     [TestMethod]

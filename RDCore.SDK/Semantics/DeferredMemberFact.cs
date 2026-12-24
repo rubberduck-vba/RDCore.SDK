@@ -47,4 +47,10 @@ public sealed record class DeferredMemberFact(
     /// when there is no candidate.
     /// </summary>
     public string? Resolved { get; init; }
+
+    /// <summary>
+    /// The types <see cref="Candidates"/> names, each once, with what an array's elements are and whether each is <c>LongPtr</c>
+    /// (<see cref="DeclaredTypeFact"/>): an array is <c>Array</c> in <see cref="Candidates"/>. <see langword="null"/> when the host does not say.
+    /// </summary>
+    public ImmutableArray<DeclaredTypeFact>? CandidateTypes { get; init; }
 }

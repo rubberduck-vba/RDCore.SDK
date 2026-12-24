@@ -76,12 +76,14 @@ public sealed record class VariantReferenceBindingHandle(IBindingHandle Variable
     public IRuntimeValue Invoke(IRuntimeSymbolResolver resolver, IRuntimeValue[] args) => throw new NotSupportedException();
 
     // what the variable holds: the value, coerced to its declared type by whatever assigns the element (DeclaredTypeOf) - or a Variant holding a value of
-    // that type, which is the same value. A Variant holding a value of another type was not coerced, and the variable cannot hold it.
+    // that type, which is the same value: a LongLong is a value of a variable declared As LongPtr in a 64-bit environment (MS-VBAL §2.2). A Variant holding a
+    // value of another type was not coerced, and the variable cannot hold it.
     private IRuntimeValue ValueOfTheVariable(IRuntimeValue value)
         => value switch
         {
             _ when DeclaredType is VBVariantType => value,
-            VBRuntimeVariantValue { WrappedValue: var wrapped } when wrapped.TypeInfo.Name == DeclaredType.Name => wrapped.RuntimeValue,
+            VBRuntimeVariantValue { WrappedValue: var wrapped } when wrapped.TypeInfo.Equals(DeclaredType) || wrapped.TypeInfo.Name == DeclaredType.Name
+                => wrapped.RuntimeValue,
             VBRuntimeVariantValue { WrappedValue: var wrapped }
                 => throw new InvalidOperationException($"A {wrapped.TypeInfo.Name} was stored through an element that refers to a {DeclaredType.Name}, without being coerced to it."),
             _ => value,

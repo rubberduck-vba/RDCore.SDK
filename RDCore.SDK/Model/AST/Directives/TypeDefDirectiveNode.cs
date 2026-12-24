@@ -53,10 +53,11 @@ public record class TypeDefDirectiveNode(SyntaxNodeId Identity, SourceLocation S
     /// </summary>
     /// <remarks>
     /// Where several directives cover a letter, which is a static error, the one written first is the one that counts: this is the single place that says so,
-    /// for whoever needs the implicit type of a name.
+    /// for whoever needs the implicit type of a name. A directive that is <see cref="DirectiveNode.IsExcluded"/> gives no name its type here
+    /// (<strong>MS-VBAL §3.4</strong>); <see cref="Covers"/> still answers for its letters.
     /// </remarks>
     /// <param name="directives">The <c>Def&lt;Type&gt;</c> directives of a module, in the order they are written.</param>
     /// <param name="identifierName">The name of an entity that is declared without a type.</param>
     public static TypeDefDirectiveNode? Covering(IEnumerable<TypeDefDirectiveNode> directives, string identifierName)
-        => directives.FirstOrDefault(directive => directive.Covers(identifierName));
+        => directives.FirstOrDefault(directive => !directive.IsExcluded && directive.Covers(identifierName));
 }

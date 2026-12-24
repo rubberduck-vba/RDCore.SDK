@@ -223,6 +223,34 @@ public sealed class DocStringsTests
     }
 
     [TestMethod]
+    public void ADescriptionAnnotationThatTextWithoutAColonFollows_DescribesNothing_AndTheNextOneDoes()
+    {
+        // '@Description "Runs." and stops: the text after the string leaves the annotation without effect.
+        var at = Lines(1, 1);
+        var followed = new AnnotationTriviaNode(
+            Id(), at, DocStrings.MemberDescriptionAnnotation, [new LiteralExpressionNode(Id(), at, new VBStringValue("Runs."))])
+        {
+            Leftover = new(new SourceRange(1, 22, 1, 31)),
+        };
+        SyntaxNode[] line = [new CommentTriviaNode(Id(), at, "'@Description \"Runs.\" and stops"), followed];
+
+        Assert.IsNull(Parse([Procedure("Main", 3, 5)], line, [Comment(2)]).GetMemberDescription("Main"));
+        Assert.AreEqual("Runs another way.",
+            Parse([Procedure("Main", 3, 5)], line, Annotated(2, DocStrings.MemberDescriptionAnnotation, "Runs another way.")).GetMemberDescription("Main"));
+    }
+
+    [TestMethod]
+    public void ADescriptionWrittenAsAName_IsThatName()
+    {
+        var at = Lines(2, 2);
+        var parse = Parse([Procedure("Main", 3, 5)],
+            [new CommentTriviaNode(Id(), at, "'@Description Counter"),
+                new AnnotationTriviaNode(Id(), at, DocStrings.MemberDescriptionAnnotation, [new SimpleNameExpressionNode(Id(), at, "Counter")])]);
+
+        Assert.AreEqual("Counter", parse.GetMemberDescription("Main"));
+    }
+
+    [TestMethod]
     public void AnAnnotationWithNoArgument_DescribesNothing()
     {
         // the annotation above the second procedure, which has an argument, shows that the parse's annotations are read.

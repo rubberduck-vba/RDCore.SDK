@@ -150,8 +150,8 @@ public record class SymbolDescriptor
     public string? ExternalTarget { get; init; }
 
     /// <summary>
-    /// The member's <c>VB_UserMemId</c> (<strong>MS-VBAL §5.2.1</strong>), when its module says one: <c>0</c> marks the default member of a class, <c>-4</c> its enumeration
-    /// member (<c>_NewEnum</c>). <see langword="null"/> for a member with none.
+    /// The member's <c>VB_UserMemId</c>, or a variable's <c>VB_VarUserMemId</c> (<strong>MS-VBAL §5.2.1</strong>), when its module says one: <c>0</c> marks the default
+    /// member of a class, <c>-4</c> its enumeration member (<c>_NewEnum</c>). <see langword="null"/> for a member with none.
     /// </summary>
     /// <remarks>
     /// It travels because the host finds the default member and the enumeration member of a class by it - for <c>c(1)</c> and for <c>For Each</c> - and the host reads no

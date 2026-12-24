@@ -97,6 +97,60 @@ public sealed class ModuleNodeExtensionsTests
         Assert.AreEqual(declared, module.HasOptionPrivateModule());
     }
 
+    [TestMethod]
+    [DataRow("True", true)]
+    [DataRow("true", true)]
+    [DataRow("-1", true)]
+    [DataRow("1", true)]
+    [DataRow("&H1", true)]
+    [DataRow("False", false)]
+    [DataRow("0", false)]
+    [DataRow("&H0", false)]
+    public void AnAttributeValue_IsTrue_AsTheWordOrAnyNumberButZero(string written, bool expected)
+        => Assert.AreEqual(expected, ModuleWithAttribute(Tokens.VB_PredeclaredId, written).IsPredeclared());
+
+    [TestMethod]
+    [DataRow("0", 0)]
+    [DataRow("-4", -4)]
+    [DataRow("&H0", 0)]
+    [DataRow("&O0", 0)]
+    [DataRow("&HFFFC", -4)]
+    [DataRow("&HFFFFFFFC", -4)]
+    [DataRow("&H8000&", 32768)]
+    [DataRow("&HFFFC^", 65532)]
+    [DataRow("\"0\"", null)]
+    public void VBUserMemId_IsReadAsAnIntegerLiteral(string written, int? expected)
+    {
+        var attribute = new AttributeDirectiveNode(Id(), At(1), Tokens.VB_UserMemId, written, "Value");
+        var module = ModuleOf(new MemberDeclarationNode(Id(), At(0), [attribute], "Value", MemberKind.Procedure));
+
+        Assert.AreEqual(expected, module.GetMemberUserMemId("Value"));
+    }
+
+    [TestMethod]
+    public void VBVarUserMemId_AtModuleLevel_IsTheUserMemIdOfTheVariableItNames()
+    {
+        var module = ModuleOf(
+            new VariableDeclarationNode(Id(), At(0), "Value", []),
+            new AttributeDirectiveNode(Id(), At(1), Tokens.VB_VarUserMemId, "0", "Value"),
+            new VariableDeclarationNode(Id(), At(2), "Total", []));
+
+        Assert.AreEqual(0, module.GetMemberUserMemId("value"));
+        Assert.IsNull(module.GetMemberUserMemId("Total"));
+    }
+
+    [TestMethod]
+    [DataRow("b", "%", "String", "String", DisplayName = "an As clause, before a type-declaration character and a directive")]
+    [DataRow("b", "%", null, "Integer", DisplayName = "a type-declaration character, before a directive")]
+    [DataRow("b", null, null, "Date", DisplayName = "the directive that covers the name")]
+    [DataRow("x", null, null, null, DisplayName = "none, for a name no directive covers")]
+    public void TheWrittenType_IsTheClauses_ThenTheCharacters_ThenTheDirectives(string name, string? hint, string? clause, string? expected)
+    {
+        var module = ModuleOf(new TypeDefDirectiveNode(Id(), At(0), Tokens.DefDate, [new DefTypePrefixMapping('B')]));
+
+        Assert.AreEqual(expected, module.GetWrittenTypeName(name, hint, clause is null ? null : new AsTypeExpressionNode(Id(), At(1), clause)));
+    }
+
     // a module with one module-level attribute, or with none when the value is null; a member-qualified one of the same name is always there and never counts.
     private static ModuleNode ModuleWithAttribute(string name, string? value)
     {

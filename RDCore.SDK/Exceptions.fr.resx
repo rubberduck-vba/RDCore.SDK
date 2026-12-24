@@ -255,4 +255,70 @@
   <data name="ClientCapability_NotAdvertised" xml:space="preserve">
     <value>Le client n&apos;a pas annoncé la capacité de plateforme « {0} ».</value>
   </data>
+  <data name="PolicyFile_FieldWrongLevel" xml:space="preserve">
+    <value>{0} : « {1} » n&apos;est pas au bon niveau. Écrivez-le dans une catégorie de {2}.</value>
+  </data>
+  <data name="PolicyFile_NotAList" xml:space="preserve">
+    <value>{0} : « {1} » ne peut pas valoir {2}. Il faut une liste de noms entre crochets.</value>
+  </data>
+  <data name="PolicyFile_NotAnObject" xml:space="preserve">
+    <value>{0} : « {1} » ne peut pas valoir {2}. Il faut un objet entre accolades.</value>
+  </data>
+  <data name="PolicyFile_UnknownKey" xml:space="preserve">
+    <value>{0} : « {1} » n&apos;est pas un paramètre de la politique d&apos;exécution. Vérifiez l&apos;orthographe, ou si le fichier est destiné à une version plus récente de RDCore.</value>
+  </data>
+  <data name="PolicyFile_UnknownValue" xml:space="preserve">
+    <value>{0} : « {1} » ne peut pas valoir {2}. Écrivez l&apos;une de ces valeurs : {3}.</value>
+  </data>
+  <data name="PolicyFile_WrongLevel" xml:space="preserve">
+    <value>{0} : « {1} » n&apos;est pas au bon niveau. Écrivez-le à cet endroit : {2}.</value>
+  </data>
+  <data name="SettingsFile_CannotOpen" xml:space="preserve">
+    <value>{0} : impossible d&apos;ouvrir ce fichier. Vérifiez que vous avez la permission de le lire et qu&apos;aucun autre programme ne le verrouille.</value>
+  </data>
+  <data name="SettingsFile_NotAllowed" xml:space="preserve">
+    <value>{0} : vous n&apos;avez pas la permission de lire ce fichier.</value>
+  </data>
+  <data name="SettingsFile_DuplicateKey" xml:space="preserve">
+    <value>{0} : « {1} » est écrit deux fois. Gardez-en un seul.</value>
+  </data>
+  <data name="SettingsFile_NotAnObject" xml:space="preserve">
+    <value>{0} : ce fichier doit contenir un objet entre accolades.</value>
+  </data>
+  <data name="SettingsFile_NotJson" xml:space="preserve">
+    <value>{0} : ce fichier n&apos;est pas un JSON valide. Cherchez une virgule, un guillemet, une accolade ou un crochet en trop ou manquants.</value>
+  </data>
+  <data name="SettingsFile_NotJsonAtLine" xml:space="preserve">
+    <value>{0}, ligne {1} : ce fichier n&apos;est pas un JSON valide. Cherchez une virgule, un guillemet, une accolade ou un crochet en trop ou manquants.</value>
+  </data>
+  <data name="SettingsFile_NotLoaded" xml:space="preserve">
+    <value>{0} : impossible de charger les paramètres de ce fichier. Il doit contenir un objet entre accolades, et chaque paramètre ne doit y figurer qu&apos;une fois.</value>
+  </data>
+  <data name="PolicyFile_RuleLessAudited" xml:space="preserve">
+    <value>{0} : « {1} » consigne moins d&apos;appels que la règle dont elle dépend. Son Audit doit valoir au moins {2}.</value>
+  </data>
+  <data name="PolicyFile_RuleNamesNothing" xml:space="preserve">
+    <value>{0} : « {1} » ne désigne ni une bibliothèque ni un membre. Écrivez un nom comme {2}.</value>
+  </data>
+  <data name="PolicyFile_RuleSetsNothing" xml:space="preserve">
+    <value>{0} : « {1} » n&apos;a ni Mode ni Audit. Écrivez au moins l&apos;un des deux. Une bibliothèque se désigne par le nom de son fichier, sans son dossier.</value>
+  </data>
+  <data name="PolicyFile_RuleWithoutTargets" xml:space="preserve">
+    <value>{0} : « {1} » est inutilisable, car {2} n&apos;a pas de règles par bibliothèque ou par membre. Écrivez plutôt le Mode de {2}.</value>
+  </data>
+  <data name="PolicyFile_UnknownRuleField" xml:space="preserve">
+    <value>{0} : « {1} » n&apos;est pas un paramètre d&apos;une règle. Une règle accepte un Mode et un Audit.</value>
+  </data>
+  <data name="SettingsFile_NoCodeRuns" xml:space="preserve">
+    <value>{0} RDCore n&apos;exécutera aucun code tant que ce ne sera pas corrigé. Il lit ce fichier à son démarrage.</value>
+  </data>
+  <data name="SettingsFile_LeftOut" xml:space="preserve">
+    <value>{0} RDCore n&apos;en tient pas compte tant que ce n&apos;est pas corrigé.</value>
+  </data>
+  <data name="SettingsFile_NotANumber" xml:space="preserve">
+    <value>{0} : « {1} » ne peut pas valoir {2}. Il faut un nombre entier.</value>
+  </data>
+  <data name="SettingsFile_NotAText" xml:space="preserve">
+    <value>{0} : « {1} » doit être un texte entre guillemets.</value>
+  </data>
 </root>

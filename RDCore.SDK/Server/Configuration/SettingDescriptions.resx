@@ -68,7 +68,7 @@
     <value>Whether Win64 is True on 64-bit Windows only. Off by default: it is True on a 64-bit Mac too, as in Excel for Mac, and each #If that reads it is given a hint to test Is64BitEnv. Only the configuration the platform is installed with sets it.</value>
   </data>
   <data name="Environment_Lcid" xml:space="preserve">
-    <value>The locale identifier of the environment; 0 is the invariant locale.</value>
+    <value>The locale identifier of the environment: 1033 (en-US) by default; 0 is the invariant locale.</value>
   </data>
   <data name="Environment_AnsiCodePage" xml:space="preserve">
     <value>The ANSI code page a String is converted to and from bytes with, that Chr and Asc use, and that a module file without a byte order mark that is not UTF-8 is read and written in.</value>
@@ -203,10 +203,13 @@
     <value>Whether the Get, Let and Set of a property are kept together, one after another.</value>
   </data>
   <data name="Formatting_FormatOnType" xml:space="preserve">
-    <value>Whether the line just finished is formatted, and the new one indented, when you press Enter.</value>
+    <value>Whether the line just finished is formatted, and the new one indented, when you press Enter. An open string gets its closing quote. When off, Enter only breaks the line: no block is completed, and no string is split.</value>
   </data>
   <data name="Formatting_CompleteBlocks" xml:space="preserve">
     <value>Whether pressing Enter after a block opener that has no closer inserts the closer and leaves the caret in the indented body.</value>
+  </data>
+  <data name="Formatting_SplitStrings" xml:space="preserve">
+    <value>Whether pressing Enter or Ctrl+Enter in a string splits it in two, joined with &amp;, and deleting the quote that starts the second one with Backspace puts them back together.</value>
   </data>
   <data name="Formatting_Snippets" xml:space="preserve">
     <value>Whether completion offers snippets of blocks, with placeholders to tab between.</value>

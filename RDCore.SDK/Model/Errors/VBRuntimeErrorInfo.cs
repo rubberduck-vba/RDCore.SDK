@@ -1,5 +1,6 @@
 ﻿using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Errors.Abstract;
+using System.Text;
 
 namespace RDCore.SDK.Model.Errors;
 
@@ -39,4 +40,12 @@ public record class VBRuntimeErrorInfo(int ErrorId, SourceLocation Location, str
 
     /// <inheritdoc/>
     public VBErrorInfo AsErrorInfo => this;
+
+    // AsErrorInfo is the error itself: printing it would print the error again, without end.
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        base.PrintMembers(builder);
+        builder.Append(", IsDecidedByTypes = ").Append(IsDecidedByTypes);
+        return true;
+    }
 }

@@ -12,6 +12,9 @@ namespace RDCore.SDK.Model.Types;
 /// </summary>
 /// <remarks>
 /// The <em>managed type</em> of a value of this data type is <c>int</c>.<br/>
+/// This is the type of a <see cref="VBLongPtrValue"/>. The SDK binds a declaration <c>As LongPtr</c> in a 32-bit environment to
+/// <see cref="VBLongType.LongPtr"/> (<see cref="IntrinsicVBTypes.LongPtrOf"/>), so to ask whether a declared type is <c>LongPtr</c>, read
+/// <see cref="VBType.IsLongPtr"/> rather than test for this class.
 /// </remarks>
 public record class VBLongPtrType_x86() : VBIntrinsicType(VBTypeNames.VBLongPtr)
 {

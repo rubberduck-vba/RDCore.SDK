@@ -14,7 +14,8 @@ namespace RDCore.SDK.Extensibility.Annotations;
 /// <remarks>
 /// Each kind is read by one accessor: <see cref="Text"/> for <see cref="AnnotationArgumentKind.Text"/>, <see cref="AnnotationArgumentKind.Identifier"/>
 /// and <see cref="AnnotationArgumentKind.DiagnosticCode"/>; <see cref="Value"/> for <see cref="AnnotationArgumentKind.Number"/> and
-/// <see cref="AnnotationArgumentKind.Literal"/>; <see cref="ErrorNumber"/> for <see cref="AnnotationArgumentKind.ErrorNumber"/>. An accessor throws when the
+/// <see cref="AnnotationArgumentKind.Literal"/>; <see cref="ErrorNumber"/> for <see cref="AnnotationArgumentKind.ErrorNumber"/>. No accessor reads an
+/// <see cref="AnnotationArgumentKind.Expression"/>, which the consumer evaluates from <see cref="Node"/>. An accessor throws when the
 /// argument is not written as its parameter takes it (<see cref="MatchesKind"/>), or its parameter takes another kind: an argument of the wrong kind is never
 /// read as a value, and its mismatch is in <see cref="BoundAnnotation.Mismatches"/>.
 /// </remarks>
@@ -35,6 +36,7 @@ public sealed class AnnotationArgument
             AnnotationArgumentKind.Number => TryNumber(node, out _value),
             AnnotationArgumentKind.Literal => TryLiteral(node, out _value),
             AnnotationArgumentKind.ErrorNumber => TryErrorNumber(node, out _errorNumber),
+            AnnotationArgumentKind.Expression => IsConstantExpression(node, ofNumbers: false),
             _ => false,
         };
     }
@@ -65,13 +67,13 @@ public sealed class AnnotationArgument
     /// <summary>
     /// The parameter the argument is passed to: the one at its position, or the last one when it repeats (<see cref="AnnotationParameter.Repeats"/>);
     /// <see langword="null"/> for an argument after the last parameter that does not repeat, which is superfluous
-    /// (<see cref="AnnotationArgumentMismatchKind.Superfluous"/>).
+    /// (<see cref="AnnotationArgumentMismatchKind.Superfluous"/>), or leftover text (<see cref="AnnotationArgumentMismatchKind.LeftoverText"/>).
     /// </summary>
     public AnnotationParameter? Parameter { get; }
 
     /// <summary>
-    /// Whether the argument is written as its parameter takes it (<see cref="AnnotationParameter.Takes"/>); <see langword="false"/> for a superfluous one,
-    /// and for one left out (<see cref="IsLeftOut"/>).
+    /// Whether the argument is written as its parameter takes it (<see cref="AnnotationParameter.Takes"/>); <see langword="false"/> for one that no
+    /// parameter takes (<see cref="Parameter"/> is <see langword="null"/>), and for one left out (<see cref="IsLeftOut"/>).
     /// </summary>
     /// <remarks>
     /// <list type="table">
@@ -95,6 +97,12 @@ public sealed class AnnotationArgument
     /// <term><see cref="AnnotationArgumentKind.ErrorNumber"/></term>
     /// <description>a constant expression (<strong>MS-VBAL §5.6.16.1</strong>) of numeric literals and names, with operators and parentheses:
     /// <c>13</c>, <c>VBR00013</c>, <c>vbObjectError + 513</c>, a constant of the project.</description>
+    /// </item>
+    /// <item>
+    /// <term><see cref="AnnotationArgumentKind.Expression"/></term>
+    /// <description>a constant expression (<strong>MS-VBAL §5.6.16.1</strong>) of any literals and names, with operators and parentheses: <c>2 * 3</c>,
+    /// <c>"a" &amp; "b"</c>, <c>-4</c>, <c>#2026-01-01#</c>, <c>Nothing</c>, a constant of the project. Whether each name is a constant is for the consumer
+    /// that evaluates it.</description>
     /// </item>
     /// </list>
     /// </remarks>
@@ -181,15 +189,17 @@ public sealed class AnnotationArgument
                 && code.Prefix == RDCoreDiagnosticCode.RuntimePrefix => code.Number,
             _ => null,
         };
-        return IsConstantExpression(node);
+        return IsConstantExpression(node, ofNumbers: true);
     }
 
-    // the shape of a constant expression of numbers (MS-VBAL 5.6.16.1): numeric literals and names, with operators and parentheses.
-    private static bool IsConstantExpression(SyntaxNode node) => node switch
+    // the shape of a constant expression (MS-VBAL 5.6.16.1): literals and names, with operators and parentheses. The literals of an error number are
+    // numbers; those of an expression of any value are the ones a Literal parameter takes.
+    private static bool IsConstantExpression(SyntaxNode node, bool ofNumbers) => node switch
     {
-        LiteralExpressionNode { StaticValue: VBNumericTypedValue } or SimpleNameExpressionNode => true,
-        VBUnaryOperatorExpressionNode unary => IsConstantExpression(unary.Operand),
-        VBBinaryOperatorExpressionNode binary => IsConstantExpression(binary.Left) && IsConstantExpression(binary.Right),
+        LiteralExpressionNode literal => ofNumbers ? literal.StaticValue is VBNumericTypedValue : TryLiteral(literal, out _),
+        SimpleNameExpressionNode => true,
+        VBUnaryOperatorExpressionNode unary => IsConstantExpression(unary.Operand, ofNumbers),
+        VBBinaryOperatorExpressionNode binary => IsConstantExpression(binary.Left, ofNumbers) && IsConstantExpression(binary.Right, ofNumbers),
         _ => false,
     };
 }

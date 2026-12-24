@@ -54,6 +54,31 @@ public sealed class DeclaredTypeKindsTests
     public void TheKindOfADeclaredType_IsWhatAValueOfItIs(VBType? type, DeclaredTypeKind? kind, bool isArray)
         => Assert.AreEqual((kind, isArray), DeclaredTypeKinds.Of(type));
 
+    private static VBEnumType EnumNamedLongPtr() => new(new VBEnumMemberSymbol(Root, Root, "LongPtr", ScopeKind.Module, SymbolKindExt.Enum,
+        VBUnknownType.TypeInfo, SourceRange.Empty, SourceRange.Empty, AccessModifier.Public));
+
+    public static IEnumerable<object?[]> LongPtrs() =>
+    [
+        [VBLongLongType.LongPtr, true],
+        [VBLongType.LongPtr, true],
+        [VBLongLongType.TypeInfo, false],
+        [VBLongType.TypeInfo, false],
+        [VBVariantType.TypeInfo, false],
+        [new VBResizableArrayType(VBLongLongType.LongPtr), true],
+        [new VBFixedSizeArrayType(VBLongType.LongPtr), true],
+        [new VBResizableArrayType(VBLongLongType.TypeInfo), false],
+        [EnumNamedLongPtr(), false],
+        [VBUnknownType.TypeInfo, null],
+        [new VBResizableArrayType(VBUnknownType.TypeInfo), null],
+        [null, null],
+    ];
+
+    // MS-VBAL §2.2: the alias is told from the type it stands for, and from a type of the project that has its name.
+    [TestMethod]
+    [DynamicData(nameof(LongPtrs))]
+    public void ADeclaredType_IsLongPtrWhenItOrItsElementsAreDeclaredSo(VBType? type, bool? isLongPtr)
+        => Assert.AreEqual(isLongPtr, DeclaredTypeKinds.IsLongPtr(type));
+
     public static IEnumerable<object?[]> Names() =>
     [
         [VBLongType.TypeInfo, "Long"],

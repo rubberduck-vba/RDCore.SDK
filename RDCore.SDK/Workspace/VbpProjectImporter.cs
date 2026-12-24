@@ -33,7 +33,10 @@ public enum VbpImportNoteKind
     /// </summary>
     NotAModule,
 
-    /// <summary>The <c>Startup</c> of the project, which a <c>.rdproj</c> does not say yet.</summary>
+    /// <summary>
+    /// The form the project starts with (<c>Startup="Form1"</c>), which a <c>.rdproj</c> does not say yet. A <c>Startup</c> of <c>Sub Main</c> is the entry
+    /// point of the project's <c>build</c> section (<see cref="ProjectBuild.EntryPoint"/>), and is not noted.
+    /// </summary>
     Startup,
 
     /// <summary>
@@ -149,7 +152,8 @@ public sealed record class VbpImport(RDCoreProject Project, IReadOnlyList<VbpImp
     /// <remarks>
     /// <para>
     /// The <c>.vbp</c> describes the project's name, its references, its modules and other files, their folders, and its conditional compilation arguments:
-    /// those are the import's. A file the <c>.vbp</c> no longer lists is no longer the project's, and a reference it no longer makes is no longer made.
+    /// those are the import's. So is a <c>Startup</c> of <c>Sub Main</c>, unless the project file already names an entry point (<c>Module1.Main</c>). A file the
+    /// <c>.vbp</c> no longer lists is no longer the project's, and a reference it no longer makes is no longer made.
     /// </para>
     /// <para>
     /// What only the platform says of the project is kept: the settings files of the project file (<see cref="ProjectFile.Configuration"/>), the document
@@ -194,6 +198,9 @@ public sealed record class VbpImport(RDCoreProject Project, IReadOnlyList<VbpImp
                 Folders = Project.Folders,
                 PrecompilerConstants = Project.PrecompilerConstants,
                 SourceProject = Project.SourceProject,
+                Build = existing.ProjectInfo.Build is { EntryPoint: not null } || Project.Build is null
+                    ? existing.ProjectInfo.Build
+                    : (existing.ProjectInfo.Build ?? new()) with { EntryPoint = Project.Build.EntryPoint },
             },
         };
     }
@@ -201,7 +208,7 @@ public sealed record class VbpImport(RDCoreProject Project, IReadOnlyList<VbpImp
 
 /// <summary>
 /// Makes a <c>.rdproj</c> project of a VB6 project file (<c>.vbp</c>): its name, its modules, classes, forms, UserControls, PropertyPages and
-/// UserDocuments, the libraries it references, and its conditional compilation arguments.
+/// UserDocuments, the libraries it references, its conditional compilation arguments, and the <c>Sub Main</c> it starts with.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -212,7 +219,7 @@ public sealed record class VbpImport(RDCoreProject Project, IReadOnlyList<VbpImp
 /// </para>
 /// <para>
 /// What a <c>.rdproj</c> cannot say is not carried over, and is noted (<see cref="VbpImportNote"/>): a reference to another project, an ActiveX control,
-/// a library the platform has no description of, a file that cannot be written relative to the project's folder, a <c>Startup</c>.
+/// a library the platform has no description of, a file that cannot be written relative to the project's folder, a form it starts with.
 /// </para>
 /// </remarks>
 public static class VbpProjectImporter
@@ -240,6 +247,7 @@ public static class VbpProjectImporter
         var references = new List<RDCoreReference>();
         var constants = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var name = Path.GetFileNameWithoutExtension(fileName);
+        ProjectBuild? build = null;
 
         foreach (var (key, value) in Entries(vbp))
         {
@@ -293,7 +301,14 @@ public static class VbpProjectImporter
                 case "STARTUP":
                     if (Unquoted(value) is { Length: > 0 } startup && !string.Equals(startup, "(None)", StringComparison.OrdinalIgnoreCase))
                     {
-                        notes.Add(new VbpImportNote(VbpImportNoteKind.Startup, startup));
+                        if (string.Equals(startup, "Sub Main", StringComparison.OrdinalIgnoreCase))
+                        {
+                            build = new ProjectBuild { EntryPoint = ProgramEntryPoint.Name };
+                        }
+                        else
+                        {
+                            notes.Add(new VbpImportNote(VbpImportNoteKind.Startup, startup));
+                        }
                     }
                     break;
             }
@@ -312,6 +327,7 @@ public static class VbpProjectImporter
                 .Distinct(StringComparer.OrdinalIgnoreCase)],
             PrecompilerConstants = constants,
             SourceProject = Path.GetFileName(fileName),
+            Build = build,
         };
 
         return new VbpImport(project, notes);

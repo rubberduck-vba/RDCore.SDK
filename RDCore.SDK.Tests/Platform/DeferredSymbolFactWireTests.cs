@@ -1,6 +1,8 @@
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Types;
+using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Semantics;
 
@@ -69,6 +71,63 @@ public sealed class DeferredSymbolFactWireTests
 
         Assert.IsNull(read.DeferredSymbols);
         Assert.IsNull(read.DeferredMembers);
+    }
+
+    public static IEnumerable<object?[]> DeclaredTypes() =>
+    [
+        [VBLongLongType.LongPtr, "LongPtr", false, true],
+        [VBLongType.LongPtr, "LongPtr", false, true],
+        [VBLongLongType.TypeInfo, "LongLong", false, false],
+        [VBLongType.TypeInfo, "Long", false, false],
+        [new VBResizableArrayType(VBLongLongType.LongPtr), "LongPtr", true, true],
+        [new VBFixedSizeArrayType(VBLongType.LongPtr), "LongPtr", true, true],
+        [new VBResizableArrayType(VBStringType.TypeInfo), "String", true, false],
+        [new VBResizableArrayType(VBUnknownType.TypeInfo), null, true, null],
+        [VBUnknownType.TypeInfo, null, null, null],
+        [null, null, null, null],
+    ];
+
+    // MS-VBAL §2.2: an array's elements, and the alias, are told apart where the name of the type says neither.
+    [TestMethod]
+    [DynamicData(nameof(DeclaredTypes))]
+    public void TheTypesOfTheArgumentsAndCandidates_AreReadBackWithTheirElementsAndLongPtr(VBType? type, string? name, bool? isArray, bool? isLongPtr)
+    {
+        // another type first: each is read back at its place.
+        var types = new[] { DeclaredTypeFact.Of(VBDateType.TypeInfo), DeclaredTypeFact.Of(type) };
+        var use = new DeferredUseFact(DeferredUseKind.Call, At(3, 4, 9)) { ArgumentTypes = ["Date", "Array"], ArgumentDeclaredTypes = [.. types] };
+
+        var read = RoundTrip(new ProcedureSemanticModel(new SemanticId(Procedure), [])
+        {
+            DeferredSymbols = [new DeferredSymbolFact("total", At(3, 4, 9), [use], ["Array", "Date"]) { CandidateTypes = [.. types] }],
+            DeferredMembers = [new DeferredMemberFact("items", "Add", At(3, 9, 12), [use], ["Array", "Date"]) { CandidateTypes = [.. types] }],
+        });
+
+        var expected = new[] { new DeclaredTypeFact("Date", false, false), new DeclaredTypeFact(name, isArray, isLongPtr) };
+        var symbol = read.DeferredSymbols!.Value.Single();
+        var member = read.DeferredMembers!.Value.Single();
+        CollectionAssert.AreEqual(expected, symbol.Uses.Single().ArgumentDeclaredTypes!.Value.ToArray());
+        CollectionAssert.AreEqual(expected, symbol.CandidateTypes!.Value.ToArray());
+        CollectionAssert.AreEqual(expected, member.Uses.Single().ArgumentDeclaredTypes!.Value.ToArray());
+        CollectionAssert.AreEqual(expected, member.CandidateTypes!.Value.ToArray());
+    }
+
+    // a host that sends the names alone: what they do not say is not known, and never "no".
+    [TestMethod]
+    public void TheNamesOfTheTypesAlone_AreReadBackWithNothingElseSaid()
+    {
+        var use = new DeferredUseFact(DeferredUseKind.Call, At(3, 4, 9)) { ArgumentTypes = ["Array"] };
+
+        var read = RoundTrip(new ProcedureSemanticModel(new SemanticId(Procedure), [])
+        {
+            DeferredSymbols = [new DeferredSymbolFact("total", At(3, 4, 9), [use], ["Array"])],
+            DeferredMembers = [new DeferredMemberFact("items", "Add", At(3, 9, 12), [use], ["Array"])],
+        });
+
+        var symbol = read.DeferredSymbols!.Value.Single();
+        CollectionAssert.AreEqual(new[] { "Array" }, symbol.Uses.Single().ArgumentTypes.ToArray());
+        Assert.IsNull(symbol.Uses.Single().ArgumentDeclaredTypes);
+        Assert.IsNull(symbol.CandidateTypes);
+        Assert.IsNull(read.DeferredMembers!.Value.Single().CandidateTypes);
     }
 
     [TestMethod]

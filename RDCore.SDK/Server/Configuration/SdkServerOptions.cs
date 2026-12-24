@@ -276,6 +276,12 @@ public record class SdkEnvironmentOptions
     public const Runtime.Abstract.Execution.VBExecutionEngine DefaultExecutionEngine = Runtime.Abstract.Execution.VBExecutionEngine.Compiled;
 
     /// <summary>
+    /// The locale identifier of an environment whose settings set none: <c>1033</c> (en-US), the locale of the default regional settings
+    /// (<see cref="Runtime.RegionalSettings.Default"/>).
+    /// </summary>
+    public const int DefaultLcid = 1033;
+
+    /// <summary>
     /// <c>true</c> for a 64-bit environment (<c>LongPtr</c> width, the <c>Is64BitEnv</c> conditional-compilation constant, and <c>Win64</c> on Windows and
     /// on a Mac).
     /// </summary>
@@ -298,9 +304,9 @@ public record class SdkEnvironmentOptions
     [Setting(SettingReach.Deployment)]
     public bool Win64OnlySetOnWindows { get; set; }
     /// <summary>
-    /// The environment locale identifier. <c>0</c> (the default) means the invariant locale.
+    /// The environment locale identifier: <see cref="DefaultLcid"/> (en-US) unless said otherwise. <c>0</c> means the invariant locale.
     /// </summary>
-    public int Lcid { get; set; }
+    public int Lcid { get; set; } = DefaultLcid;
     /// <summary>
     /// The ANSI code page of the text of a file, of non-Unicode <c>Chr</c> / <c>Asc</c> and of <c>StrConv</c>, and the one a module file without a byte
     /// order mark that is not UTF-8 is read and written in (<see cref="RDCore.SDK.Workspace.ModuleFileText"/>). It is a code page an encoding has

@@ -1,5 +1,6 @@
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Errors.Abstract;
+using System.Text;
 
 namespace RDCore.SDK.Model.Errors;
 
@@ -58,4 +59,14 @@ public record class VBApplicationErrorInfo(int CustomErrorCode, SourceLocation L
     /// which every other error has, one an <c>Error</c> statement raises among them (recorded in Excel: oracle\s61 H07-H10).
     /// </summary>
     public string? Source { get; init; }
+
+    // AsErrorInfo is the error itself: printing it would print the error again, without end.
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        base.PrintMembers(builder);
+        builder.Append(", CustomErrorCode = ").Append(CustomErrorCode)
+            .Append(", HelpContext = ").Append(HelpContext)
+            .Append(", Source = ").Append(Source);
+        return true;
+    }
 }

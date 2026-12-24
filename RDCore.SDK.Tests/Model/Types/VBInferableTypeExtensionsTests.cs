@@ -97,6 +97,31 @@ public sealed class VBInferableTypeExtensionsTests
         CollectionAssert.AreEquivalent(new VBType[] { VBLongType.TypeInfo, VBStringType.TypeInfo }, inferable.CandidateTypes.ToArray());
     }
 
+    // MS-VBAL §2.2: the two names are one type, and the candidate is the LongPtr, whichever the code gives first.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WithCandidateType_KeepsTheLongPtr_OfTheTwoNamesOfOneType(bool is64Bit)
+    {
+        VBType alias = IntrinsicVBTypes.LongPtrOf(is64Bit);
+        var ordinary = IntrinsicVBTypes.AliasedTypeOf(alias);
+
+        AssertLongPtr(Deferred().WithCandidateType(alias).WithCandidateType(ordinary).Resolve(), "LongPtr first");
+        AssertLongPtr(Deferred().WithCandidateType(ordinary).WithCandidateType(alias).Resolve(), "LongPtr last");
+
+        var inferred = (VBDeferredModuleType)Deferred().WithCandidateType(alias);
+        AssertLongPtr(Deferred().WithCandidateType(ordinary).WithCandidateType(inferred).Resolve(), "from another inferable type");
+
+        var array = Deferred().WithCandidateType(new VBResizableArrayType(ordinary)).WithCandidateType(new VBResizableArrayType(alias)).Resolve();
+        AssertLongPtr((array as VBArrayType)?.ItemType, "an array");
+
+        void AssertLongPtr(VBType? resolved, string message)
+        {
+            Assert.AreEqual(alias, resolved, message);
+            Assert.IsTrue(resolved!.IsLongPtr, message);
+        }
+    }
+
     [TestMethod]
     public void WithCandidateType_AddsAClassNoModuleDeclares_AsItself()
     {

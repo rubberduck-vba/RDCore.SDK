@@ -1,4 +1,6 @@
-﻿using RDCore.SDK.Model.Types;
+﻿using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Model.Values.Abstract;
@@ -25,7 +27,7 @@ namespace RDCore.SDK.Model.Values.Intrinsic;
 /// </para>
 /// <para>
 /// An element's cell is made the first time the element is read, written or given to a caller (<see cref="CellAt"/>), and not when the array is:
-/// an array of millions of elements costs nothing until its elements are used. A cell is made as the array's constructor would have made it, holding
+/// an array of millions of elements has no cell until its elements are used. A cell is made as the array's constructor would have made it, holding
 /// the element type's default value, so when it is made is not something a caller sees.
 /// </para>
 /// <para>
@@ -69,6 +71,7 @@ public abstract record class VBArrayValue : VBTypedValue
     /// <paramref name="itemType"/> in cells of its own (<see cref="IVariableDefaults.ElementCellOf"/>); <see langword="null"/> for a cell that holds the
     /// default value as it is. Not used for an element that is a record, which starts as <paramref name="elementDefault"/> says, nor for an element held as
     /// bytes (<see cref="ElementEncoding"/>).</param>
+    /// <exception cref="InsufficientMemoryException">The bounds are those of more elements than any array holds (<see cref="Array.MaxLength"/>).</exception>
     protected VBArrayValue((int lBound, int uBound)[] dimensions, VBType itemType, Func<VBTypedValue>? elementDefault = null, Func<IBindingHandle>? elementCell = null)
         : base(VBArrayType.TypeInfo)
     {
@@ -477,6 +480,50 @@ public abstract record class VBArrayValue : VBTypedValue
         return true;
     }
 
+    /// <summary>
+    /// The binding of the element at a flat index of an array of records, which a caller gives a <c>ByRef</c> parameter declared as the record's type
+    /// (<strong>MS-VBAL §5.3.1.11</strong>): one object, which holds the element's record and says which element of which array it is.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// An element with no cell made of it, which the array's block holds (a record of bytes alone, as <see cref="TryGetRecordAt"/> gives a view of), is given
+    /// as a <see cref="RecordElementValue"/>: the view of the block at the element's offsets, which is its own binding and its own record, one object. Each
+    /// call makes a new one; none is kept.
+    /// </para>
+    /// <para>
+    /// An element that has a cell, or that the block cannot give a view of (a record with reference fields, an element that starts as a record of another shape,
+    /// or elements with no cell that were forgotten, <see cref="ForgetElements"/>), is given as a <see cref="RecordElementBinding"/> that holds the record its cell holds (<see cref="CellAt"/>): the cell
+    /// is made then, when it was not.
+    /// </para>
+    /// <para>
+    /// Either is the element's until the array is resized (<c>ReDim</c>, with or without <c>Preserve</c>, <strong>MS-VBAL §5.4.3.3</strong>), which makes the
+    /// variable hold another array: the binding still reads and writes the elements of this one, which is then not the variable's. A fixed-size array that
+    /// is erased (<c>Erase</c>, <strong>MS-VBAL §5.4.3.4</strong>, <see cref="ResetElements"/>) or assigned whole (<see cref="TryLetFrom"/>) is written in
+    /// place, and the binding reads the result. A caller holds the binding only while the array cannot be resized, erased or assigned whole, as a
+    /// <c>ByRef</c> argument locks the array for its call.
+    /// </para>
+    /// </remarks>
+    /// <param name="flatIndex">From 0 to <see cref="Length"/> minus 1, in the order <see cref="ElementAt"/> reads the elements.</param>
+    /// <returns><see langword="null"/> when this array is not known or holds no records, there is no element at the index, or the element's cell holds no
+    /// record.</returns>
+    public IRecordElementBinding? RecordElementAt(int flatIndex)
+    {
+        if (IsIndeterminate || (uint)flatIndex >= (uint)_length || _store.Records is not { } shape)
+        {
+            return null;
+        }
+
+        if (MadeCell(flatIndex) is null && _store.TryLocateUnmade(flatIndex, out _))
+        {
+            return new RecordElementValue(this, flatIndex, _store.Block, shape);
+        }
+
+        var record = MadeCell(flatIndex) is { } cell && KnownRecordIn(cell, written: false) is { } known ? known
+            : Cell(flatIndex).Value is VBRuntimeValue<VBRuntimeUserDefinedTypeValue> { StoredValue.UserDefinedType: var held } ? held
+            : null;
+        return record is null ? null : new RecordElementBinding(this, flatIndex).Holding(record);
+    }
+
     // an element held as bytes written what a binding holds, as IsWrittenInItsCell writes a cell: the default for a binding that cannot be read. The bytes are
     // written, and counted, so that each cell made of the element reads them; no cell is made.
     private void WriteBytes(int index, IBindingHandle from)
@@ -484,6 +531,11 @@ public abstract record class VBArrayValue : VBTypedValue
         var (value, isKnown) = from.BindingCapabilities.HasFlag(BindingCapabilities.GetValue)
             ? (from.Value, from is not IKnowledgeBinding { IsKnown: false })
             : (ItemType.DefaultValue.RuntimeValue, true);
+        if (_store.IsLetGo)
+        {
+            return;
+        }
+
         var block = _store.Block;
         BlockBytesCell.Encode(value, block.Bytes.AsSpan(index * _store.Width), _store.Encoding);
         block.Know(index, isKnown);
@@ -494,7 +546,11 @@ public abstract record class VBArrayValue : VBTypedValue
     // both records of the same shape: what source never wrote is zero, and known. The reference slots of a record are not let.
     private void LetBytesFrom(VBArrayValue source, int count)
     {
-        if (source._store.BlockOrNone is { } from)
+        if (_store.IsLetGo || source._store.IsLetGo)
+        {
+            _store.LetGo();
+        }
+        else if (source._store.BlockOrNone is { } from)
         {
             _store.Block.LetFrom(from, _store.PlacesOf(count), _store.BytesOf(count));
         }
@@ -569,7 +625,17 @@ public abstract record class VBArrayValue : VBTypedValue
             return false;
         }
 
-        var block = _store.Block;
+        // the block is asked for once: an array that has none makes it, or is one that keeps nothing that is written to it.
+        if (_store.BlockOrNone is not { } block)
+        {
+            if (_store.IsLetGo)
+            {
+                return true;
+            }
+
+            block = _store.Block;
+        }
+
         BlockBytesCell.Write(block.Bytes.AsSpan(flatIndex * RecordShape.WidthOf(encoding)), encoding, integral, floating);
         block.Know(flatIndex, isKnown: true);
         block.Written();
@@ -719,7 +785,7 @@ public abstract record class VBArrayValue : VBTypedValue
             return false;
         }
 
-        if (_length > 0)
+        if (_length > 0 && !_store.IsLetGo)
         {
             _store.Block.LetBytes(source, _length);
         }
@@ -899,15 +965,70 @@ public abstract record class VBArrayValue : VBTypedValue
     public int Length => _length;
 
     /// <summary>
-    /// The most elements an array holds in RD-VBA: 16,777,216 (2<sup>24</sup>), in every dimension together.
+    /// The most elements an array holds in RD-VBA when its elements are not of a fixed-width intrinsic type or an <c>Enum</c>: 16,777,216 (2<sup>24</sup>),
+    /// in every dimension together. It is also the most a fixed-size array that is a field of a user-defined type holds, whatever its element type.
     /// </summary>
     /// <remarks>
-    /// An element of an array of a type other than a fixed-width intrinsic one can be a cell of its own (<see cref="IBindingHandle"/>), where an element of an
-    /// MS-VBA array is the bytes of its data type in one block of memory: MS-VBA (64-bit) allocates <c>ReDim b(2147483647) As Byte</c> as long as the
-    /// memory is there, and RD-VBA refuses an array that size, of any element type, before making a cell or a byte of it. A <c>ReDim</c> of more elements
-    /// is run-time error 7, <em>Out of memory</em> (<strong>RD-VBAL §5.4.3.3</strong>).
+    /// An element of such an array can be a cell of its own (<see cref="IBindingHandle"/>), an object of the runtime that takes many times the bytes of its
+    /// data type. The elements of an array of a fixed-width intrinsic type are bytes of one block, and it holds more of them:
+    /// <see cref="MaximumLengthOf(VBType)"/> is the limit for an element type, and the one to compare a number of elements with.
     /// </remarks>
     public const long MaximumLength = 1 << 24;
+
+    /// <summary>
+    /// The most elements an array of <paramref name="itemType"/> holds in RD-VBA, in every dimension together.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The elements of a fixed-width intrinsic type (<see cref="ElementEncoding"/>), or of an <c>Enum</c>, are bytes of one block, which is as large as the
+    /// largest array of bytes of .NET, <see cref="Array.MaxLength"/>: 2,147,483,591 bytes. An array holds as many elements as their width lets it: 2,147,483,591
+    /// of <c>Byte</c>; 1,073,741,795 of <c>Integer</c> or <c>Boolean</c>; 536,870,897 of <c>Long</c>, <c>Single</c> or an <c>Enum</c>; 268,435,448 of
+    /// <c>LongLong</c>, <c>Double</c>, <c>Currency</c>, <c>Date</c> or a 64-bit <c>LongPtr</c>.
+    /// </para>
+    /// <para>
+    /// An array of any other type holds <see cref="MaximumLength"/> elements; one of a user-defined type, fewer when the records of that many would have more
+    /// bytes, reference fields or fields than the largest .NET array has elements.
+    /// </para>
+    /// <para>
+    /// The flat index of an element, and the offset of its bytes in the block, are therefore always an <see cref="int"/>. A <c>ReDim</c> of more elements is
+    /// run-time error 7, <em>Out of memory</em> (<strong>RD-VBAL §5.4.3.3</strong>), as is one of fewer for which there is no memory
+    /// (<see cref="TryReserveElements"/>).
+    /// </para>
+    /// </remarks>
+    /// <param name="itemType">The element type.</param>
+    /// <returns>The number of elements; <see cref="Array.MaxLength"/> for a type that is not resolved (<see cref="VBUnresolvedType"/>), of which nothing says
+    /// that it holds fewer.</returns>
+    public static long MaximumLengthOf(VBType itemType) => itemType switch
+    {
+        VBUnresolvedType => Array.MaxLength,
+        VBUserDefinedType record when RecordShape.Of(record) is var shape
+            => Math.Min(MaximumLength, Array.MaxLength / Math.Max(1, Math.Max(shape.ByteSize, Math.Max(shape.SlotCount, shape.PlaceCount)))),
+        _ when RecordShape.WidthOf(RecordShape.EncodingOf(itemType)) is > 0 and var width => Array.MaxLength / width,
+        _ => MaximumLength,
+    };
+
+    /// <summary>
+    /// The most elements the fixed-size array that <paramref name="declared"/> declares can be declared with: a variable, or a field of a user-defined type.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It is what its declaration alone says, before the user-defined types of the program are known: <see cref="MaximumLengthOf(VBType)"/> for a variable
+    /// whose elements are of a fixed-width intrinsic type or an <c>Enum</c>, and <see cref="MaximumLength"/> for one of any other type, records included,
+    /// however large each is. For an element type that is not resolved (<see cref="VBUnresolvedType"/>), it is <see cref="Array.MaxLength"/>.
+    /// </para>
+    /// <para>
+    /// The array of a field is part of the record (<see cref="VBUserDefinedTypeLayout"/>), whose size and the offsets in it are an <see cref="int"/>: it holds
+    /// <see cref="MaximumLength"/> elements, whatever their type.
+    /// </para>
+    /// </remarks>
+    /// <param name="declared">The symbol of the variable or the field.</param>
+    /// <returns>The number of elements.</returns>
+    public static long MaximumLengthOf(Symbol declared) => declared switch
+    {
+        VBUserDefinedTypeFieldSymbol => MaximumLength,
+        ITypedSymbol { ResolvedType: VBArrayType { ItemType: not VBUserDefinedType and var itemType } } => MaximumLengthOf(itemType),
+        _ => MaximumLength,
+    };
 
     /// <summary>
     /// The number of elements an array of the given bounds has, which may be more than an <see cref="int"/> holds: <c>(0, 2147483647)</c> is
@@ -915,28 +1036,68 @@ public abstract record class VBArrayValue : VBTypedValue
     /// </summary>
     /// <param name="bounds">The lower and upper bound of each dimension.</param>
     /// <returns>
-    /// The product of the lengths of the dimensions, or <see cref="MaximumLength"/> + 1 for any product greater than that (which three dimensions of
-    /// 2<sup>31</sup> elements would overflow); <c>0</c> when a dimension has an upper bound below its lower bound.
+    /// The product of the lengths of the dimensions, or 2,147,483,648 (<see cref="int.MaxValue"/> + 1), more than any array holds, for any product greater
+    /// than that (which three dimensions of 2<sup>31</sup> elements would overflow); <c>0</c> when a dimension has an upper bound below its lower bound.
     /// </returns>
     public static long LengthOf(IEnumerable<(int LBound, int UBound)> bounds)
     {
-        var lengths = bounds.Select(dimension => Math.Max(0L, (long)dimension.UBound - dimension.LBound + 1)).ToArray();
-        if (lengths.Contains(0L))
-        {
-            return 0;
-        }
-
         var total = 1L;
-        foreach (var length in lengths)
+        foreach (var (lower, upper) in bounds)
         {
-            total = Math.Min(total * length, MaximumLength + 1);
+            total = TimesLength(total, lower, upper);
         }
 
         return total;
     }
 
+    // a count of elements times the length of one more dimension, the length and the product each stopping at 2^31, so that no multiplication overflows a long.
+    // A dimension of no elements makes the count 0, and it stays 0.
+    private static long TimesLength(long count, int lower, int upper)
+        => Math.Min(count * Math.Clamp((long)upper - lower + 1, 0L, int.MaxValue + 1L), int.MaxValue + 1L);
+
+    // the bytes from which an array's block is one whose memory may not be there.
+    private const long LargeBlock = 1 << 24;
+
+    /// <summary>
+    /// Whether the elements of this array are, or will be, a block of 16 MB or more, whose memory a runtime reserves when it makes the array
+    /// (<see cref="TryReserveElements"/>).
+    /// </summary>
+    public bool IsLarge => _store.BytesOfAnElement * _length >= LargeBlock;
+
+    /// <summary>
+    /// Reserves the memory of the elements of an array that is large (<see cref="IsLarge"/>), which is otherwise asked for when the first element is written.
+    /// </summary>
+    /// <remarks>
+    /// A runtime calls it when a program makes the array, so that memory that is not there is run-time error 7, <em>Out of memory</em>, at the statement that
+    /// makes the array (<strong>RD-VBAL §5.4.3.3</strong>). It makes nothing of an array that is not large, nor of one whose elements are held in cells or were
+    /// let go of (<see cref="ForgetElements"/>), and each element holds what it held. An analysis of the code, which runs none of it, calls
+    /// <see cref="ForgetElements"/> instead.
+    /// </remarks>
+    /// <returns><see langword="false"/> when the array is large and the memory is not there, or it has more elements than one of its element type holds
+    /// (<see cref="MaximumLengthOf(VBType)"/>): the array is not one a program can use.</returns>
+    public bool TryReserveElements() => !IsLarge || _store.IsLetGo || (_length <= MaximumLengthOf(ItemType) && _store.TryMakeBlock());
+
+    /// <summary>
+    /// Copies this array as <see cref="DataCopy"/> does, when the memory of the copy is there.
+    /// </summary>
+    /// <param name="copy">The copy.</param>
+    /// <returns><see langword="false"/> when there is no memory for it.</returns>
+    public bool TryDataCopy([NotNullWhen(true)] out VBArrayValue? copy)
+    {
+        try
+        {
+            copy = DataCopy();
+            return true;
+        }
+        catch (OutOfMemoryException)
+        {
+            copy = null;
+            return false;
+        }
+    }
+
     /// <inheritdoc/>
-    public override int Size => _length == 0 ? 0 : ItemType.DefaultValue.Size * _length;
+    public override int Size => _length == 0 ? 0 : (int)Math.Min(int.MaxValue, (long)ItemType.DefaultValue.Size * _length);
 
     /// <summary>
     /// Gets the element at the given subscripts, or <c>null</c> when any subscript is out of bounds
@@ -969,13 +1130,26 @@ public abstract record class VBArrayValue : VBTypedValue
     /// was assigned, so it stays known. <see langword="null"/> when the value is not known, which leaves no element that is.
     /// </param>
     /// <remarks>
+    /// <para>
     /// An assignment to <c>A(i)</c> with an unknown <c>i</c> replaces exactly one element, and which one is not known: afterwards each element holds
     /// either what it held or the value assigned. That is a value the array does not know, unless the two are the same.
+    /// </para>
+    /// <para>
+    /// A large array (<see cref="IsLarge"/>) of a fixed-width intrinsic type lets go of its elements instead, whatever <paramref name="assigned"/> is, and
+    /// holds none from then on: no element is known, and what is written to one is not kept. It takes no memory and no time, however many elements there
+    /// are. An analysis of the code calls it as it makes such an array.
+    /// </para>
     /// </remarks>
     public void ForgetElements(IRuntimeValue? assigned = null)
     {
         if (_store.IsBytes)
         {
+            if (_store.IsLetGo || IsLarge)
+            {
+                _store.LetGo();
+                return;
+            }
+
             var block = _store.Block;
             for (var index = 0; index < _length; index++)
             {
@@ -1264,7 +1438,8 @@ public abstract record class VBArrayValue : VBTypedValue
         return index;
     }
 
-    // the number of elements of the given dimensions: 0 for none, or where a dimension has none.
+    // the number of elements of the given dimensions: 0 for none, or where a dimension has none. A caller compares the bounds a program gives with the limit
+    // of the element type first (MaximumLengthOf); more elements than any array has is not an array, rather than one of another length.
     private static int LengthOf(ImmutableArray<VBArrayDimension> dimensions)
     {
         if (dimensions.Length == 0)
@@ -1272,13 +1447,15 @@ public abstract record class VBArrayValue : VBTypedValue
             return 0;
         }
 
-        var total = 1;
+        var total = 1L;
         foreach (var dimension in dimensions)
         {
-            total *= Math.Max(0, dimension.Length);
+            total = TimesLength(total, dimension.LowerBound, dimension.UpperBound);
         }
 
-        return total;
+        return total <= Array.MaxLength
+            ? (int)total
+            : throw new InsufficientMemoryException($"An array of more than {Array.MaxLength} elements cannot be made.");
     }
 
     // the cells of an array and of the views a `with` makes of it, each made the first time it is needed, as the array's constructor was told to make
@@ -1311,6 +1488,28 @@ public abstract record class VBArrayValue : VBTypedValue
         private ValueBlock MakeBlock() => _block = Records is { } shape ? new ValueBlock(shape, length) : new ValueBlock(length, Width);
 
         public ValueBlock? BlockOrNone => _block;
+
+        // makes the block, unless its memory is not there.
+        public bool TryMakeBlock()
+        {
+            try
+            {
+                return Block is not null;
+            }
+            catch (OutOfMemoryException)
+            {
+                return false;
+            }
+        }
+
+        // whether the elements held as bytes were let go of (VBArrayValue.ForgetElements of a large array): there is no block, none is made, and no element is
+        // known. Asked only where there is no block.
+        public bool IsLetGo => _block is null && IsBytes && Unmade.IsForgotten;
+
+        public void LetGo() => (_block, Unmade) = (null, new UnmadeKnowledge(IsForgotten: true, UnlessHolding: null));
+
+        // how many bytes an element takes in the block, the references of a record's other fields included: none of an element held in a cell.
+        public long BytesOfAnElement => Records is { } shape ? shape.ByteSize + (long)shape.SlotCount * IntPtr.Size : Width;
 
         // how many places, and how many bytes, the first count elements take in the block: none of an element held in a cell.
         public int PlacesOf(int count) => Records is { } shape ? count * shape.PlaceCount : IsBytes ? count : 0;
@@ -1460,7 +1659,9 @@ public abstract record class VBArrayValue : VBTypedValue
             // an element held as bytes keeps no cell: each one made reads and writes the element where the block holds it.
             if (IsBytes)
             {
-                return new BlockBytesCell(Block, index * Width, index, Encoding);
+                return IsLetGo
+                    ? BindingKnowledge.NewCell(itemType.DefaultValue.RuntimeValue, isKnown: false)
+                    : new BlockBytesCell(Block, index * Width, index, Encoding);
             }
 
             var made = _made ??= new IBindingHandle?[length];

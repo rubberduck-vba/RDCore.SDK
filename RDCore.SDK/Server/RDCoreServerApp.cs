@@ -509,7 +509,8 @@ public abstract class RDCoreServerApp(
         LogIfEnabled(LogLevel.Information, "✅ Language server started.");
     }
 
-    private async Task HandleLanguageServerInitializeAsync(ILanguageServer server, InitializeParams request, CancellationToken token)
+    // internal for tests: what the server does with the request, with no connection.
+    internal async Task HandleLanguageServerInitializeAsync(ILanguageServer server, InitializeParams request, CancellationToken token)
     {
         StartupTimeline.Mark("server: initialize received");
         LogIfEnabled(LogLevel.Information, "Received LSP/Initialize request.");
@@ -547,6 +548,12 @@ public abstract class RDCoreServerApp(
             server.Window.ShowMessage(new ShowMessageParams { Type = MessageType.Warning, Message = differs });
         }
 
+        // and why no code runs, when the platform's settings file was refused.
+        if (RefusedSettingsMessage(PlatformComponent, options.Value) is { } refused)
+        {
+            server.Window.ShowMessage(new ShowMessageParams { Type = MessageType.Error, Message = refused });
+        }
+
         var clientProcessId = ResolveClientProcessId(request);
         if (clientProcessId != 0)
         {
@@ -576,6 +583,11 @@ public abstract class RDCoreServerApp(
     /// (<see cref="OnLanguageServerInitializeAsync"/>) loads the workspace from it.
     /// </remarks>
     protected string? WorkspaceRoot { get; private set; }
+
+    // what the user is told of a refused settings file: by the language server, whose client is the user's. The client of any other server is the language
+    // server, and those only log it, as they start (AppHost).
+    internal static string? RefusedSettingsMessage(CoreServerComponent component, SdkAppOptions settings)
+        => component is CoreServerComponent.LanguageServer ? settings.Environment.ExecutionPolicy.RefusedSettings?.Message : null;
 
     // the workspace an initialize request settles: the folder's settings, then what the client says of the language, in that order.
     internal static void SettleWorkspace(

@@ -208,6 +208,39 @@ public sealed class DeclaredClassFactTests
             },
             ClassModuleOf));
 
+    // MS-VBAL §2.2: a member declared LongPtr, or as an array of it, is told from one declared as the type it is an alias of.
+    [TestMethod]
+    public void AMembersType_SaysWhetherItIsLongPtr_AndTravelsWithThat()
+    {
+        var module = new VBClassModuleSymbol(Root, Root, "Handles");
+        VBInstanceFieldVariableMemberSymbol Field(string name, int line, VBType type)
+            => new(Root, module.Uri, name, Line(line), Line(line), type, AccessModifier.Public);
+        var handles = module with
+        {
+            DefaultInterfaceMembers =
+            [
+                Field("Window", 1, VBLongLongType.LongPtr),
+                Field("Total", 2, VBLongLongType.TypeInfo),
+                Field("Windows", 3, new VBResizableArrayType(VBLongLongType.LongPtr)),
+                Field("Totals", 4, new VBResizableArrayType(VBLongLongType.TypeInfo)),
+                new VBProcedureMemberSymbol(Root, module.Uri, "Close", ScopeKind.Instance, SymbolKindExt.Procedure, VBVoidType.TypeInfo, Line(5), Line(5),
+                    AccessModifier.Public),
+            ],
+        };
+        var declaration = new DeclarationFact(new SemanticId(new UriBuilder(Root) { Fragment = "Program.h" }.Uri), "h", DeclarationKind.Parameter,
+            AccessModifier.Implicit, false, new SourceLocation(Root, SourceRange.Empty), null)
+        {
+            DeclaredClasses = DeclaredClassFact.Of(VBClassType.FromClassModule(module), _ => handles),
+        };
+        var model = new ModuleSemanticModel(Root, [], []) { Declarations = [declaration] };
+
+        var read = PlatformJson.Deserialize<SemanticsPayload>(PlatformJson.Serialize(new SemanticsPayload([ModuleSemanticsDto.From(model)]))).Modules.Single()
+            .Declarations.Single().DeclaredClasses;
+
+        Assert.IsNotNull(read);
+        CollectionAssert.AreEqual(new bool?[] { true, false, true, false, null }, read.Value.Single().Members.Select(member => member.IsLongPtr).ToArray());
+    }
+
     [TestMethod]
     public void TheDeclaredClasses_AreReadBackAsTheyWereWritten()
     {

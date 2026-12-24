@@ -238,6 +238,18 @@ public sealed record class ExecutionPolicy
     public ExecutionRule FileIO { get; init; }
 
     /// <summary>
+    /// Why no code runs at all: the platform's settings file is there and was refused, so what its policy says is not known. <see langword="null"/> when
+    /// the file was read, or is not there, and the rules decide.
+    /// </summary>
+    /// <remarks>
+    /// What runs code (a program, one of its procedures, a statement of a console) asks this first, and starts nothing when it is not
+    /// <see langword="null"/>. No rule stands for it, and nothing takes it away: <see cref="Allowing"/> and <see cref="Stricter"/> keep it, and no
+    /// setting gives or removes it.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Server.Configuration.PlatformSettingsRefusal? RefusedSettings { get; init; }
+
+    /// <summary>
     /// The rule of a category: <see cref="ExecutionRule.PassThrough"/> for <see cref="ExecutionCategory.Workspace"/>.
     /// </summary>
     /// <param name="category">The category.</param>
@@ -290,12 +302,13 @@ public sealed record class ExecutionPolicy
 
     /// <summary>
     /// Whether every rule, <see cref="FileIO"/>'s included, makes every call and records none, and no category has rules for its libraries or members
-    /// (<see cref="HasRules"/>): the policy then needs nothing done for any call.
+    /// (<see cref="HasRules"/>), and code runs (<see cref="RefusedSettings"/>): the policy then needs nothing done for any call.
     /// </summary>
     public bool IsPassThrough => LibraryImports.IsPassThrough && Automation.IsPassThrough && ProcessLaunch.IsPassThrough && Keystrokes.IsPassThrough
         && FileSystemWrite.IsPassThrough && FileSystemRead.IsPassThrough && Registry.IsPassThrough && Environment.IsPassThrough && Network.IsPassThrough
         && FileIO.IsPassThrough
-        && Rules.IsEmpty;
+        && Rules.IsEmpty
+        && RefusedSettings is null;
 
     /// <summary>
     /// Whether <paramref name="category"/> has rules for its libraries or members: when it has none, its own rule decides every call of it, and a call's
@@ -428,6 +441,7 @@ public sealed record class ExecutionPolicy
     /// The stricter of this policy and <paramref name="other"/>, rule by rule (<see cref="ExecutionRule.Stricter"/>), <see cref="FileIO"/>'s included: a
     /// policy neither of them loosens, such as the one a built program runs under, from the policy it was built with and the policy where it runs. It
     /// trusts a library only where both trust it, and withdraws the trust either withdraws (<see cref="Trusts"/>): a policy with no grants trusts nothing.
+    /// It runs no code where either runs none (<see cref="RefusedSettings"/>).
     /// </summary>
     /// <param name="other">The other policy.</param>
     /// <returns>The policy; this one when <paramref name="other"/> is <see cref="IsPassThrough"/> and changes none of its grants.</returns>
@@ -459,6 +473,7 @@ public sealed record class ExecutionPolicy
             Network = Network.Stricter(other.Network),
             FileIO = FileIO.Stricter(other.FileIO),
             Rules = Merged(Rules, other.Rules),
+            RefusedSettings = RefusedSettings ?? other.RefusedSettings,
         };
     }
 

@@ -20,7 +20,7 @@ public sealed class FormattingSettingsTests
         "LinesBetweenProcedures", "GroupRelatedProperties",
     ];
 
-    private static readonly string[] OwnSettings = ["FormatOnType", "CompleteBlocks", "Snippets", "SnippetDimPlacement", "PrettyList"];
+    private static readonly string[] OwnSettings = ["FormatOnType", "CompleteBlocks", "SplitStrings", "Snippets", "SnippetDimPlacement", "PrettyList"];
 
     private static SettingDescriptor Setting(string name)
     {
@@ -29,7 +29,7 @@ public sealed class FormattingSettingsTests
     }
 
     [TestMethod]
-    public void TheSchema_HasAllTwentyFourOfRubberducksSettings_AndRDCoresFive_AndNothingElse()
+    public void TheSchema_HasAllTwentyFourOfRubberducksSettings_RDCoresOwn_AndNothingElse()
     {
         var keys = SettingsSchema.Platform.Settings.Where(setting => setting.Key.StartsWith("Formatting.", StringComparison.Ordinal)).Select(setting => setting.Key["Formatting.".Length..]).ToArray();
 
@@ -120,6 +120,7 @@ public sealed class FormattingSettingsTests
         Assert.IsFalse(options.GroupRelatedProperties);
         Assert.IsTrue(options.FormatOnType);
         Assert.IsTrue(options.CompleteBlocks);
+        Assert.IsTrue(options.SplitStrings);
         Assert.IsTrue(options.Snippets);
         Assert.AreEqual(SnippetDimPlacement.AboveBlock, options.SnippetDimPlacement);
         Assert.IsTrue(options.PrettyList);

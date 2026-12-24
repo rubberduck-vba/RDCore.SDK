@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.FileProviders;
+using RDCore.SDK.Runtime;
+using System.IO.Abstractions;
 
 namespace RDCore.SDK.Server.Configuration;
 
@@ -19,9 +22,15 @@ namespace RDCore.SDK.Server.Configuration;
 /// when the file does not say it, whatever any other source says of it.</description></item>
 /// </list>
 /// <para>
-/// A file that is not there sets nothing, and neither does one that cannot be read, such as a file that is not valid JSON: every setting only the platform
-/// sets is then its default. A process started from a build folder has no platform root, and so no file. A component reads the file when it starts, and
-/// not again: a change takes effect the next time each component starts.
+/// A file that is not there sets nothing: every setting only the platform sets is then its default. A process started from a build folder has no platform
+/// root, and so no file. A file that is there and can't be read, or whose execution policy can't be used, is refused as a whole, for the reasons
+/// <see cref="SdkExecutionPolicyOptions.ReadFrom"/> refuses one: it sets nothing either, <see cref="RefusalIn"/> says why, and no code runs
+/// (<see cref="Runtime.ExecutionPolicy.RefusedSettings"/>). Any other setting whose value can't be used keeps its default, is logged as a warning, and the
+/// rest of the file applies.
+/// </para>
+/// <para>
+/// A component reads the file when it starts, and not again: a change takes effect the next time each component starts. Configuration sources that are
+/// loaded again (<see cref="IConfigurationRoot.Reload"/>) keep what was read then, whatever became of the file.
 /// </para>
 /// </remarks>
 public static class PlatformSettingsConfiguration
@@ -35,64 +44,96 @@ public static class PlatformSettingsConfiguration
     /// added, never set a setting only the platform sets (<see cref="SettingDescriptor.IsSettable"/>).
     /// </remarks>
     /// <param name="builder">The configuration.</param>
-    /// <param name="path">The path of the file (<see cref="Platform.IPlatformEnvironment.SettingsPath"/>).</param>
+    /// <param name="path">The path of the file (<see cref="Platform.IPlatformEnvironment.SettingsPath"/>). A relative path is resolved from the base path of
+    /// the configuration, which is the application's base folder unless it was set.</param>
     /// <param name="schema">The settings of the application.</param>
     public static IConfigurationBuilder AddPlatformSettings(this IConfigurationBuilder builder, string path, SettingsSchema schema)
+        => builder.AddPlatformSettingsFile(path, schema, new FileSystem(), Thread.Sleep,
+            Path.IsPathRooted(path) ? null : (builder.GetFileProvider() as PhysicalFileProvider)?.Root);
+
+    // the same, for a file system, and for what passes the time between two tries of a file that can't be read (PlatformSettingsFile.Read). A relative path
+    // is resolved from basePath, or from the application's base folder where there is none.
+    internal static IConfigurationBuilder AddPlatformSettingsFile(
+        this IConfigurationBuilder builder, string path, SettingsSchema schema, IFileSystem fileSystem, Action<TimeSpan> wait, string? basePath = null)
     {
-        var defaults = new JsonConfigurationSource
+        if (basePath is not null && !fileSystem.Path.IsPathRooted(path))
         {
-            Path = path,
-            Optional = true,
-            ReloadOnChange = false,
-            OnLoadException = context => context.Ignore = true,
-        };
-        defaults.ResolveFileProvider();
+            path = fileSystem.Path.Combine(basePath, path);
+        }
+
+        // read here, once: a configuration that loads its sources again has what the file said, or its refusal, when the component started.
+        IReadOnlyDictionary<string, string?> values = new Dictionary<string, string?>();
+        IReadOnlyList<ExecutionPolicyIssue> leftOut = [];
+        PlatformSettingsRefusal? refusal = null;
+        try
+        {
+            if (PlatformSettingsFile.Read(path, fileSystem, schema, wait) is { } file)
+            {
+                (values, leftOut) = (file.Values, file.LeftOut);
+            }
+        }
+        catch (InvalidDataException exception) when (PlatformSettingsRefusal.In(exception) is { } refused)
+        {
+            refusal = refused;
+        }
 
         // below the application's own appsettings.json, the first source a value of a setting is read from.
         var deployed = builder.Sources
             .Select((candidate, index) => (Source: candidate, Index: index))
             .FirstOrDefault(candidate => candidate.Source is JsonConfigurationSource { Path: { } json }
                 && json.StartsWith("appsettings", StringComparison.OrdinalIgnoreCase));
-        builder.Sources.Insert(deployed.Source is null ? 0 : deployed.Index, defaults);
-
-        var locked = new PlatformSettingsLockSource(schema)
-        {
-            Path = path,
-            Optional = true,
-            ReloadOnChange = false,
-            OnLoadException = context => context.Ignore = true,
-        };
-        locked.ResolveFileProvider();
-        builder.Add(locked);
-
+        builder.Sources.Insert(deployed.Source is null ? 0 : deployed.Index, new PlatformSettingsSource(values));
+        builder.Add(new PlatformSettingsLockSource(values, leftOut, refusal, schema));
         return builder;
     }
 
-    private sealed class PlatformSettingsLockSource(SettingsSchema schema) : JsonConfigurationSource
+    /// <summary>
+    /// Why the platform's settings file was refused when it was added to a configuration (<see cref="AddPlatformSettings"/>).
+    /// </summary>
+    /// <param name="configuration">The configuration, and not a section of it.</param>
+    /// <returns>The refusal; <see langword="null"/> when the file was read, is not there, or was not added.</returns>
+    public static PlatformSettingsRefusal? RefusalIn(IConfiguration configuration)
+        => (configuration as IConfigurationRoot)?.Providers.OfType<PlatformSettingsLockProvider>()
+            .Select(provider => provider.Refusal)
+            .FirstOrDefault(refusal => refusal is not null);
+
+    // the settings of the file that were left out when it was added to a configuration, each with what is wrong with it: for the component's log.
+    internal static IReadOnlyList<ExecutionPolicyIssue> LeftOutIn(IConfiguration configuration)
+        => [.. (configuration as IConfigurationRoot)?.Providers.OfType<PlatformSettingsLockProvider>().SelectMany(provider => provider.LeftOut) ?? []];
+
+    private sealed class PlatformSettingsSource(IReadOnlyDictionary<string, string?> values) : IConfigurationSource
     {
-        public override IConfigurationProvider Build(IConfigurationBuilder builder)
-        {
-            EnsureDefaults(builder);
-            return new PlatformSettingsLockProvider(this, schema);
-        }
+        public IConfigurationProvider Build(IConfigurationBuilder builder) => new PlatformSettingsProvider(values);
+    }
+
+    private sealed class PlatformSettingsProvider(IReadOnlyDictionary<string, string?> values) : ConfigurationProvider
+    {
+        public override void Load() => Data = new Dictionary<string, string?>(values, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private sealed class PlatformSettingsLockSource(
+        IReadOnlyDictionary<string, string?> values, IReadOnlyList<ExecutionPolicyIssue> leftOut, PlatformSettingsRefusal? refusal, SettingsSchema schema)
+        : IConfigurationSource
+    {
+        public IConfigurationProvider Build(IConfigurationBuilder builder) => new PlatformSettingsLockProvider(values, leftOut, refusal, schema);
     }
 
     // answers for every path of a setting only the platform sets, and for nothing else: the file's value, or else the setting's default. A configuration that
     // answers no value at all binds the setting to none, which is not its default.
-    private sealed class PlatformSettingsLockProvider(JsonConfigurationSource source, SettingsSchema schema) : JsonConfigurationProvider(source)
+    private sealed class PlatformSettingsLockProvider(
+        IReadOnlyDictionary<string, string?> values, IReadOnlyList<ExecutionPolicyIssue> leftOut, PlatformSettingsRefusal? refusal, SettingsSchema schema)
+        : ConfigurationProvider
     {
+        public PlatformSettingsRefusal? Refusal { get; } = refusal;
+
+        public IReadOnlyList<ExecutionPolicyIssue> LeftOut { get; } = leftOut;
+
         private readonly Dictionary<string, string?> _defaults = schema.Settings
             .Where(setting => setting.Reach == SettingReach.Platform)
             .ToDictionary(SettingsSchema.ConfigurationPathOf, setting => setting.Default, StringComparer.OrdinalIgnoreCase);
 
-        public override void Load(Stream stream)
-        {
-            base.Load(stream);
-            foreach (var key in Data.Keys.Where(key => !IsLocked(key)).ToList())
-            {
-                Data.Remove(key);
-            }
-        }
+        public override void Load()
+            => Data = values.Where(pair => IsLocked(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
 
         public override bool TryGet(string key, out string? value)
         {

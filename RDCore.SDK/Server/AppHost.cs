@@ -209,6 +209,18 @@ public abstract class AppHost<TApp>() : IDisposable
             LogIfEnabled(setting.Level, language);
         }
 
+        // and so is a settings file of the platform that was refused, in the log of a server: a client says it to its user itself.
+        if (!WritesToConsole && PlatformSettingsConfiguration.RefusalIn(builder.Configuration) is { } refusal)
+        {
+            LogIfEnabled(LogLevel.Error, $"❌ {refusal.Message}");
+        }
+
+        // and so are the settings of that file that can't be used, which keep their defaults.
+        foreach (var leftOut in PlatformSettingsConfiguration.LeftOutIn(builder.Configuration))
+        {
+            LogIfEnabled(LogLevel.Warning, $"⚠️ {leftOut}");
+        }
+
         await BeforeAppStartAsync(_host.Services);
         ShowSplash(_host.Services, args);
 
@@ -306,8 +318,8 @@ public abstract class AppHost<TApp>() : IDisposable
     /// </remarks>
     /// <param name="args">The process's command-line arguments.</param>
     /// <returns>
-    /// The exit code: the application's (<see cref="ExitCode"/>), at least 1 when it faulted, or -1 when it could not be configured or started. A cancellation
-    /// is its normal exit.
+    /// The exit code: the application's (<see cref="ExitCode"/>), at least 1 when it faulted, 2 when one of the application's own settings files,
+    /// or its user secrets, cannot be loaded, or -1 when it could not otherwise be configured or started. A cancellation is its normal exit.
     /// </returns>
     public async Task<int> RunAsync(string[] args)
     {
@@ -325,17 +337,12 @@ public abstract class AppHost<TApp>() : IDisposable
         // the platform root the command line names is this process's before anything reads one: the platform settings below are under it.
         SdkCommandLine.ApplyPlatformRoot(args);
 
-        // the builder reads appsettings.json, then the environment and the command line; what the user set goes between the first and the others. The
-        // deployed file is not added again: added after them, it would say what a Configuration__ environment variable is meant to override. The deployed
-        // file is the one in the application's own folder, wherever the process was started from: the generic host's default is the working directory.
-        // The platform's settings file goes below all of them, and above all of them for the settings only the platform sets.
+        // the builder has every layer of the configuration but the command line's and the workspace's, which are added below.
         HostApplicationBuilder? builder = null;
         System.Runtime.ExceptionServices.ExceptionDispatchInfo? unreadable = null;
         try
         {
-            builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
-            builder.Configuration.AddPlatformSettings(PlatformEnvironment.Default.SettingsPath, Settings);
-            builder.Configuration.AddUserSettings(UserSettingsStore.PathIn(PlatformEnvironment.Default), Settings);
+            builder = ApplicationSettingsConfiguration.CreateHostBuilder(Settings);
 
             // the language of the user interface comes first: everything the application writes is in it, the help a command line asks for included.
             _language = UserInterfaceLanguage.Apply(builder.Configuration);
@@ -384,6 +391,11 @@ public abstract class AppHost<TApp>() : IDisposable
         catch (OperationCanceledException)
         {
             // normal exit
+        }
+        catch (Exception exception) when (SettingsFileFailure.Is(exception))
+        {
+            await (WritesToConsole ? Console.Out : Console.Error).WriteLineAsync(exception.Message);
+            return SettingsFileFailure.ExitCode;
         }
         catch (Exception exception)
         {
@@ -466,6 +478,11 @@ public abstract class AppHost<TApp>() : IDisposable
         var config = configuration.GetSection("Configuration");
         services.Configure<SdkAppOptions>(config);
         services.Configure<SdkServerOptions>(config.GetSection("Server"));
+        // set after everything the configuration says, and no value of it: no layer gives it or takes it away.
+        if (PlatformSettingsConfiguration.RefusalIn(configuration) is { } refusal)
+        {
+            services.PostConfigure<SdkAppOptions>(options => options.Environment.ExecutionPolicy.RefusedSettings = refusal);
+        }
 
         // the settings that take effect while the component runs are set on the objects it reads its settings off: both of the platform's.
         services

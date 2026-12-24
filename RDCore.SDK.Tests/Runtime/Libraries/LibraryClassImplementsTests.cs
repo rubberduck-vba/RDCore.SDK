@@ -124,6 +124,35 @@ public sealed class LibraryClassImplementsTests
         Assert.AreEqual(1, x.ImplementedInterfaces.Count(implemented => implemented.Name == "IX"));
     }
 
+    // DAO's DBEngine and PrivDBEngine have one default interface: a variable of it holds an object of either. So does one of a default interface that the
+    // library lists as a class.
+    [TestMethod]
+    [DataRow("First", "IShared")]
+    [DataRow("Second", "IShared")]
+    [DataRow("Third", "Listed")]
+    public void AClass_IsOfItsDefaultInterface_WhateverElseHasTheName(string name, string defaultInterface)
+    {
+        var library = new LibraryDescription
+        {
+            Name = "L",
+            Classes =
+            [
+                new ClassDescription { Name = "First", DefaultInterface = "IShared" },
+                new ClassDescription { Name = "Second", DefaultInterface = "ishared", Implements = ["Listed"] },
+                new ClassDescription { Name = "Third", DefaultInterface = "Listed" },
+                new ClassDescription { Name = "Listed" },
+            ],
+        };
+
+        var symbols = new LibrarySymbolReader(Root, true).Read([library]);
+
+        var declared = ClassOf(symbols, "L", name);
+        // every class has the lifecycle interface ahead of those its library declares.
+        var declaredInterfaces = InterfacesOf(declared).Where(uri => uri != ClassLifecycleInterface.Interface.Uri.AbsoluteUri);
+        Assert.AreEqual(ClassOf(symbols, "L", defaultInterface).Uri.AbsoluteUri, declaredInterfaces.FirstOrDefault(), "the default interface is the first of them");
+        CollectionAssert.Contains(VBClassType.FromClassModule(declared).Supertypes.OfType<VBClassType>().Select(supertype => supertype.Name).ToArray(), defaultInterface);
+    }
+
     [TestMethod]
     public void TwoClassesThatNameEachOther_AreEachOneOfTheOthersInterfaces()
     {

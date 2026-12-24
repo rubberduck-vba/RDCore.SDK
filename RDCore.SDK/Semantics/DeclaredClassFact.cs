@@ -127,6 +127,7 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
                 TypeLibrary = element is VBClassType { Symbol: var typeModule } && typeModule.GetProperty(SymbolProperties.Library) is { Length: > 0 } library
                     ? library
                     : null,
+                IsLongPtr = DeclaredTypeKinds.IsLongPtr(type),
             }, type);
         }
     }
@@ -169,6 +170,12 @@ public sealed record class ClassMemberFact(
     /// <see langword="null"/> for a class of the workspace, and for any type that is not a class.
     /// </summary>
     public string? TypeLibrary { get; init; }
+
+    /// <summary>
+    /// Whether its declared type, or its elements' type for an array, is <c>LongPtr</c> (<see cref="DeclaredTypeKinds.IsLongPtr"/>);
+    /// <see langword="null"/> when not known, which is never "no".
+    /// </summary>
+    public bool? IsLongPtr { get; init; }
 
     /// <summary>
     /// Whether the JSON of an object of its class has it, as a host converts an object to JSON (<see cref="JsonSchemaSet"/>): it is a variable, or a

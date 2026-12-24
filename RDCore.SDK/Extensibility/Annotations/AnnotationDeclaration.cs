@@ -102,8 +102,8 @@ public sealed record class AnnotationDeclaration
 
     /// <summary>
     /// Reads an annotation of the code against the declaration: each argument passed to its parameter and read by the kind the parameter takes
-    /// (<see cref="AnnotationParameter.Takes"/>), and every argument that is missing, superfluous or of the wrong kind reported
-    /// (<see cref="BoundAnnotation.Mismatches"/>).
+    /// (<see cref="AnnotationParameter.Takes"/>), and every argument that is missing, superfluous or of the wrong kind reported, as is text left over after
+    /// the annotation (<see cref="BoundAnnotation.Mismatches"/>).
     /// </summary>
     /// <param name="annotation">An annotation the declaration declares (<see cref="Declares"/>), as the parser reads it.</param>
     /// <returns>The annotation and its arguments, as the declaration reads them.</returns>

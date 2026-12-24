@@ -103,6 +103,11 @@ public record class SdkFormattingOptions
     /// <summary><inheritdoc cref="CodeFormattingOptions.CompleteBlocks"/></summary>
     public bool CompleteBlocks { get; set; } = Defaults.CompleteBlocks;
 
+    /// <summary>
+    /// <inheritdoc cref="CodeFormattingOptions.SplitStrings"/>
+    /// </summary>
+    public bool SplitStrings { get; set; } = Defaults.SplitStrings;
+
     /// <summary><inheritdoc cref="CodeFormattingOptions.Snippets"/></summary>
     public bool Snippets { get; set; } = Defaults.Snippets;
 
@@ -143,6 +148,7 @@ public record class SdkFormattingOptions
         GroupRelatedProperties = GroupRelatedProperties,
         FormatOnType = FormatOnType,
         CompleteBlocks = CompleteBlocks,
+        SplitStrings = SplitStrings,
         Snippets = Snippets,
         SnippetDimPlacement = SnippetDimPlacement,
         PrettyList = PrettyList,

@@ -76,7 +76,8 @@ public sealed record class CompletionSite(CompletionSiteKind Kind, string Prefix
     /// <param name="text">The text of the line, up to the cursor.</param>
     public static CompletionSite Read(string text)
     {
-        if (IsInLiteralOrComment(text))
+        var line = LineScan.Of(text);
+        if (line.End is LinePlace.StringLiteral or LinePlace.Comment)
         {
             return new(CompletionSiteKind.None);
         }
@@ -92,9 +93,9 @@ public sealed record class CompletionSite(CompletionSiteKind Kind, string Prefix
             start--;
         }
 
-        if (OpeningBracketOf(text) is var bracket and >= 0)
+        if (line.End == LinePlace.BracketedName)
         {
-            start = bracket;
+            start = line.EndStart;
         }
 
         var prefix = text[start..];
@@ -195,54 +196,8 @@ public sealed record class CompletionSite(CompletionSiteKind Kind, string Prefix
         return written.Any(word => word.Equals("Then", StringComparison.OrdinalIgnoreCase));
     }
 
-    // the `[` of a name in brackets that is still being written at the end of the line (MS-VBAL §3.3.5.3 <foreign-name>), outside a string literal; -1 when
-    // every bracket is closed. What is between the brackets is the name, a space or a `"` included.
-    private static int OpeningBracketOf(string text)
-    {
-        var opening = -1;
-        var inString = false;
-        for (var index = 0; index < text.Length; index++)
-        {
-            switch (text[index])
-            {
-                case '"' when opening < 0:
-                    inString = !inString;
-                    break;
-                case '[' when !inString && opening < 0:
-                    opening = index;
-                    break;
-                case ']' when opening >= 0:
-                    opening = -1;
-                    break;
-            }
-        }
-
-        return opening;
-    }
-
     // a string literal that is not closed yet, or a comment, runs to the end of the line: nothing typed in either is a name.
-    internal static bool IsInLiteralOrComment(string text)
-    {
-        var inString = false;
-        for (var index = 0; index < text.Length; index++)
-        {
-            var character = text[index];
-            if (character == '"')
-            {
-                inString = !inString;
-            }
-            else if (!inString && character == '\'')
-            {
-                return true;
-            }
-            else if (!inString && IsRemAt(text, index))
-            {
-                return true;
-            }
-        }
-
-        return inString;
-    }
+    internal static bool IsInLiteralOrComment(string text) => LineScan.Of(text).End is LinePlace.StringLiteral or LinePlace.Comment;
 
     // `Rem` is a comment where a statement starts, and followed by a space or nothing: `Remark = 1` is an assignment.
     internal static bool IsRemAt(string text, int index)

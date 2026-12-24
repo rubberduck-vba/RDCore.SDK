@@ -101,8 +101,9 @@ public record class VBUserDefinedTypeValue : VBTypedValue
         : this(handle, block, block.Shape ?? throw new ArgumentException("the block holds the elements of an array.", nameof(block)),
             offset: 0, slot: 0, place: 0) { }
 
-    // a view of block at the offsets of a record of shape: the record itself, or a record it nests.
-    private VBUserDefinedTypeValue(IBindingHandle handle, ValueBlock block, RecordShape shape, int offset, int slot, int place)
+    // a view of block at the offsets of a record of shape: the record itself, or a record it nests. RecordElementValue, an element that is its own
+    // binding, is built by it too.
+    private protected VBUserDefinedTypeValue(IBindingHandle handle, ValueBlock block, RecordShape shape, int offset, int slot, int place)
         : base(shape.Type)
     {
         Handle = handle;
@@ -114,23 +115,28 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     // shape that each element of the array starts as, whose bytes are zero and known, as a record's are when it starts.
     internal static VBUserDefinedTypeValue ElementOf(ValueBlock block, RecordShape shape, int index, VBUserDefinedTypeValue? start)
     {
-        var element = new VBUserDefinedTypeValue(new ValueBindingHandle(new VBRuntimeReference(MemoryAddress.Zero)), block, shape, index * shape.ByteSize,
-            index * shape.SlotCount, index * shape.PlaceCount);
-        if (shape.SlotCount == 0)
+        var element = new VBUserDefinedTypeValue(new ValueBindingHandle(new VBRuntimeReference(MemoryAddress.Zero)), block, shape,
+            index * shape.ByteSize, index * shape.SlotCount, index * shape.PlaceCount);
+        element.StartAsElement(start);
+        return element;
+    }
+
+    // this view of an element of an array's block of records, each field as start holds it, or its type's default without one (ElementOf).
+    private protected void StartAsElement(VBUserDefinedTypeValue? start)
+    {
+        if (_shape.SlotCount == 0)
         {
-            return element;
+            return;
         }
 
         if (start is null)
         {
-            element.Start(defaults: null);
+            Start(defaults: null);
         }
         else
         {
-            CopyKnowledgeAndSlots(shape, block, element._slot, element._place, start._block, start._slot, start._place);
+            CopyKnowledgeAndSlots(_shape, _block, _slot, _place, start._block, start._slot, start._place);
         }
-
-        return element;
     }
 
     // the element at index of an array's block of records of source's shape, a copy of source as DataCopy makes one: the element of the array's copy.

@@ -108,6 +108,15 @@ public record class CompileErrorDto(RDCoreDiagnosticCode Code, SourceLocation Lo
 /// rather than a resizable one, declared with an empty list of them (<c>Dim a() As Row</c>) or by a <c>ReDim</c> (<strong>MS-VBAL §5.2.3.1.3</strong>);
 /// see <see cref="ExpressionFact.DeclaredType"/>. <see langword="false"/> when it is not an array (<see cref="IsArray"/>), and when it is a resizable one.
 /// </param>
+/// <param name="IsLongPtr">
+/// Whether its declared type, or its elements' type for an array, is <c>LongPtr</c> (<see cref="DeclaredTypeKinds.IsLongPtr"/>);
+/// <see langword="null"/> when not known, which is never "no".
+/// </param>
+/// <param name="LetValueIsLongPtr">
+/// Whether the declared type of the value parameter of the <c>Property Let</c>, or its elements' type for an array, is <c>LongPtr</c>
+/// (<see cref="DeclaredTypeKinds.IsLongPtr"/>; <see cref="ExpressionFact.LetValueType"/>); <see langword="null"/> when not known, which is never "no",
+/// and when it names no property with a <c>Property Let</c>.
+/// </param>
 public record class ExpressionFactDto(
     SyntaxNodeId Node,
     SourceLocation Location,
@@ -129,7 +138,9 @@ public record class ExpressionFactDto(
     SetCoercionFact? SetCoercion = null,
     string? StringForm = null,
     bool LetValueIsArray = false,
-    bool IsFixedSize = false)
+    bool IsFixedSize = false,
+    bool? IsLongPtr = null,
+    bool? LetValueIsLongPtr = null)
 {
     /// <summary>
     /// Describes a fact for the wire.
@@ -142,7 +153,8 @@ public record class ExpressionFactDto(
         return new(fact.Node, fact.Location, DeclaredTypeKinds.NameOf(fact.DeclaredType), fact.Classification, fact.Binding?.Uri, fact.Flags,
             fact.Error is null ? null : CompileErrorDto.From(fact.Error), fact.Creates, kind, isArray, fact.ConstantValue,
             fact.Accessors, DeclaredTypeKinds.NameOf(fact.LetValueType), fact.DefaultMember, fact.IsLetCoerced, letKind, fact.NativeCall,
-            fact.SetCoercion, fact.StringForm, letIsArray, DeclaredTypeKinds.IsFixedSize(fact.DeclaredType));
+            fact.SetCoercion, fact.StringForm, letIsArray, DeclaredTypeKinds.IsFixedSize(fact.DeclaredType),
+            DeclaredTypeKinds.IsLongPtr(fact.DeclaredType), DeclaredTypeKinds.IsLongPtr(fact.LetValueType));
     }
 }
 
@@ -186,6 +198,14 @@ public record class RuntimeErrorDto(int ErrorId, SourceLocation Location, string
 /// <param name="IsValueKnown">Whether the value that is converted is known, as opposed to a value its type merely allows.</param>
 /// <param name="Error">The run-time error the conversion raises, when it is guaranteed to.</param>
 /// <param name="Operand">The operand that is converted: its position in the operation that converts it.</param>
+/// <param name="SourceIsLongPtr">
+/// Whether the declared type of the value that is converted, or its elements' type for an array, is <c>LongPtr</c>
+/// (<see cref="DeclaredTypeKinds.IsLongPtr"/>); <see langword="null"/> when not known, which is never "no".
+/// </param>
+/// <param name="DestinationIsLongPtr">
+/// Whether the type it is converted to, or its elements' type for an array, is <c>LongPtr</c> (<see cref="DeclaredTypeKinds.IsLongPtr"/>);
+/// <see langword="null"/> when not known, which is never "no".
+/// </param>
 public record class ConversionFactDto(
     SyntaxNodeId Node,
     SourceLocation Location,
@@ -195,7 +215,9 @@ public record class ConversionFactDto(
     ConversionSemanticFlags Flags,
     bool IsValueKnown,
     RuntimeErrorDto? Error,
-    InputIndex Operand = default)
+    InputIndex Operand = default,
+    bool? SourceIsLongPtr = null,
+    bool? DestinationIsLongPtr = null)
 {
     /// <summary>
     /// Describes a conversion for the wire.
@@ -210,7 +232,9 @@ public record class ConversionFactDto(
         fact.Flags,
         fact.IsValueKnown,
         fact.Error is null ? null : RuntimeErrorDto.From(fact.Error),
-        fact.Operand);
+        fact.Operand,
+        DeclaredTypeKinds.IsLongPtr(fact.Source),
+        DeclaredTypeKinds.IsLongPtr(fact.Destination));
 }
 
 /// <summary>
@@ -249,6 +273,11 @@ public record class ConversionFactDto(
 /// The default members an argument list or a dictionary access given to an object goes through, in the order they are called
 /// (<see cref="MemberAccessFact.DefaultMembers"/>): <see langword="null"/> when the classes on the way are not all known, and for any other operation.
 /// </param>
+/// <param name="EffectiveTypeIsLongPtr">
+/// Whether <paramref name="EffectiveType"/>, or its elements' type for an array, is <c>LongPtr</c> (<see cref="DeclaredTypeKinds.IsLongPtr"/>).
+/// For a member access it is that of the member's declared type; the effective type of an operator is the type <c>LongPtr</c> is an alias of, so
+/// <see langword="false"/>. <see langword="null"/> when not known, which is never "no".
+/// </param>
 public record class OperatorFactDto(
     SyntaxNodeId Node,
     SourceLocation Location,
@@ -267,7 +296,8 @@ public record class OperatorFactDto(
     SourceLocation? OperatorLocation = null,
     StringOperandFact? StringOperand = null,
     ImmutableArray<LateBoundCandidate>? LateBoundCandidates = null,
-    ImmutableArray<DefaultMemberFact>? DefaultMembers = null)
+    ImmutableArray<DefaultMemberFact>? DefaultMembers = null,
+    bool? EffectiveTypeIsLongPtr = null)
 {
     /// <summary>
     /// Describes an operation for the wire.
@@ -291,7 +321,8 @@ public record class OperatorFactDto(
         OperatorLocation: fact.OperatorLocation,
         StringOperand: (fact as ComparisonOperatorFact)?.StringOperand,
         LateBoundCandidates: (fact as MemberAccessFact)?.LateBoundCandidates,
-        DefaultMembers: (fact as MemberAccessFact)?.DefaultMembers);
+        DefaultMembers: (fact as MemberAccessFact)?.DefaultMembers,
+        EffectiveTypeIsLongPtr: DeclaredTypeKinds.IsLongPtr(fact.EffectiveType));
 }
 
 /// <summary>
@@ -319,6 +350,14 @@ public record class OperatorFactDto(
 /// (<see cref="CaseClauseStatementFact.SpecifiedEffectiveType"/>); <see langword="null"/> when the table of <strong>MS-VBAL 5.6.9.5</strong> gives none,
 /// and for any other statement.
 /// </param>
+/// <param name="ComparedInIsLongPtr">
+/// Whether the type of <paramref name="ComparedIn"/>, or its elements' type for an array, is <c>LongPtr</c>
+/// (<see cref="DeclaredTypeKinds.IsLongPtr"/>); <see langword="null"/> when not known, which is never "no", and for any other statement.
+/// </param>
+/// <param name="SpecifiedEffectiveTypeIsLongPtr">
+/// Whether the type of <paramref name="SpecifiedEffectiveType"/> is <c>LongPtr</c> (<see cref="DeclaredTypeKinds.IsLongPtr"/>);
+/// <see langword="null"/> when not known, which is never "no", and for any other statement.
+/// </param>
 public record class StatementFactDto(
     SyntaxNodeId Node,
     SourceLocation Location,
@@ -328,7 +367,9 @@ public record class StatementFactDto(
     bool IsValueKnown = true,
     CaseClauseSemanticFlags? CaseClauseFlags = null,
     string? ComparedIn = null,
-    string? SpecifiedEffectiveType = null)
+    string? SpecifiedEffectiveType = null,
+    bool? ComparedInIsLongPtr = null,
+    bool? SpecifiedEffectiveTypeIsLongPtr = null)
 {
     /// <summary>
     /// Describes a statement for the wire.
@@ -348,7 +389,9 @@ public record class StatementFactDto(
         },
         (fact as CaseClauseStatementFact)?.Flags,
         (fact as CaseClauseStatementFact)?.ComparedIn?.Name,
-        (fact as CaseClauseStatementFact)?.SpecifiedEffectiveType?.Name);
+        (fact as CaseClauseStatementFact)?.SpecifiedEffectiveType?.Name,
+        DeclaredTypeKinds.IsLongPtr((fact as CaseClauseStatementFact)?.ComparedIn),
+        DeclaredTypeKinds.IsLongPtr((fact as CaseClauseStatementFact)?.SpecifiedEffectiveType));
 }
 
 /// <summary>
@@ -479,6 +522,14 @@ public record class ProcedureSemanticsDto(
 /// Whether it is declared as a fixed-size array, with bounds, rather than a resizable one (<see cref="DeclarationFact.IsFixedSize"/>,
 /// <strong>MS-VBAL §5.2.3.1.3</strong>); <see langword="false"/> when it is not an array.
 /// </param>
+/// <param name="DeclaredType">
+/// The name of its declared type, or of its elements' type for an array (<see cref="DeclarationFact.DeclaredType"/>); <see langword="null"/> when it
+/// has none, one that did not resolve, or the host does not say.
+/// </param>
+/// <param name="IsLongPtr">
+/// Whether its declared type, or its elements' type for an array, is <c>LongPtr</c> (<see cref="DeclarationFact.IsLongPtr"/>,
+/// <see cref="DeclaredTypeKinds.IsLongPtr"/>); <see langword="null"/> when not known, which is never "no".
+/// </param>
 public record class DeclarationFactDto(
     Uri Symbol, string Name, DeclarationKind Kind, AccessModifier Access, bool IsImplicit, SourceLocation Location, DeclarationReferences? References,
     DeclarationRole Role = DeclarationRole.None, LocalDeclarationKind? DeclaredBy = null, HiddenDeclaration? Hides = null,
@@ -486,7 +537,7 @@ public record class DeclarationFactDto(
     CompiledPlatforms? CompiledOn = null, ImmutableArray<CompiledPlatforms>? StatementsCompiledOn = null, DeclarationBindingDto? Binding = null,
     bool IsUsedByReferencingProjects = false, bool? IsReferredToByABoundMember = null, bool? IsWrittenByABoundMember = null,
     ImmutableArray<DeclaredClassFact>? DeclaredClasses = null, VariantSubtypes? AssignedSubtypes = null,
-    bool IsFixedSize = false);
+    bool IsFixedSize = false, string? DeclaredType = null, bool? IsLongPtr = null);
 
 /// <summary>
 /// A <see cref="DeclarationBinding"/>, as it travels: the member it binds is the declaration it is the binding of, and its role is the declaration's
@@ -549,6 +600,10 @@ public record class DeclarationBindingDto(
 /// Each <c>Declare</c> of a trusted library whose calls are made in the external host all the same, with the reason
 /// (<see cref="ModuleSemanticModel.TrustedDeclaresKeptExternal"/>); <see langword="null"/> when there is none, and when the host does not say.
 /// </param>
+/// <param name="Is64Bit">
+/// Whether the environment the module is analyzed for is a 64-bit one (<see cref="ModuleSemanticModel.Is64Bit"/>); <see langword="null"/> when the host
+/// does not say, which is never "32-bit".
+/// </param>
 public record class ModuleSemanticsDto(
     Uri Module,
     bool? OptionExplicit,
@@ -565,7 +620,8 @@ public record class ModuleSemanticsDto(
     bool Win64OnlySetOnWindows = false,
     ImmutableArray<ExpressionFactDto>? Expressions = null,
     ModuleDirectives? Directives = null,
-    ImmutableArray<TrustedDeclareFact>? TrustedDeclaresKeptExternal = null)
+    ImmutableArray<TrustedDeclareFact>? TrustedDeclaresKeptExternal = null,
+    bool? Is64Bit = null)
 {
     /// <summary>
     /// Describes a model for the wire.
@@ -600,7 +656,7 @@ public record class ModuleSemanticsDto(
                 : null,
             declaration.IsUsedByReferencingProjects, declaration.IsReferredToByABoundMember, declaration.IsWrittenByABoundMember,
             declaration.DeclaredClasses.IsDefaultOrEmpty ? null : declaration.DeclaredClasses, declaration.AssignedSubtypes,
-            declaration.IsFixedSize))],
+            declaration.IsFixedSize, declaration.DeclaredType, declaration.IsLongPtr))],
         model.Language,
         model.Class,
         model.Document,
@@ -611,7 +667,8 @@ public record class ModuleSemanticsDto(
         model.Win64OnlySetOnWindows,
         model.Expressions.IsEmpty ? null : ImmutableArray.CreateRange(model.Expressions.Values.Select(ExpressionFactDto.From)),
         model.Directives,
-        model.TrustedDeclaresKeptExternal.IsDefaultOrEmpty ? null : model.TrustedDeclaresKeptExternal);
+        model.TrustedDeclaresKeptExternal.IsDefaultOrEmpty ? null : model.TrustedDeclaresKeptExternal,
+        model.Is64Bit);
 
     private static CompileErrorDto ErrorOf(VBCompileErrorInfo error) => CompileErrorDto.From(error);
 }

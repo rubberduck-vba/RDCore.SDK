@@ -310,4 +310,76 @@ public sealed class ModuleBlocksWorkTests
 
         CollectionAssert.AreEqual(new[] { "6:0-6:0 '            '", "7:0-7:0 '        Next\r\n'" }, Shown(edits));
     }
+
+    // the edits of a line break in P1, whose lines are given: the caret is on the second, at the character given.
+    private static async Task<string[]> EditsInP1Async(string[] lines, int caret, CodeFormattingOptions options)
+    {
+        var text = Before + $"Public Sub P1()\r\n{string.Join("\r\n", lines)}\r\nEnd Sub";
+        return Shown(await ModuleBlocks.OnLineBreakAsync(Parse(text), text, new SourcePosition(5, caret), options, (written, _) => Task.FromResult(Parse(written))));
+    }
+
+    [TestMethod]
+    public async Task ALineBreakAfterAnOpenString_ClosesIt_AndFormatsTheLine()
+        => CollectionAssert.AreEqual(new[] { "4:0-4:0 '    '", "4:8-4:8 '\"'", "5:0-5:0 '    '" }, await EditsInP1Async(["x = \"abc", ""], 0, Options));
+
+    // the quote is the last character of the edit that ends at the caret, and an edit after it is where the text without the quote has it.
+    [TestMethod]
+    public async Task ALineBreakInAString_SplitsIt_AndIndentsTheNewLineAsAContinuation()
+    {
+        CollectionAssert.AreEqual(new[] { "4:12-4:12 '\" & _'", "5:0-5:4 '        \"'" }, await EditsInP1Async(["    x = \"abc", "    def\""], 4, Options));
+        CollectionAssert.AreEqual(new[] { "4:12-4:12 '\" & _'", "5:0-5:0 '        \"'" }, await EditsInP1Async(["    x = \"abc", "def\""], 0, Options));
+    }
+
+    // the quote after the caret opens the second literal: it is written again with the indentation, so that the caret can be put in the literal.
+    [TestMethod]
+    public async Task ALineBreakInADoubledQuote_SplitsTheStringAfterIt()
+        => CollectionAssert.AreEqual(new[] { "4:11-4:11 '\"\" & _'", "5:0-5:1 '        \"'" }, await EditsInP1Async(["    x = \"a\"", "\"b\""], 0, Options));
+
+    // the first line's indentation is longer than the whole line the break ends.
+    [TestMethod]
+    public async Task ALineBreakInAString_IndentsTheLinesOfItsStatementAboveIt()
+    {
+        var text = Before + "Public Sub P1()\r\n                x = y & _\r\n\"b\r\nc\"\r\nEnd Sub";
+
+        var edits = await ModuleBlocks.OnLineBreakAsync(Parse(text), text, 6, Options, (written, _) => Task.FromResult(Parse(written)));
+
+        CollectionAssert.AreEqual(new[] { "4:0-4:16 '    '", "5:0-5:0 '        '", "5:2-5:2 '\" & _'", "6:0-6:0 '        \"'" }, Shown(edits));
+    }
+
+    // the comment goes to column 50, 37 blanks after the 12 characters of the new line: the edit is where the text without the added quote has the gap.
+    [TestMethod]
+    public async Task ALineBreakInAString_AlignsTheCommentAfterIt()
+        => CollectionAssert.AreEqual(new[] { "4:11-4:11 '\" & _'", "5:0-5:0 '        \"'", $"5:3-5:4 '{new string(' ', 37)}'" },
+            await EditsInP1Async(["    x = \"ab", "cd\" ' note"], 0, Options));
+
+    [TestMethod]
+    public async Task ALineBreakInAString_InAProcedureInAnIfDirective_IndentsItAsTheBranchIs()
+    {
+        var text = Before + "#If VBA7 Then\r\nPublic Sub P1()\r\n    x = \"ab\r\ncd\"\r\nEnd Sub\r\n#End If";
+
+        var edits = await ModuleBlocks.OnLineBreakAsync(Parse(text), text, 6, Options, (written, _) => Task.FromResult(Parse(written)));
+
+        CollectionAssert.AreEqual(new[] { "5:0-5:4 '        '", "5:11-5:11 '\" & _'", "6:0-6:0 '            \"'" }, Shown(edits));
+    }
+
+    [TestMethod]
+    public async Task WithFormatOnTypeOff_ALineBreakBringsNoEdit()
+    {
+        var off = Options with { FormatOnType = false };
+
+        Assert.IsEmpty(await EditsInP1Async(["x = \"abc", ""], 0, off));
+        Assert.IsEmpty(await EditsInP1Async(["    If x Then", ""], 0, off));
+    }
+
+    [TestMethod]
+    public async Task WithSplitStringsOff_ALineBreakInAString_SplitsNothing()
+    {
+        var edits = await EditsInP1Async(["    x = \"abc", "def\""], 0, Options with { SplitStrings = false });
+
+        Assert.IsFalse(edits.Any(edit => edit.Contains('&') || edit.Contains('"')), string.Join("\n", edits));
+    }
+
+    [TestMethod]
+    public async Task WithCompleteBlocksOff_ALineBreakAfterAnOpener_IndentsItsBody_AndClosesNoBlock()
+        => CollectionAssert.AreEqual(new[] { "4:0-4:0 '    '", "5:0-5:0 '        '" }, await EditsInP1Async(["If x Then", ""], 0, Options with { CompleteBlocks = false }));
 }

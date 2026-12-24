@@ -32,6 +32,25 @@ public static class DeclaredTypeKinds
     };
 
     /// <summary>
+    /// Whether a declared type, or the type of an array's elements, is declared <c>LongPtr</c> (<strong>MS-VBAL §2.2</strong>): an alias of
+    /// <c>LongLong</c> in a 64-bit environment and of <c>Long</c> in a 32-bit one.
+    /// </summary>
+    /// <remarks>
+    /// The <c>IsLongPtr</c> members of the facts are this answer. <see cref="VBType.IsLongPtr"/> says how <c>LongPtr</c> compares with the type it stands
+    /// for, and <see cref="ModuleSemanticModel.Is64Bit"/> which of the two that is.
+    /// </remarks>
+    /// <param name="type">The declared type of a declaration or of an expression.</param>
+    /// <returns>
+    /// <see langword="true"/> for <c>LongPtr</c>; <see langword="false"/> for any other type that resolved, among them an <c>Enum</c> or a class of a
+    /// project that is named <c>LongPtr</c>; <see langword="null"/>, which means not known and never "no", for no type, a type that did not resolve, and
+    /// a type no value has (<see cref="Of"/>).
+    /// </returns>
+    public static bool? IsLongPtr(VBType? type)
+        => type is VBArrayType array ? IsLongPtr(array.ItemType)
+            : Of(type).Kind is null ? null
+            : type!.IsLongPtr;
+
+    /// <summary>
     /// Whether a declared type is a fixed-size array, declared with bounds, as opposed to a resizable one, declared with an empty list of them
     /// (<strong>MS-VBAL §5.2.3.1.3</strong>).
     /// </summary>

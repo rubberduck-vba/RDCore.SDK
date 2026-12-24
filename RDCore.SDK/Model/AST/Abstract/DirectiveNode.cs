@@ -1,5 +1,6 @@
 ﻿using RDCore.SDK.Model.Source;
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Model.AST.Abstract;
 
@@ -11,7 +12,21 @@ namespace RDCore.SDK.Model.AST.Abstract;
 /// <param name="SourceLocation">The document location (<c>Uri</c>+<c>Range</c>) of the bound expression.</param>
 /// <param name="Children">The child nodes of the directive.</param>
 public abstract record class DirectiveNode(SyntaxNodeId Identity, SourceLocation SourceLocation, ImmutableArray<SyntaxNode> Children) 
-    : SyntaxNode(Identity, SourceLocation, Children);
+    : SyntaxNode(Identity, SourceLocation, Children)
+{
+    /// <summary>
+    /// Whether the module directive is written in a branch of an <c>#If</c> block that is not live, and so is not part of the module
+    /// (<strong>MS-VBAL §3.4</strong>).
+    /// </summary>
+    /// <remarks>
+    /// The parser never sets it: whoever chooses a module's parse does, once it knows the dead branches
+    /// (<see cref="Declarations.ModuleNodeExtensions.WithExcludedDirectives"/>). Only a directive that is a direct child of its module is ever marked.
+    /// The readers of <c>Option</c> and <c>Def&lt;Type&gt;</c> directives and of the interfaces that <c>Implements</c> directives name skip a marked
+    /// one; the readers of <c>Attribute</c> directives do not.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsExcluded { get; init; }
+}
 
 /// <summary>
 /// A <em>syntax node</em> representing a <em>line label directive</em>, which is procedure metadata that defines a named symbol for various jump targets.

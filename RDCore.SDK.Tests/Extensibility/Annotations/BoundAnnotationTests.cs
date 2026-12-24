@@ -191,9 +191,101 @@ public sealed class BoundAnnotationTests
         Assert.IsTrue(bound.Mismatches.All(mismatch => mismatch.Parameter is null));
         Assert.IsNull(bound.Arguments[1].Parameter);
         Assert.ThrowsExactly<InvalidOperationException>(() => bound.Arguments[1].Text);
-        Assert.IsTrue(bound.IsValid, "the rest of the comment is ignored");
+        Assert.IsTrue(bound.IsValid, "a superfluous argument is ignored");
         Assert.IsEmpty(bound.Errors);
         Assert.AreEqual(string.Empty, bound.ArgumentOf("Policy")!.Text, "'@Authorize(\"\", \"Admins\") is '@Authorize(\"\")");
+    }
+
+    // the text after the arguments, as the parser says where it is.
+    private static readonly SourceRange After = new(3, 60, 3, 71);
+
+    private static AnnotationLeftover Text(bool apostrophe = false) => new(After) { StartsWithApostrophe = apostrophe };
+
+    // RDWeb's '@AllowAnonymous: no parameter.
+    private static readonly AnnotationDeclaration AllowAnonymous = Declared("AllowAnonymous");
+
+    [TestMethod]
+    [DataRow(0, false, false, DisplayName = "'@Annotation for the add-in")]
+    [DataRow(1, false, false, DisplayName = "'@Annotation \"a\" and more")]
+    [DataRow(2, false, false, DisplayName = "'@Annotation \"a\", \"a\" and more")]
+    [DataRow(1, true, false, DisplayName = "'@Annotation(\"a\") and more")]
+    [DataRow(1, false, true, DisplayName = "'@Annotation \"a\" ' and more: an apostrophe starts no comment")]
+    [DataRow(0, false, true, DisplayName = "'@Annotation ' and more")]
+    public void TextLeftOverAfterTheArguments_IsAnError_WhereItIsWritten(int arguments, bool parentheses, bool apostrophe)
+    {
+        var declared = Declared("Annotation", Optional("Values", AnnotationArgumentKind.Text) with { Repeats = true });
+        var annotation = Annotation("Annotation", [.. Enumerable.Repeat(Str("a"), arguments)]) with
+        {
+            HasParentheses = parentheses,
+            Leftover = Text(apostrophe),
+        };
+
+        var bound = declared.Bind(annotation);
+
+        Assert.IsFalse(bound.IsValid);
+        Assert.AreEqual(new AnnotationArgumentMismatch(AnnotationArgumentMismatchKind.LeftoverText, null, null, After), bound.Errors.Single());
+        CollectionAssert.AreEqual(bound.Errors, bound.Mismatches);
+        Assert.HasCount(arguments, bound.Arguments, "the arguments are still what is written");
+        Assert.ThrowsExactly<InvalidOperationException>(() => bound.ArgumentsOf("Values"));
+    }
+
+    [TestMethod]
+    [DataRow(1, false, DisplayName = "'@AllowAnonymous temporary")]
+    [DataRow(2, false, DisplayName = "'@AllowAnonymous temporary, x")]
+    [DataRow(1, true, DisplayName = "'@AllowAnonymous temporary sign-in page: one error, where the text starts")]
+    public void AnArgumentWithoutParentheses_OfAnAnnotationWithNoParameter_IsTextLeftOver(int arguments, bool more)
+    {
+        var annotation = Annotation("AllowAnonymous", [.. Enumerable.Repeat(Name("temporary"), arguments)]) with { Leftover = more ? Text() : null };
+
+        var bound = AllowAnonymous.Bind(annotation);
+
+        Assert.IsFalse(bound.IsValid);
+        var range = new SourceRange(RangeOf(0).Start, RangeOf(arguments - 1).End);
+        Assert.AreEqual(new AnnotationArgumentMismatch(AnnotationArgumentMismatchKind.LeftoverText, null, null, range), bound.Mismatches.Single());
+    }
+
+    [TestMethod]
+    public void AnArgumentInParentheses_OfAnAnnotationWithNoParameter_IsSuperfluous_AndIgnored()
+    {
+        var bound = AllowAnonymous.Bind(Annotation("AllowAnonymous", Str("x")) with { HasParentheses = true });
+
+        Assert.IsTrue(bound.IsValid);
+        var mismatch = bound.Mismatches.Single();
+        Assert.AreEqual(AnnotationArgumentMismatchKind.Superfluous, mismatch.Kind);
+        Assert.AreSame(bound.Arguments[0], mismatch.Argument);
+    }
+
+    [TestMethod]
+    [DataRow(0, DisplayName = "'@AllowAnonymous ' temporary")]
+    [DataRow(1, DisplayName = "'@AllowAnonymous(\"x\") temporary")]
+    public void TextLeftOver_AfterAnAnnotationWithNoParameter_IsAnError_WhereItIsWritten(int arguments)
+    {
+        var annotation = Annotation("AllowAnonymous", [.. Enumerable.Repeat(Str("x"), arguments)]) with
+        {
+            HasParentheses = arguments > 0,
+            Leftover = Text(),
+        };
+
+        var bound = AllowAnonymous.Bind(annotation);
+
+        Assert.IsFalse(bound.IsValid);
+        Assert.AreEqual(new AnnotationArgumentMismatch(AnnotationArgumentMismatchKind.LeftoverText, null, null, After), bound.Errors.Single());
+        Assert.AreEqual(arguments, bound.Mismatches.Count(mismatch => mismatch.Kind is AnnotationArgumentMismatchKind.Superfluous),
+            "an argument in parentheses is still listed");
+    }
+
+    [TestMethod]
+    public void AnAnnotationWithNoParameter_WrittenAlone_IsValid()
+        => Assert.IsEmpty(AllowAnonymous.Bind(Annotation("AllowAnonymous")).Mismatches);
+
+    [TestMethod]
+    public void TextLeftOver_ComesAfterTheArgumentsWritten_AndBeforeTheOnesThatAreNot()
+    {
+        var bound = MemberAttribute.Bind(Annotation("MemberAttribute", Lit(new VBIntegerValue(42))) with { Leftover = Text() });
+
+        CollectionAssert.AreEqual(
+            new[] { AnnotationArgumentMismatchKind.WrongKind, AnnotationArgumentMismatchKind.LeftoverText, AnnotationArgumentMismatchKind.Missing },
+            bound.Errors.Select(error => error.Kind).ToArray());
     }
 
     // an argument left out before a written one, as the parser reads it: '@Service , "T".
@@ -303,6 +395,62 @@ public sealed class BoundAnnotationTests
         Assert.IsTrue(argument.MatchesKind);
         Assert.ThrowsExactly<InvalidOperationException>(() => argument.Value);
         Assert.ThrowsExactly<InvalidOperationException>(() => argument.ErrorNumber);
+    }
+
+    [TestMethod]
+    [DataRow("-4")]
+    [DataRow("\"a\"")]
+    [DataRow("True")]
+    [DataRow("#2026-01-01#")]
+    [DataRow("Nothing")]
+    [DataRow("2 * 3")]
+    [DataRow("\"a\" & \"b\"")]
+    [DataRow("(1)")]
+    [DataRow("MY_CONSTANT")]
+    public void AnExpressionArgument_IsAnyConstantExpression_ReadByNoAccessor(string written)
+    {
+        Func<SourceLocation, ExpressionNode> argument = written switch
+        {
+            "-4" => Lit(new VBIntegerValue(-4)),
+            "\"a\"" => Str("a"),
+            "True" => Lit(VBBooleanValue.True),
+            "#2026-01-01#" => Lit(new VBDateValue(46023d)),
+            "Nothing" => Lit(VBObjectValue.Nothing),
+            "2 * 3" => Binary(Tokens.MultiplicationOp, Lit(new VBIntegerValue(2)), Lit(new VBIntegerValue(3))),
+            "\"a\" & \"b\"" => Binary(Tokens.ConcatOp, Str("a"), Str("b")),
+            "(1)" => Unary(OperatorSymbolNames.UnaryLetCoerceOp, Lit(new VBIntegerValue(1))),
+            _ => Name(written),
+        };
+
+        var bound = Declared("TestCase", Required("Value", AnnotationArgumentKind.Expression)).Bind(Annotation("TestCase", argument));
+
+        Assert.IsTrue(bound.IsValid);
+        var read = bound.ArgumentOf("Value")!;
+        Assert.ThrowsExactly<InvalidOperationException>(() => read.Text);
+        Assert.ThrowsExactly<InvalidOperationException>(() => read.Value);
+        Assert.ThrowsExactly<InvalidOperationException>(() => read.ErrorNumber);
+    }
+
+    [TestMethod]
+    [DataRow("a member access")]
+    [DataRow("a sum with a member access")]
+    [DataRow("a sum that starts with a member access")]
+    [DataRow("a member access in parentheses")]
+    [DataRow("a literal the parser could not read")]
+    public void AnExpressionArgument_ThatIsNotAConstantExpression_IsOfTheWrongKind(string written)
+    {
+        var argument = written switch
+        {
+            "a member access" => Member("Foo", "Bar"),
+            "a sum with a member access" => Binary(Tokens.AdditionOp, Lit(new VBIntegerValue(1)), Member("Foo", "Bar")),
+            "a sum that starts with a member access" => Binary(Tokens.AdditionOp, Member("Foo", "Bar"), Lit(new VBIntegerValue(1))),
+            "a member access in parentheses" => Unary(OperatorSymbolNames.UnaryLetCoerceOp, Member("Foo", "Bar")),
+            _ => Lit(VBUnknownValue.DefaultValue),
+        };
+
+        var bound = Declared("TestCase", Required("Value", AnnotationArgumentKind.Expression)).Bind(Annotation("TestCase", argument));
+
+        Assert.AreEqual(AnnotationArgumentMismatchKind.WrongKind, bound.Errors.Single().Kind);
     }
 
     [TestMethod]

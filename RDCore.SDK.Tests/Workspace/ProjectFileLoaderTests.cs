@@ -49,10 +49,31 @@ public sealed class ProjectFileLoaderTests
         Assert.AreEqual("1", loaded.ProjectInfo.PrecompilerConstants["RDDEBUG"]);
     }
 
+    // the rule by itself: a name of another script is one, what is no identifier is not, and a folder with no name (a drive's root) gives the default name.
+    [TestMethod]
+    [DataRow("日本", "日本", DisplayName = "letters of another script")]
+    [DataRow("_Fleet", RDCoreProject.DefaultName, DisplayName = "an underscore first")]
+    [DataRow("Fleet$", RDCoreProject.DefaultName, DisplayName = "a type-declaration character")]
+    [DataRow("", RDCoreProject.DefaultName, DisplayName = "no name")]
+    [DataRow(null, RDCoreProject.DefaultName, DisplayName = "null")]
+    public void ProjectNameOf_IsTheFolderNameWhenItIsAnIdentifier(string? folder, string expected)
+        => Assert.AreEqual(expected, ProjectFileLoader.ProjectNameOf(folder));
+
+    [TestMethod]
+    [DataRow(255, true, DisplayName = "255 characters")]
+    [DataRow(256, false, DisplayName = "256 characters")]
+    public void ProjectNameOf_IsNoLongerThan255Characters(int length, bool kept)
+    {
+        var folder = new string('a', length);
+
+        Assert.AreEqual(kept ? folder : RDCoreProject.DefaultName, ProjectFileLoader.ProjectNameOf(folder));
+    }
+
     // a project file that names no project is the project of its folder's name, as a project the folder makes up is, and of VBAProject when that is no
     // identifier; the file is not changed for it.
     [TestMethod]
     [DataRow("Fleet", "Fleet", DisplayName = "a folder whose name is an identifier")]
+    [DataRow("Données", "Données", DisplayName = "a folder whose name has an accented letter")]
     [DataRow("rdcore-loader-ws", RDCoreProject.DefaultName, DisplayName = "a folder whose name is no identifier")]
     public async Task LoadAsync_AProjectFileThatNamesNoProject_IsNamedAsTheFolderWouldNameIt(string folder, string expected)
     {
@@ -265,8 +286,45 @@ public sealed class ProjectFileLoaderTests
         CollectionAssert.AreEqual(new[] { "a" }, project.ProjectInfo.Folders);
     }
 
+    private static string Designed(string rootClass, string name) => $"VERSION 5.00\r\nBegin {rootClass} {name} \r\nEnd\r\n{Named(name)}";
+
+    // as the VBE adds the reference when a UserForm is inserted; a Visual Basic 6 form has no use of it.
+    [TestMethod]
+    [DataRow("{C62A69F0-16DC-11CE-9E98-00AA00574A4F}", "MSForms", DisplayName = "UserForms")]
+    [DataRow("VB.Form", "", DisplayName = "Visual Basic 6 forms")]
+    public async Task LoadOrSynthesizeAsync_AFolderWithUserForms_ReferencesMSFormsOnce(string rootClass, string expected)
+    {
+        var fs = FolderWith(("Main.bas", Named("Main")), ("Fleet.frm", Designed(rootClass, "Fleet")), ("Views/Grid.frm", Designed(rootClass, "Grid")));
+
+        var project = await Loader(fs).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        Assert.HasCount(3, project.ProjectInfo.Modules);
+        Assert.AreEqual(expected, string.Join(", ", project.ProjectInfo.References.Select(reference => reference.Name)));
+    }
+
+    // two names that differ by an accented letter are two modules, in the environment's code page as in UTF-8: read as UTF-8, the bytes of both letters in
+    // the code page would be one replacement character.
+    [TestMethod]
+    [DataRow(1252, 1252, DisplayName = "in the environment's code page")]
+    [DataRow(65001, 1252, DisplayName = "UTF-8, with no byte order mark")]
+    public async Task LoadOrSynthesizeAsync_AModulesName_IsReadInTheEncodingOfItsFile(int written, int ansiCodePage)
+    {
+        var encoding = written == 65001 ? new System.Text.UTF8Encoding(false) : System.Text.CodePagesEncodingProvider.Instance.GetEncoding(written)!;
+        var fs = new MockFileSystem();
+        fs.AddFile(Path.Combine(Root, "A.bas"), new MockFileData(encoding.GetBytes(Named("Modèle"))));
+        fs.AddFile(Path.Combine(Root, "B.bas"), new MockFileData(encoding.GetBytes(Named("Modéle"))));
+        fs.AddFile(Path.Combine(Root, "C.bas"), new MockFileData(encoding.GetBytes(Named("MODÈLE"))));
+
+        var project = await new ProjectFileLoader(fs, new CompositeLibrarySource(), ansiCodePage).LoadOrSynthesizeAsync(Root, SupportedLanguages.RDVBA);
+
+        CollectionAssert.AreEqual(new[] { "A.bas", "B.bas" }, project.ProjectInfo.Modules.Select(module => module.RelativeUri).ToArray(),
+            "C.bas declares the name of A.bas");
+    }
+
     [TestMethod]
     [DataRow("Battleship", "Battleship", DisplayName = "an identifier")]
+    [DataRow("Données", "Données", DisplayName = "an accented letter")]
+    [DataRow("Input", "Input", DisplayName = "a keyword")]
     [DataRow("my project", "VBAProject", DisplayName = "a space")]
     [DataRow("2048", "VBAProject", DisplayName = "a digit first")]
     [DataRow("vba", "VBAProject", DisplayName = "the standard library's name")]

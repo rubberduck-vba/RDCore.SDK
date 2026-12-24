@@ -157,7 +157,8 @@ public static class SymbolProperties
     /// A metadata flag that is used for controlling the member behavior.
     /// </summary>
     /// <remarks>
-    /// Provided via <c>VB_UserMemId</c> attributes; unique for each member of a given module, with value 0 denoting the default member.
+    /// Provided via <c>VB_UserMemId</c> attributes, and <c>VB_VarUserMemId</c> for a variable; unique for each member of a given module, with value 0
+    /// denoting the default member.
     /// </remarks>
     public static readonly SymbolProperty<int> UserMemId = new(nameof(UserMemId));
     /// <summary>

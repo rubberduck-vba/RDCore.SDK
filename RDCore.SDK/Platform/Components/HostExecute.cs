@@ -46,11 +46,6 @@ public record class HostExecuteParams : IRequest, IRequest<ExecuteResult>
     public bool Debug { get; init; }
 
     /// <summary>
-    /// Whether the entry point is a statement typed at a prompt. See <see cref="SessionExecuteParams.Immediate"/>.
-    /// </summary>
-    public bool Immediate { get; init; }
-
-    /// <summary>
     /// Whether the lines the program prints are said as they are printed (<see cref="HostOutputNotification"/>) instead of with the answer, for the whole of the run:
     /// the requests that resume the program too. Only a program run under a debugger streams.
     /// </summary>

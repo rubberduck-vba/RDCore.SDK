@@ -65,6 +65,11 @@ public static class IVBInferableTypeExtensions
     /// <summary>
     /// A set of candidates with a candidate added.
     /// </summary>
+    /// <remarks>
+    /// Equal candidates are one candidate. Of <c>LongPtr</c> and the type it is an alias of (<strong>MS-VBAL §2.2</strong>), or of two arrays of them, the one
+    /// candidate is the <c>LongPtr</c>, whichever the code gives first: a declaration <c>As LongPtr</c> holds the values of both in the environment the code
+    /// is read for, and a pointer in an environment of the other width, where a <c>LongLong</c> is not valid and a <c>Long</c> is too narrow.
+    /// </remarks>
     /// <param name="candidates">The candidates.</param>
     /// <param name="vbType">The candidate to add.</param>
     /// <returns>
@@ -74,7 +79,15 @@ public static class IVBInferableTypeExtensions
     /// </returns>
     public static ImmutableHashSet<VBType> MergeCandidate(this ImmutableHashSet<VBType> candidates, VBType vbType) => vbType switch
     {
-        IVBInferableType { CandidateTypes.Count: > 0 } inferable => candidates.Union(inferable.CandidateTypes),
-        _ => candidates.Add(vbType),
+        IVBInferableType { CandidateTypes.Count: > 0 } inferable => inferable.CandidateTypes.Aggregate(candidates, WithCandidate),
+        _ => WithCandidate(candidates, vbType),
     };
+
+    // a set keeps the first of two equal types: a LongPtr takes the place of the type it is equal to, so that the order they are seen in does not matter.
+    private static ImmutableHashSet<VBType> WithCandidate(ImmutableHashSet<VBType> candidates, VBType candidate)
+        => NamesLongPtr(candidate) && candidates.TryGetValue(candidate, out var held) && !NamesLongPtr(held)
+            ? candidates.Remove(held).Add(candidate)
+            : candidates.Add(candidate);
+
+    private static bool NamesLongPtr(VBType type) => type is VBArrayType array ? NamesLongPtr(array.ItemType) : type.IsLongPtr;
 }

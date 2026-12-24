@@ -76,6 +76,19 @@ public sealed class AsClausesTests
     public void AVariableLengthString_IsWrittenByItsName()
         => Assert.AreEqual(" As String", AsClauses.Of(Field("Name", VBStringType.TypeInfo)));
 
+    // MS-VBAL §2.2: an alias is written by its own name, in either bitness, alone and as an array's element type.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ALongPtr_IsWrittenByItsName(bool is64Bit)
+    {
+        var type = IntrinsicVBTypes.LongPtrOf(is64Bit);
+
+        Assert.AreEqual(" As LongPtr", AsClauses.Of(Field("Handle", type)));
+        Assert.AreEqual("() As LongPtr", AsClauses.Of(Field("Handles", new VBResizableArrayType(type))));
+        Assert.AreEqual(" As LongPtr()", AsClauses.OfResult(new VBResizableArrayType(type)));
+    }
+
     // the detail of a completion item is its declaration's text: a field `Codes(1 To 3) As String * 4` is offered after `grid.` as it is written.
     [TestMethod]
     public void ACompletionItem_IsDetailedByItsNameAndItsTypeAsTheDeclarationWritesThem()

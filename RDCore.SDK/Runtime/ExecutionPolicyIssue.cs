@@ -27,10 +27,14 @@ internal enum ExecutionPolicyIssueKind
 
     // a trusted library whose rule makes none of its calls (Block or Halt): the grant is kept, and never used.
     TrustNeverUsed,
+
+    // a setting of the platform's settings file, of the policy or not, that can't be used and restricts nothing: it is left out, and its default applies.
+    LeftOut,
 }
 
 /// <summary>
-/// A rule of the execution policy's settings that is wrong, and what is done with it: what a component logs as a warning where it reads the settings.
+/// A rule of the execution policy's settings that is wrong, or a setting of the platform's settings file that can't be used, and what is done with it: what
+/// a component logs as a warning where it reads the settings.
 /// </summary>
 public sealed class ExecutionPolicyIssue
 {
@@ -47,6 +51,13 @@ public sealed class ExecutionPolicyIssue
         List = list;
     }
 
+    // a setting of the file that is left out, by its path, with what is wrong with it: a text that names the file and the setting.
+    internal static ExecutionPolicyIssue OfSetting(string setting, string wrong)
+        => new(string.Empty, setting, ExecutionPolicyIssueKind.LeftOut) { Text = string.Format(Exceptions.SettingsFile_LeftOut, wrong) };
+
+    // for LeftOut: the whole line.
+    private string? Text { get; init; }
+
     // the category's name as the settings write it (LibraryImports, FileIO).
     internal string Category { get; }
 
@@ -55,7 +66,8 @@ public sealed class ExecutionPolicyIssue
 
     internal ExecutionPolicyIssueKind Kind { get; }
 
-    // for LessStrict: the rule, with what it leaves out taken from the rule it is under, and the rule it is under.
+    // for LessStrict, and for a rule's BadKey and NoTargets: the rule, with what it leaves out taken from the rule it is under, and the rule it is under.
+    // Rule is null for one that sets nothing.
     internal ExecutionRule? Rule { get; }
 
     internal ExecutionRule? Parent { get; }
@@ -70,10 +82,16 @@ public sealed class ExecutionPolicyIssue
     internal string? List { get; }
 
     /// <summary>
-    /// The issue as one line of a log, in English: the warning a component logs, and a built program writes to its error output.
+    /// The issue as one line of a log: the warning a component logs, and a built program writes to its error output. It is in English for a rule, and in the
+    /// language the user interface had when the file was read for a setting that can't be used.
     /// </summary>
     public override string ToString()
     {
+        if (Text is { } text)
+        {
+            return text;
+        }
+
         var parent = ParentKey is null ? Category : $"'{ParentKey}' of {Category}";
         return (Kind, List) switch
         {
@@ -84,7 +102,7 @@ public sealed class ExecutionPolicyIssue
             (ExecutionPolicyIssueKind.TrustNeverUsed, _)
                 => $"execution policy: the library '{Key}' is trusted, but the rule of {Category} for it makes none of its calls: the trust is never used",
             (ExecutionPolicyIssueKind.LessStrict, _)
-                => $"execution policy: the rule '{Key}' of {Category} ({Text(Rule)}) is less strict than {parent} ({Text(Parent)}): "
+                => $"execution policy: the rule '{Key}' of {Category} ({Said(Rule)}) is less strict than {parent} ({Said(Parent)}): "
                 + $"it is ignored, and {parent} applies",
             (ExecutionPolicyIssueKind.BadKey, _) => $"execution policy: the rule '{Key}' of {Category} names no library or member: it is ignored",
             (ExecutionPolicyIssueKind.NoTargets, _)
@@ -97,6 +115,6 @@ public sealed class ExecutionPolicyIssue
             _ => $"execution policy: the rule '{Key}' of {Category} has rules of its own, which are ignored: rules go one level under a category",
         };
 
-        static string Text(ExecutionRule? rule) => rule is { } known ? $"{known.Mode}, audit {known.Audit}" : "none";
+        static string Said(ExecutionRule? rule) => rule is { } known ? $"{known.Mode}, audit {known.Audit}" : "none";
     }
 }
