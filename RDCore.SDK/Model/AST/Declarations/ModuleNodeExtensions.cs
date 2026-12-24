@@ -1,6 +1,7 @@
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Directives;
 using RDCore.SDK.Model.AST.Expressions;
+using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Types;
@@ -48,6 +49,35 @@ public static class ModuleNodeExtensions
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The object expression of the innermost <c>With</c> block whose body holds <paramref name="range"/> (<strong>MS-VBAL §5.4.2.21</strong>): what a
+    /// member access written there with nothing before its <c>.</c> or <c>!</c> is made on. <see langword="null"/> when no <c>With</c> block's body holds it.
+    /// </summary>
+    /// <param name="module">The module.</param>
+    /// <param name="range">Where the place is. Only positions are compared, not documents: in a tree that holds the nodes of several files, a block of
+    /// another file at the same positions is taken for one that holds the place.</param>
+    /// <returns>The <see cref="WithStatementNode.WithExpression"/> of the block, as written. An expression that itself starts with a <c>.</c> is a member
+    /// of the object this method gives for that expression's own range.</returns>
+    /// <remarks>
+    /// <para>
+    /// The body of a block starts where its object expression ends, so the object expression is not in it: in <c>With .Child</c>, written in the body of
+    /// another block, <c>.Child</c> is a member of the object of that other block. The object expression of an outermost block is in no body.
+    /// </para>
+    /// <para>
+    /// Blocks written in the body of another statement, such as an <c>If</c>, a loop or a <c>Case</c>, are searched. Each call walks the whole tree of the
+    /// module once.
+    /// </para>
+    /// </remarks>
+    public static ExpressionNode? WithExpressionAround(this ModuleNode module, SourceRange range)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+
+        // the blocks that hold the range are nested in each other, and the walk reaches an outer one first.
+        return module.Descendants().OfType<WithStatementNode>().LastOrDefault(with
+            => with.WithExpression.SourceLocation.Range.End <= range.Start
+                && range.End <= with.SourceLocation.Range.End)?.WithExpression;
     }
 
     /// <summary>
