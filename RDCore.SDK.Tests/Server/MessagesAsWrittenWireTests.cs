@@ -210,6 +210,61 @@ public sealed class MessagesAsWrittenWireTests
         Assert.AreEqual("test/early", (string?)last["method"], last.ToString());
     }
 
+    // the client's loop is over once it has completed its reader, which disposes the stream.
+    [TestMethod]
+    public async Task AnInputThatEndsInsideAMessage_EndsTheLoopThatReadsIt()
+    {
+        using var timeout = new CancellationTokenSource(SafetyCap);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        PipeWriter? toClient = null;
+        var (server, client) = await ConnectAsync(
+            (options, input) => options.WithInputAsWritten(input.Reader.AsStream()),
+            (options, input) =>
+            {
+                toClient = input.Writer;
+                options.WithInputAsWritten(new NotedDisposal(input.Reader.AsStream(), ended));
+            },
+            timeout.Token);
+        using var _ = server;
+        using var __ = client;
+
+        await toClient!.WriteAsync(Encoding.ASCII.GetBytes("Content-Length: 80\r\n\r\n{\"jsonrpc\":"), timeout.Token);
+        await toClient.CompleteAsync();
+
+        await ended.Task.WaitAsync(timeout.Token);
+    }
+
+    // a stream that says when it is disposed.
+    private sealed class NotedDisposal(Stream inner, TaskCompletionSource disposed) : Stream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => inner.ReadAsync(buffer, cancellationToken);
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => inner.ReadAsync(buffer, offset, count, cancellationToken);
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+                disposed.TrySetResult();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+
     private static async Task SendAsync(PipeWriter writer, string body, CancellationToken token)
     {
         var bytes = Encoding.UTF8.GetBytes(body);
