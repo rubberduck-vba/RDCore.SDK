@@ -57,6 +57,7 @@ public sealed class MessagesAsWrittenWireTests
     [DataRow("2026-01-31T00:00:00Z")]
     [DataRow("2026-01-31T12:34:56+02:00")]
     [DataRow("2026-01-31T12:34:56.120")]
+    [DataRow("/Date(1700000000000)/")]
     public async Task AStringThatLooksLikeADate_ReachesEveryKindOfHandlerAsWritten_OnBothSides(string text)
     {
         using var timeout = new CancellationTokenSource(SafetyCap);
