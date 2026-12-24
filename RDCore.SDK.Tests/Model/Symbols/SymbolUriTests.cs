@@ -1,4 +1,11 @@
+using RDCore.SDK.Model;
+using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
+using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Model.Types;
+using RDCore.SDK.Model.Types.Complex;
+using RDCore.SDK.Semantics;
 
 namespace RDCore.Tests.Model.Symbols;
 
@@ -234,6 +241,39 @@ public sealed class SymbolUriTests
         StringAssert.Contains(Assert.Throws<ArgumentException>(() => SymbolUri.ProjectRootOf(relative)).Message, "Module1#Modèle");
         Assert.Throws<ArgumentException>(() => SymbolUri.SameRoot(relative, Root));
     }
+
+    private static IEnumerable<object[]> AddressesAndTheirAccessors()
+    {
+        var module = SymbolUri.Module(Root, "Box");
+        var range = new SourceRange(1, 0, 1, 1);
+        var let = new VBPropertyLetMemberSymbol(Root, module, "Item", ScopeKind.Instance, SymbolKindExt.Property, VBVoidType.TypeInfo, range, range,
+            AccessModifier.Public);
+        var set = new VBPropertySetMemberSymbol(Root, module, "Item", ScopeKind.Instance, SymbolKindExt.Property, VBVoidType.TypeInfo, range, range,
+            AccessModifier.Public);
+        var get = new VBPropertyGetMemberSymbol(Root, module, ScopeKind.Instance, "Item", range, range, AccessModifier.Public);
+        var enumeration = new VBEnumMemberSymbol(Root, module, "Let", ScopeKind.Module, SymbolKindExt.Enum, VBUnknownType.TypeInfo, range, range,
+            AccessModifier.Public);
+
+        yield return ["a Property Let", let.Uri, PropertyAccessors.Let];
+        yield return ["a Property Set", set.Uri, PropertyAccessors.Set];
+        yield return ["a Property Let of a foreign name with brackets", SymbolUri.Member(module, "a[b]c]Let"), PropertyAccessors.Let];
+        yield return ["a Property Get, its bare name", get.Uri, PropertyAccessors.None];
+        yield return ["a member named Let", SymbolUri.Member(module, "Let"), PropertyAccessors.None];
+        yield return ["a member named Set", SymbolUri.Member(module, "Set"), PropertyAccessors.None];
+        yield return ["a foreign name with brackets", SymbolUri.Member(module, "x[y]Let"), PropertyAccessors.None];
+        yield return ["an Enum named Let", enumeration.Uri, PropertyAccessors.None];
+        yield return ["a parameter of a Property Let", SymbolUri.Member(let.Uri, "value"), PropertyAccessors.None];
+        yield return ["a parameter of a Property Set", SymbolUri.Member(set.Uri, "value"), PropertyAccessors.None];
+        yield return ["a suffix in another letter case", SymbolUri.Member(module, "Item]let"), PropertyAccessors.None];
+        yield return ["the default instance of a class", SymbolUri.DefaultInstance(module), PropertyAccessors.None];
+        yield return ["a module", module, PropertyAccessors.None];
+        yield return ["the root of a project", Root, PropertyAccessors.None];
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(AddressesAndTheirAccessors))]
+    public void TheAccessorOfAnAddress_IsALetOrASet_OrNoneThatItTells(string what, Uri address, PropertyAccessors accessor)
+        => Assert.AreEqual(accessor, SymbolUri.AccessorOf(address), what);
 
     [TestMethod]
     public void TheDefaultInstanceOfAReferencedProjectsClass_IsAMemberOfItsModule_NamedAfterTheClass()

@@ -1,5 +1,6 @@
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using RDCore.SDK.Platform.Components;
+using RDCore.SDK.Semantics;
 using RDCore.SDK.Workspace;
 
 namespace RDCore.SDK.Model.Symbols;
@@ -257,8 +258,11 @@ public static class SymbolUri
     internal const string EventSuffix = "Event";
     internal const string InstanceSuffix = "Instance";
 
-    // a name of a path, without the suffix after it: what follows the first ']' that closes no '['.
-    private static string WithoutSuffix(string name)
+    // a name of a path, without the suffix after it.
+    private static string WithoutSuffix(string name) => SuffixDelimiterAt(name) is var at and >= 0 ? name[..at] : name;
+
+    // where the suffix of a name of a path begins: the first ']' that closes no '['; -1 when the name has none.
+    private static int SuffixDelimiterAt(string name)
     {
         var open = 0;
         for (var at = 0; at < name.Length; at++)
@@ -269,14 +273,14 @@ public static class SymbolUri
                     open++;
                     break;
                 case SuffixDelimiter when open == 0:
-                    return name[..at];
+                    return at;
                 case SuffixDelimiter:
                     open--;
                     break;
             }
         }
 
-        return name;
+        return -1;
     }
 
     /// <summary>
@@ -294,6 +298,37 @@ public static class SymbolUri
     {
         var path = PathOf(symbol);
         return WithoutSuffix(path[(path.LastIndexOf('.') + 1)..]);
+    }
+
+    /// <summary>
+    /// Which accessor of a property an address is of, as far as the address tells: <see cref="PropertyAccessors.Let"/> for a <c>Property Let</c>
+    /// (<c>Item]Let</c>), <see cref="PropertyAccessors.Set"/> for a <c>Property Set</c> (<c>Item]Set</c>), and <see cref="PropertyAccessors.None"/> for
+    /// any other address.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <see cref="PropertyAccessors.None"/> does not mean that the symbol is not a property: a <c>Property Get</c> has its bare name, as a method and a
+    /// variable do, so its address does not tell it from them.
+    /// </para>
+    /// <para>
+    /// Only the symbol's own name counts: what an accessor declares (<c>Item]Let.value</c>, a parameter) is not the accessor. The suffix is read in the
+    /// letter case an address is written with.
+    /// </para>
+    /// </remarks>
+    /// <param name="symbol">The address of a symbol, or the root of a project or a library.</param>
+    /// <returns>The accessor, or <see cref="PropertyAccessors.None"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="symbol"/> is a relative URI.</exception>
+    public static PropertyAccessors AccessorOf(Uri symbol)
+    {
+        var path = PathOf(symbol);
+        var name = path[(path.LastIndexOf('.') + 1)..];
+        var at = SuffixDelimiterAt(name);
+        return (at < 0 ? null : name[(at + 1)..]) switch
+        {
+            LetSuffix => PropertyAccessors.Let,
+            SetSuffix => PropertyAccessors.Set,
+            _ => PropertyAccessors.None,
+        };
     }
 
     /// <summary>

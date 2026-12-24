@@ -139,6 +139,18 @@ public sealed class ModuleNodeExtensionsTests
         Assert.IsNull(module.GetMemberUserMemId("Total"));
     }
 
+    [TestMethod]
+    [DataRow("b", "%", "String", "String", DisplayName = "an As clause, before a type-declaration character and a directive")]
+    [DataRow("b", "%", null, "Integer", DisplayName = "a type-declaration character, before a directive")]
+    [DataRow("b", null, null, "Date", DisplayName = "the directive that covers the name")]
+    [DataRow("x", null, null, null, DisplayName = "none, for a name no directive covers")]
+    public void TheWrittenType_IsTheClauses_ThenTheCharacters_ThenTheDirectives(string name, string? hint, string? clause, string? expected)
+    {
+        var module = ModuleOf(new TypeDefDirectiveNode(Id(), At(0), Tokens.DefDate, [new DefTypePrefixMapping('B')]));
+
+        Assert.AreEqual(expected, module.GetWrittenTypeName(name, hint, clause is null ? null : new AsTypeExpressionNode(Id(), At(1), clause)));
+    }
+
     // a module with one module-level attribute, or with none when the value is null; a member-qualified one of the same name is always there and never counts.
     private static ModuleNode ModuleWithAttribute(string name, string? value)
     {

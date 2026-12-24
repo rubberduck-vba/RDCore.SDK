@@ -399,6 +399,35 @@ public static class ModuleNodeExtensions
     }
 
     /// <summary>
+    /// The name of the type a declaration of the module is written with: the one its <c>As</c> clause names, else that of its type-declaration character
+    /// (<strong>MS-VBAL §3.3.5.3</strong>), else that of the <c>Def&lt;Type&gt;</c> directive that covers its name (<strong>MS-VBAL §5.2.2</strong>).
+    /// </summary>
+    /// <remarks>
+    /// It is for code that has a parse and no resolved symbols. Where a symbol is at hand, its resolved type is the declared type.
+    /// <para>
+    /// The name of a clause is as it is written, without its qualifier (<see cref="AsTypeExpressionNode.QualifierName"/>): <c>String</c> for
+    /// <c>As VBA.String</c>. An array gives the type of its elements, and a fixed-length string gives <c>String</c>.
+    /// </para>
+    /// <para>
+    /// A name used without a declaration has the same implicit type as one declared without a clause: it is asked for with the type-declaration character of
+    /// its use. It does not answer for a constant declared without a type, which has the type of its value whatever the directives say
+    /// (<strong>MS-VBAL §5.2.3.2</strong>).
+    /// </para>
+    /// </remarks>
+    /// <param name="module">The module the name is written in.</param>
+    /// <param name="name">The declared name, without its type-declaration character.</param>
+    /// <param name="typeHint">The type-declaration character the name is written with, or <see langword="null"/> when it is written with none.</param>
+    /// <param name="clause">The <c>As</c> clause of the declaration, or <see langword="null"/> when it has none.</param>
+    /// <returns>
+    /// The name of the type; <see langword="null"/> when nothing in the module says one, which makes a <c>Variant</c> of a variable, a parameter or a
+    /// function's result (<strong>MS-VBAL §5.2.3.1.5</strong>).
+    /// </returns>
+    public static string? GetWrittenTypeName(this ModuleNode module, string name, string? typeHint, AsTypeExpressionNode? clause = null)
+        => clause?.TypeName
+            ?? (typeHint is not null && IntrinsicVBTypes.TryResolveTypeHint(typeHint, out var hinted) ? hinted.Name : null)
+            ?? TypeDefDirectiveNode.Covering(module.Children.OfType<TypeDefDirectiveNode>(), name)?.TypeName;
+
+    /// <summary>
     /// The interface names named by this module's own <c>Implements</c> directives
     /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written: unresolved, in source order. The name is a
     /// <c>defined-type-expression</c>, so a qualified one (<c>Implements Lib.IFoo</c>) keeps its qualifier and yields <c>Lib.IFoo</c>:

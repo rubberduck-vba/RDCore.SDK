@@ -49,10 +49,31 @@ public sealed class ProjectFileLoaderTests
         Assert.AreEqual("1", loaded.ProjectInfo.PrecompilerConstants["RDDEBUG"]);
     }
 
+    // the rule by itself: a name of another script is one, what is no identifier is not, and a folder with no name (a drive's root) gives the default name.
+    [TestMethod]
+    [DataRow("日本", "日本", DisplayName = "letters of another script")]
+    [DataRow("_Fleet", RDCoreProject.DefaultName, DisplayName = "an underscore first")]
+    [DataRow("Fleet$", RDCoreProject.DefaultName, DisplayName = "a type-declaration character")]
+    [DataRow("", RDCoreProject.DefaultName, DisplayName = "no name")]
+    [DataRow(null, RDCoreProject.DefaultName, DisplayName = "null")]
+    public void ProjectNameOf_IsTheFolderNameWhenItIsAnIdentifier(string? folder, string expected)
+        => Assert.AreEqual(expected, ProjectFileLoader.ProjectNameOf(folder));
+
+    [TestMethod]
+    [DataRow(255, true, DisplayName = "255 characters")]
+    [DataRow(256, false, DisplayName = "256 characters")]
+    public void ProjectNameOf_IsNoLongerThan255Characters(int length, bool kept)
+    {
+        var folder = new string('a', length);
+
+        Assert.AreEqual(kept ? folder : RDCoreProject.DefaultName, ProjectFileLoader.ProjectNameOf(folder));
+    }
+
     // a project file that names no project is the project of its folder's name, as a project the folder makes up is, and of VBAProject when that is no
     // identifier; the file is not changed for it.
     [TestMethod]
     [DataRow("Fleet", "Fleet", DisplayName = "a folder whose name is an identifier")]
+    [DataRow("Données", "Données", DisplayName = "a folder whose name has an accented letter")]
     [DataRow("rdcore-loader-ws", RDCoreProject.DefaultName, DisplayName = "a folder whose name is no identifier")]
     public async Task LoadAsync_AProjectFileThatNamesNoProject_IsNamedAsTheFolderWouldNameIt(string folder, string expected)
     {
@@ -302,6 +323,8 @@ public sealed class ProjectFileLoaderTests
 
     [TestMethod]
     [DataRow("Battleship", "Battleship", DisplayName = "an identifier")]
+    [DataRow("Données", "Données", DisplayName = "an accented letter")]
+    [DataRow("Input", "Input", DisplayName = "a keyword")]
     [DataRow("my project", "VBAProject", DisplayName = "a space")]
     [DataRow("2048", "VBAProject", DisplayName = "a digit first")]
     [DataRow("vba", "VBAProject", DisplayName = "the standard library's name")]

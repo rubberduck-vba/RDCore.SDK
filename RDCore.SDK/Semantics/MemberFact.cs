@@ -7,7 +7,8 @@ namespace RDCore.SDK.Semantics;
 public enum PropertyAccessors
 {
     /// <summary>
-    /// No accessor: what is described is not a property.
+    /// No accessor: what is described is not a property. From <see cref="Model.Symbols.SymbolUri.AccessorOf"/>, the address is not that of a
+    /// <c>Property Let</c> or a <c>Property Set</c>.
     /// </summary>
     None = 0,
 
