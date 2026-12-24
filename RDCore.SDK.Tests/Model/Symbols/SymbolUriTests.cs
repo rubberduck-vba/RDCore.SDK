@@ -275,6 +275,31 @@ public sealed class SymbolUriTests
     public void TheAccessorOfAnAddress_IsALetOrASet_OrNoneThatItTells(string what, Uri address, PropertyAccessors accessor)
         => Assert.AreEqual(accessor, SymbolUri.AccessorOf(address), what);
 
+    // MS-VBAL §3.3.5.3: a foreign name may have brackets of its own, and a dot in them separates no names.
+    [TestMethod]
+    public void ANameWithADotInItsOwnBrackets_IsReadWhole()
+    {
+        var module = SymbolUri.Module(Root, "Module1");
+        var member = SymbolUri.Member(module, "a[.]b");
+        var child = SymbolUri.Member(member, "value");
+
+        Assert.AreEqual("a[.]b", SymbolUri.NameOf(member));
+        Assert.AreEqual("value", SymbolUri.NameOf(child));
+        Assert.AreEqual("Module1.a[.]b.value", SymbolUri.QualifiedNameOf(child));
+        Assert.AreEqual(PropertyAccessors.Let, SymbolUri.AccessorOf(SymbolUri.Member(module, "a[.]b]Let")));
+    }
+
+    [TestMethod]
+    [DataRow("Item]Let", "Module1.Item.value", DisplayName = "a Property Let")]
+    [DataRow("a[.]b]Let", "Module1.a[.]b.value", DisplayName = "a Property Let named with a dot in brackets")]
+    public void AMemberUnderASuffix_IsReadAfterTheDot(string accessor, string qualifiedName)
+    {
+        var value = SymbolUri.Member(SymbolUri.Member(SymbolUri.Module(Root, "Module1"), accessor), "value");
+
+        Assert.AreEqual("value", SymbolUri.NameOf(value));
+        Assert.AreEqual(qualifiedName, SymbolUri.QualifiedNameOf(value));
+    }
+
     [TestMethod]
     public void TheDefaultInstanceOfAReferencedProjectsClass_IsAMemberOfItsModule_NamedAfterTheClass()
     {
