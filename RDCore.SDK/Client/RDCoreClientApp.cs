@@ -252,6 +252,7 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
     /// </remarks>
     /// <param name="fileSystem">The file system the workspace is on: the host's <see cref="IFileSystem"/>, or the machine's.</param>
     /// <returns>The workspace; <see langword="null"/> when the folder is opened on its own.</returns>
+    /// <exception cref="ProjectFileRefusedException">The <c>.rdworkspace</c> is a link to another machine: the folder is not opened as if it had none.</exception>
     protected virtual WorkspaceFolderList? ReadWorkspaceFolders(IFileSystem fileSystem)
     {
         if (PlatformComponent is not CoreServerComponent.ClientApp)
@@ -264,7 +265,7 @@ public abstract class RDCoreClientApp : IRDCoreClientApp
         {
             return folder is null ? null : WorkspaceFolderList.Read(fileSystem, folder);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is (IOException or UnauthorizedAccessException) and not ProjectFileRefusedException)
         {
             LogIfEnabled(LogLevel.Warning, $"The workspace file of '{folder}' could not be read; the folder is opened on its own: {exception.Message}");
             return null;

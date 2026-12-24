@@ -63,7 +63,9 @@ public sealed record class SettingDescriptor
     /// <summary>When a change of it takes effect (<see cref="SettingAttribute"/>).</summary>
     public SettingReach Reach { get; init; }
 
-    /// <summary>Whether it decides what a program may do to the machine it runs on (<see cref="TrustSensitiveSettingAttribute"/>).</summary>
+    /// <summary>
+    /// Whether it decides what a program may do to the machine it runs on, or where the platform reads files from (<see cref="TrustSensitiveSettingAttribute"/>).
+    /// </summary>
     public bool IsTrustSensitive { get; init; }
 
     /// <summary>What it does, in the language of the user interface; <see langword="null"/> when nothing describes it.</summary>

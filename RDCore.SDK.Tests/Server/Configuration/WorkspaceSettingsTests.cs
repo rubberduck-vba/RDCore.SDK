@@ -247,6 +247,18 @@ public sealed class WorkspaceSettingsStoreTests
         Assert.IsEmpty(Sut.Values(Folder));
     }
 
+    // the folder its user opens by default may come from anywhere: its file does not have another one opened.
+    [TestMethod]
+    [DataRow("WorkspaceUri")]
+    [DataRow("DefaultLocation")]
+    public void WhichWorkspaceIsOpened_IsNotAWorkspacesToSay(string setting)
+    {
+        _fileSystem.AddFile(FilePath, new MockFileData(
+            $$"""{ "Configuration": { "Workspace": { "{{setting}}": "//host.example/share", "FileLevelStatements": true } } }"""));
+
+        CollectionAssert.AreEqual(new[] { "Workspace:FileLevelStatements" }, Sut.Values(Folder).Keys.ToArray());
+    }
+
     [TestMethod]
     public void WhileAComponentRuns_ThePlaceOfAWorkspacesSettings_IsAboveWhatItsClientSays()
     {

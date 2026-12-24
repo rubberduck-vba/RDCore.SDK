@@ -17,7 +17,9 @@ public interface IProjectFileWriter
     /// </summary>
     /// <param name="project">The project to write; its <see cref="ProjectFile.Uri"/> is the workspace root.</param>
     /// <param name="token">A token that cancels the write.</param>
-    /// <exception cref="IOException">The file could not be written.</exception>
+    /// <exception cref="IOException">
+    /// The file could not be written, or is a link to another machine (<see cref="ProjectFileRefusedException"/>).
+    /// </exception>
     Task SaveAsync(ProjectFile project, CancellationToken token = default);
 }
 
@@ -31,6 +33,7 @@ public sealed class ProjectFileWriter(IFileSystem fileSystem) : IProjectFileWrit
     {
         ArgumentNullException.ThrowIfNull(project);
 
+        ProjectFilePaths.ThrowIfRefused(fileSystem, project.Uri, ProjectFile.FileName);
         var path = fileSystem.Path.Combine(project.Uri, ProjectFile.FileName);
         await using var stream = fileSystem.File.Open(path, FileMode.Create, FileAccess.Write, FileShare.None);
         // a project file is stamped with the version of the format it is written in.

@@ -13,7 +13,10 @@ public interface IWorkspaceFileLoader
     /// </summary>
     /// <param name="workspaceRoot">The absolute path of the folder.</param>
     /// <param name="workspaceFilePath">The path of the <c>.rdworkspace</c>, whether or not there is one.</param>
-    /// <returns><see langword="true"/> when a file is at <paramref name="workspaceFilePath"/>.</returns>
+    /// <returns>
+    /// <see langword="true"/> when a file is at <paramref name="workspaceFilePath"/>, one that is refused included
+    /// (<see cref="ProjectFilePaths.ThrowIfRefused"/>): loading it says why.
+    /// </returns>
     bool TryLocate(string workspaceRoot, out string workspaceFilePath);
 
     /// <summary>
@@ -22,6 +25,7 @@ public interface IWorkspaceFileLoader
     /// <param name="workspaceRoot">The absolute path of the folder.</param>
     /// <param name="token">A token that cancels the read.</param>
     /// <returns>The workspace; <see langword="null"/> when the folder has no <c>.rdworkspace</c>, or one that is not JSON or not a JSON object.</returns>
+    /// <exception cref="ProjectFileRefusedException">The <c>.rdworkspace</c> is a link to another machine.</exception>
     Task<WorkspaceFile?> LoadAsync(string workspaceRoot, CancellationToken token = default);
 
     /// <summary>
@@ -31,7 +35,9 @@ public interface IWorkspaceFileLoader
     /// <param name="workspaceRoot">The absolute path of the workspace root.</param>
     /// <param name="workspace">The workspace to write.</param>
     /// <param name="token">A token that cancels the write.</param>
-    /// <exception cref="IOException">The file could not be written.</exception>
+    /// <exception cref="IOException">
+    /// The file could not be written, or is a link to another machine (<see cref="ProjectFileRefusedException"/>).
+    /// </exception>
     Task SaveAsync(string workspaceRoot, WorkspaceFile workspace, CancellationToken token = default);
 }
 
@@ -45,7 +51,7 @@ public sealed class WorkspaceFileLoader(IFileSystem fileSystem) : IWorkspaceFile
     public bool TryLocate(string workspaceRoot, out string workspaceFilePath)
     {
         workspaceFilePath = fileSystem.Path.Combine(workspaceRoot, WorkspaceFile.FileName);
-        return fileSystem.File.Exists(workspaceFilePath);
+        return ProjectFilePaths.LeavesTheMachine(fileSystem, workspaceRoot, WorkspaceFile.FileName) || fileSystem.File.Exists(workspaceFilePath);
     }
 
     /// <inheritdoc/>
@@ -56,6 +62,7 @@ public sealed class WorkspaceFileLoader(IFileSystem fileSystem) : IWorkspaceFile
             return null;
         }
 
+        ProjectFilePaths.ThrowIfRefused(fileSystem, workspaceRoot, WorkspaceFile.FileName);
         await using var stream = fileSystem.File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
@@ -72,6 +79,7 @@ public sealed class WorkspaceFileLoader(IFileSystem fileSystem) : IWorkspaceFile
     {
         ArgumentNullException.ThrowIfNull(workspace);
 
+        ProjectFilePaths.ThrowIfRefused(fileSystem, workspaceRoot, WorkspaceFile.FileName);
         var path = fileSystem.Path.Combine(workspaceRoot, WorkspaceFile.FileName);
         await using var stream = fileSystem.File.Open(path, FileMode.Create, FileAccess.Write, FileShare.None);
         await JsonSerializer.SerializeAsync(stream, workspace, SerializerOptions, token);

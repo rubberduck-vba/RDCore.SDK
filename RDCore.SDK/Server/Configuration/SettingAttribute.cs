@@ -52,8 +52,8 @@ public sealed class SettingAttribute(SettingReach reach) : Attribute
 }
 
 /// <summary>
-/// Says that a property of a settings type decides what a program may do to the machine it runs on - call native code, automate another application
-/// (<see cref="SettingsSchema"/>): a client changes it only for its user, and says what changing it means before it does.
+/// Says that a property of a settings type decides what a program may do to the machine it runs on (call native code, automate another application), or where
+/// the platform reads files from (<see cref="SettingsSchema"/>): a client changes it only for its user, and says what changing it means before it does.
 /// </summary>
 /// <remarks>
 /// What a property says of a section, it says of every setting in it.

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
+using RDCore.SDK.Workspace;
 using System.Globalization;
 using System.IO.Abstractions;
 
@@ -13,7 +14,7 @@ namespace RDCore.SDK.Server.Configuration;
 /// <para>
 /// A workspace sets only what <see cref="CanSet"/> says it can: no setting of the deployment (<see cref="SettingReach.Deployment"/>) or of the platform
 /// (<see cref="SettingReach.Platform"/>), and none that decides
-/// what a program may do to the machine it runs on (<see cref="SettingDescriptor.IsTrustSensitive"/>). A workspace can come from anywhere, a cloned
+/// what a program may do to the machine it runs on, or where the platform reads files from (<see cref="SettingDescriptor.IsTrustSensitive"/>). A workspace can come from anywhere, a cloned
 /// repository included, and it grants itself no rights. Nothing else of the file is read: not a setting the schema does not have, not a value the setting
 /// cannot be, and not the program's own settings (<c>ProgramSettings</c>), which are kept in the same file.
 /// </para>
@@ -57,8 +58,16 @@ public sealed class WorkspaceSettingsStore(IFileSystem fileSystem, SettingsSchem
     /// <summary>
     /// Whether a workspace can set a setting: one a user can set (<see cref="SettingDescriptor.IsSettable"/>), and not a trust-sensitive one.
     /// </summary>
+    /// <remarks>
+    /// Which workspace is opened, and where workspaces are (<see cref="SdkWorkspaceOptions.WorkspaceUri"/>, <see cref="SdkWorkspaceOptions.DefaultLocation"/>),
+    /// is not a workspace's to say: its file would have the platform open another folder, on another machine too.
+    /// </remarks>
     /// <param name="setting">The setting.</param>
-    public static bool CanSet(SettingDescriptor setting) => setting.IsSettable && !setting.IsTrustSensitive;
+    public static bool CanSet(SettingDescriptor setting)
+        => setting.IsSettable && !setting.IsTrustSensitive && !_whereWorkspacesAre.Contains(setting.Key, StringComparer.OrdinalIgnoreCase);
+
+    private static readonly string[] _whereWorkspacesAre =
+        [$"Workspace.{nameof(SdkWorkspaceOptions.WorkspaceUri)}", $"Workspace.{nameof(SdkWorkspaceOptions.DefaultLocation)}"];
 
     /// <summary>
     /// The values a workspace sets, as its file says them now: the items of a list by their index, each under its setting's key.
@@ -66,7 +75,8 @@ public sealed class WorkspaceSettingsStore(IFileSystem fileSystem, SettingsSchem
     /// <param name="workspaceFolder">The root folder of the workspace.</param>
     /// <returns>
     /// The values, by their keys under <see cref="SettingsSchema.Root"/>, separated by <c>:</c> (<c>Analysis:DisabledDiagnostics:0</c>), as
-    /// <see cref="ILiveSettings.Apply(IReadOnlyDictionary{string, string})"/> takes them; none when the file is not there or cannot be read.
+    /// <see cref="ILiveSettings.Apply(IReadOnlyDictionary{string, string})"/> takes them; none when the file is not there, cannot be read, or is
+    /// a link to another machine (<see cref="ProjectFilePaths"/>).
     /// </returns>
     public IReadOnlyDictionary<string, string> Values(string workspaceFolder)
     {
@@ -117,7 +127,8 @@ public sealed class WorkspaceSettingsStore(IFileSystem fileSystem, SettingsSchem
             return new(UserSettingProblem.NotSettable, setting);
         }
 
-        if (!workspaceRoot.IsFile)
+        // a file that is a link to another machine is as one that cannot be read: it is neither read nor written over.
+        if (!workspaceRoot.IsFile || ProjectFilePaths.LeavesTheMachine(fileSystem, workspaceRoot.LocalPath, FileName))
         {
             return new(UserSettingProblem.Unreadable, setting);
         }
@@ -138,7 +149,7 @@ public sealed class WorkspaceSettingsStore(IFileSystem fileSystem, SettingsSchem
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var lists = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-        if (!fileSystem.File.Exists(path))
+        if (ProjectFilePaths.LeavesTheMachine(fileSystem, Path.GetDirectoryName(path) ?? string.Empty, FileName) || !fileSystem.File.Exists(path))
         {
             return new(values, lists);
         }

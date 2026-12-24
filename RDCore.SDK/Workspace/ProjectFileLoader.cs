@@ -21,7 +21,10 @@ public interface IProjectFileLoader
     /// </summary>
     /// <param name="workspaceRoot">The absolute path of the workspace root directory.</param>
     /// <param name="projectFilePath">The resolved <c>.rdproj</c> path, whether or not it exists.</param>
-    /// <returns><c>true</c> if a file exists at <paramref name="projectFilePath"/>.</returns>
+    /// <returns>
+    /// <c>true</c> if a file exists at <paramref name="projectFilePath"/>, one that is refused included (<see cref="ProjectFilePaths.ThrowIfRefused"/>):
+    /// loading it says why.
+    /// </returns>
     bool TryLocate(string workspaceRoot, out string projectFilePath);
 
     /// <summary>
@@ -37,6 +40,7 @@ public interface IProjectFileLoader
     /// <param name="workspaceRoot">The absolute path of the workspace root directory.</param>
     /// <param name="token">A token that cancels the read.</param>
     /// <exception cref="FileNotFoundException">No <c>.rdproj</c> exists under the workspace root.</exception>
+    /// <exception cref="ProjectFileRefusedException">The <c>.rdproj</c> is a link to another machine.</exception>
     /// <exception cref="InvalidDataException">
     /// The <c>.rdproj</c> is not JSON, or not a JSON object; the message says where, in the line and the column an editor shows
     /// (<see cref="JsonErrorPlace.PlaceIn"/>).
@@ -72,6 +76,10 @@ public interface IProjectFileLoader
     /// <see cref="SupportedLanguages.VB6"/> (<see cref="SupportedLanguages.OfProject"/>) and keeps saying so once it is first written. A folder with several
     /// <c>.vbp</c> files, or with a <c>.vbg</c>, names no source project, and no language, and is the project of its files, as any folder is.
     /// </para>
+    /// <para>
+    /// A file that leads to another machine is listed, and not read: whoever loads the project's files refuses it
+    /// (<see cref="ProjectFilePaths.LeavesTheMachine"/>).
+    /// </para>
     /// </remarks>
     /// <param name="workspaceRoot">The absolute path of the workspace root directory.</param>
     /// <param name="language">The language the workspace is written in, whose <see cref="SupportedLanguage.ModuleFileTypes"/> are its modules.</param>
@@ -79,6 +87,7 @@ public interface IProjectFileLoader
     /// <exception cref="InvalidDataException">
     /// The <c>.rdproj</c> is not JSON, or not a JSON object; the message says where, as <see cref="LoadAsync"/> says it.
     /// </exception>
+    /// <exception cref="ProjectFileRefusedException">The <c>.rdproj</c>, or the <c>.vbp</c>, is a link to another machine.</exception>
     Task<ProjectFile> LoadOrSynthesizeAsync(string workspaceRoot, SupportedLanguage language, CancellationToken token = default);
 
     /// <summary>
@@ -88,6 +97,7 @@ public interface IProjectFileLoader
     /// <param name="workspaceRoot">The absolute path of the folder.</param>
     /// <param name="token">A token that cancels the read.</param>
     /// <returns>The project file; <see langword="null"/> when the folder has none, or one that is not JSON or not a project file.</returns>
+    /// <exception cref="ProjectFileRefusedException">The <c>.rdproj</c> is a link to another machine: it is not to be replaced either.</exception>
     async Task<ProjectFile?> LoadIfReadableAsync(string workspaceRoot, CancellationToken token = default)
     {
         if (!TryLocate(workspaceRoot, out _))
@@ -132,7 +142,7 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
     public bool TryLocate(string workspaceRoot, out string projectFilePath)
     {
         projectFilePath = fileSystem.Path.Combine(workspaceRoot, ProjectFile.FileName);
-        return fileSystem.File.Exists(projectFilePath);
+        return ProjectFilePaths.LeavesTheMachine(fileSystem, workspaceRoot, ProjectFile.FileName) || fileSystem.File.Exists(projectFilePath);
     }
 
     /// <inheritdoc/>
@@ -143,6 +153,7 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
             throw new FileNotFoundException($"No {ProjectFile.FileName} was found under the workspace root.", path);
         }
 
+        ProjectFilePaths.ThrowIfRefused(fileSystem, workspaceRoot, ProjectFile.FileName);
         var bytes = await fileSystem.File.ReadAllBytesAsync(path, token);
         await using var stream = new MemoryStream(bytes, writable: false);
         try
@@ -192,10 +203,12 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
 
         if (VbpOf(workspaceRoot) is { } vbp)
         {
+            ProjectFilePaths.ThrowIfRefused(fileSystem, workspaceRoot, fileSystem.Path.GetFileName(vbp));
+
             // what the folder's one .vbp lists, as VB6 and `rdc import` read it; the .vbp lists a file outside its folder as the project's, wherever it is.
             var text = ModuleFileText.Decode(await fileSystem.File.ReadAllBytesAsync(vbp, token), ansiCodePage()).Text;
             var import = VbpProjectImporter.Import(text, fileSystem.Path.GetFileName(vbp), libraries, workspaceRoot);
-            return import.Into(null, workspaceRoot) with { IsSynthesized = true };
+            return Listing(import, workspaceRoot) with { IsSynthesized = true };
         }
 
         var modules = new List<RDCoreModule>();
@@ -213,6 +226,23 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
         };
 
         return new ProjectFile(workspaceRoot, project) { IsSynthesized = true };
+    }
+
+    // the project of the import, with the files it refused as the .vbp writes them: whoever loads the project's files refuses each, and tells the user, who
+    // is not shown the notes of a project that is only opened.
+    private static ProjectFile Listing(VbpImport import, string workspaceRoot)
+    {
+        var project = import.Into(null, workspaceRoot);
+        var refused = import.Notes.Where(note => note.Kind == VbpImportNoteKind.AnotherMachine).Select(note => note.Subject)
+            .ToLookup(SupportedLanguages.VB6.IsModuleFile);
+        return project with
+        {
+            ProjectInfo = project.ProjectInfo with
+            {
+                Modules = [.. project.ProjectInfo.Modules, .. refused[true].Select(path => new RDCoreModule { RelativeUri = path })],
+                OtherFiles = [.. project.ProjectInfo.OtherFiles, .. refused[false].Select(path => new RDCoreFile { RelativeUri = path })],
+            },
+        };
     }
 
     // the one Visual Basic 6 project directly under the folder; none when there are several, or a project group says which go together.
@@ -253,7 +283,9 @@ public sealed class ProjectFileLoader(IFileSystem fileSystem, ILibrarySource lib
         foreach (var file in files.Where(language.IsModuleFile))
         {
             var relativeUri = RelativeUriOf(root, file);
-            var source = await ReadSourceAsync(file, token);
+
+            // a file that is a link to another machine is listed unread, by its file name: whoever loads the project's files refuses it, and tells the user.
+            var source = ProjectFilePaths.LeavesTheMachine(fileSystem, root, relativeUri) ? null : await ReadSourceAsync(file, token);
             if (names.Add(ModuleName.Resolve(source, relativeUri)))
             {
                 modules.Add(new RDCoreModule { RelativeUri = relativeUri });

@@ -240,7 +240,7 @@ public static partial class FormDesigner
     /// <param name="source">The form module's source.</param>
     /// <param name="problem">
     /// Why the companion file was not read: a <see cref="FormDesignerFormatException"/> when the designer block is not terminated, an
-    /// <see cref="IOException"/> when the file cannot be read. <c>null</c> when it was read, and when there is none to read.
+    /// <see cref="IOException"/> when the file cannot be read, or is a link to another machine. <c>null</c> when it was read, and when there is none to read.
     /// </param>
     /// <returns>
     /// The content of the companion file. Empty, with no problem, when the module names no companion file, the name it cites leads out of the module's
@@ -255,6 +255,11 @@ public static partial class FormDesigner
             if (ProjectModuleKinds.IsRDFormsModule(modulePath))
             {
                 var document = RDFormsDocumentOf(modulePath);
+                if (LeavesTheMachine(fileSystem.Path.GetFileName(document), out problem))
+                {
+                    return ReadOnlyMemory<byte>.Empty;
+                }
+
                 if (fileSystem.File.Exists(document))
                 {
                     return fileSystem.File.ReadAllBytes(document);
@@ -265,6 +270,7 @@ public static partial class FormDesigner
             else if (CompanionOf(source) is { } reference
                 && IsBesideModule(reference.FileName)
                 && fileSystem.Path.Combine(fileSystem.Path.GetDirectoryName(modulePath) ?? string.Empty, reference.FileName) is var path
+                && !LeavesTheMachine(reference.FileName, out problem)
                 && fileSystem.File.Exists(path))
             {
                 return fileSystem.File.ReadAllBytes(path);
@@ -276,6 +282,14 @@ public static partial class FormDesigner
         }
 
         return ReadOnlyMemory<byte>.Empty;
+
+        // a companion that is a link to another machine, or is in one, is not opened, as a module is not.
+        bool LeavesTheMachine(string name, out Exception? refusal)
+        {
+            var folder = fileSystem.Path.GetDirectoryName(modulePath) ?? string.Empty;
+            refusal = ProjectFilePaths.LeavesTheMachine(fileSystem, folder, name) ? new IOException(ProjectFilePaths.RefusalOf(folder, name)) : null;
+            return refusal is not null;
+        }
     }
 
     /// <summary>
