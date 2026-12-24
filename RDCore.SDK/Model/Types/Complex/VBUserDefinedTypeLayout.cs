@@ -377,7 +377,8 @@ public sealed class VBUserDefinedTypeLayout
     /// <param name="pointerWidth">The host's pointer width in bytes.</param>
     /// <remarks>
     /// A record is as wide as its type's layout, padding included; one whose fields are fixed-size arrays is as wide as a record of it says
-    /// (<see cref="Of(VBUserDefinedTypeValue, int)"/>), which a type alone does not know.
+    /// (<see cref="Of(VBUserDefinedTypeValue, int)"/>), which a type alone does not know. <see cref="int.MaxValue"/> for a type of more than
+    /// <see cref="Array.MaxLength"/> bytes.
     /// </remarks>
     public static int WidthOf(VBType type, int pointerWidth)
         => type is VBUserDefinedType udt ? Of(udt, pointerWidth).Size : Limited(MeasureOf(type, held: null, pointerWidth, []).Width);
