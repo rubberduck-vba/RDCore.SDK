@@ -190,6 +190,44 @@ public sealed class FormDesignerTests
         Assert.AreEqual("\"AllControls.frx\":0000", form.Properties["OleObjectBlob"]);
     }
 
+    // three rows, each with one True: no two of the three Boolean properties can stand for each other
+    [TestMethod]
+    [DataRow(true, false, false)]
+    [DataRow(false, true, false)]
+    [DataRow(false, false, true)]
+    public void Read_FormValuesTheBlockSets_AreRead(bool rightToLeft, bool whatsThisButton, bool whatsThisHelp)
+    {
+        static string Written(bool value) => value ? "-1  'True" : "0   'False";
+
+        var form = FormDesigner.Read(
+            "VERSION 5.00\r\n" +
+            "Begin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} UserForm1 \r\n" +
+            "   HelpContextID   =   7\r\n" +
+            $"   RightToLeft     =   {Written(rightToLeft)}\r\n" +
+            "   Tag             =   \"designed\"\r\n" +
+            $"   WhatsThisButton =   {Written(whatsThisButton)}\r\n" +
+            $"   WhatsThisHelp   =   {Written(whatsThisHelp)}\r\n" +
+            "End\r\n")!;
+
+        Assert.AreEqual("designed", form.Tag);
+        Assert.AreEqual(7, form.HelpContextID);
+        Assert.AreEqual(rightToLeft, form.RightToLeft);
+        Assert.AreEqual(whatsThisButton, form.WhatsThisButton);
+        Assert.AreEqual(whatsThisHelp, form.WhatsThisHelp);
+    }
+
+    [TestMethod]
+    public void Read_FormValuesTheBlockDoesNotSet_AreNull()
+    {
+        var form = FormDesigner.Read("VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} UserForm1 \r\nEnd\r\n")!;
+
+        Assert.IsNull(form.Tag);
+        Assert.IsNull(form.HelpContextID);
+        Assert.IsNull(form.RightToLeft);
+        Assert.IsNull(form.WhatsThisButton);
+        Assert.IsNull(form.WhatsThisHelp);
+    }
+
     [TestMethod]
     [DataRow("VERSION 5.00\r\nBegin VB.Form Form1 \r\n   Caption = \"Form1\"\r\nEnd\r\n", FormDesignerKind.VisualBasic6)]
     [DataRow("VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} UserForm1 \r\nEnd\r\n", FormDesignerKind.MSForms)]
