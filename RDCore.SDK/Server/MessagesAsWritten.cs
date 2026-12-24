@@ -21,13 +21,13 @@ namespace RDCore.SDK.Server;
 /// <remarks>
 /// <para>
 /// OmniSharp 0.19.9 parses each message with a JSON reader of its own, which nothing registered replaces. That reader takes a string that looks like an
-/// ISO 8601 date and time (<c>2026-01-31T00:00:00</c>) for a date, and a handler is given the text of that date in another format, with its offset, <c>Z</c>
-/// or fraction of a second lost.
+/// ISO 8601 date and time (<c>2026-01-31T00:00:00</c>), or <c>/Date(...)/</c>, for a date, and a handler is given the text of that date in another format, with
+/// its offset, <c>Z</c> or fraction of a second lost.
 /// </para>
 /// <para>
 /// The stream of <see cref="Read"/> parses each message itself, keeps it under a number, and passes on a message that holds only that number:
-/// <c>[1]</c>. OmniSharp parses that one, and the connection's receiver takes the message it stands for (<see cref="Take"/>). Every array with something in it
-/// is replaced, so an array of one number that a peer sends is not mistaken for one of these.
+/// <c>[1]</c>. OmniSharp parses that one, and the connection's receiver takes the message it stands for (<see cref="Take"/>). A message that is an array with
+/// something in it is replaced as well, so an array of one number that a peer sends is not mistaken for one of these.
 /// </para>
 /// <para>
 /// A stream without its receiver gives OmniSharp nothing but numbers: a connection is given both by <see cref="MessagesAsWrittenOptions"/>.
@@ -44,8 +44,8 @@ internal sealed class MessagesAsWritten
     /// </summary>
     /// <remarks>
     /// What OmniSharp answers with an error whatever it holds (text that is not JSON, <c>[]</c>, a value that is neither an object nor an array) is passed on
-    /// as it is. So is what is left at the end of the input, and everything from a header that has no <c>Content-Length</c>. The stream is read
-    /// asynchronously, by one reader. Disposed, it disposes <paramref name="input"/>.
+    /// as it is. So is what is left at the end of the input, and everything from a header that cannot be read (no valid <c>Content-Length</c>, or no end
+    /// after 4096 bytes). The stream is read asynchronously, by one reader. Disposed, it disposes <paramref name="input"/>.
     /// </remarks>
     /// <param name="input">The stream the peer's messages arrive on.</param>
     /// <returns>The stream OmniSharp reads.</returns>

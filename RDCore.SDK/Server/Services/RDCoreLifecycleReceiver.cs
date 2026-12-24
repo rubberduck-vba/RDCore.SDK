@@ -23,7 +23,7 @@ namespace RDCore.SDK.Server.Services;
 /// (<c>RDCoreServerApp.RunAsync</c>'s <c>serverExit.WaitAsync(...)</c>) hangs instead of exiting.
 /// 👉 Registered ahead of <c>OmniSharp</c>'s own <c>IReceiver</c> via <c>LanguageServerOptions.Services</c>
 /// (<see cref="ServerRequestScheduling.WithLifecycleReceiver"/>): the internal registration uses DryIoc's <c>Keep</c> semantics,
-/// so whichever <see cref="IReceiver"/> is registered first wins.
+/// so an <see cref="IReceiver"/> registered before it wins over <c>OmniSharp</c>'s own.
 /// <para>
 /// Once the server is initialized, a request or a notification marked <see cref="HandledOnArrivalAttribute"/> is kept, and handled as it arrives
 /// (<see cref="ArrivalRequests"/>): what is not returned here is never scheduled.

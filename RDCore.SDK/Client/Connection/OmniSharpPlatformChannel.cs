@@ -25,7 +25,8 @@ namespace RDCore.SDK.Client.Connection;
 /// </para>
 /// <para>
 /// The language client of a <see cref="ChildConnection"/> reads every string as its server wrote it. One built from options of its own reads with OmniSharp's
-/// JSON reader, which takes a string that looks like an ISO 8601 date and time for a date: an offset, a <c>Z</c> or a fraction of a second then arrives otherwise.
+/// JSON reader, which takes a string that looks like an ISO 8601 date and time, or <c>/Date(...)/</c>, for a date: an offset, a <c>Z</c> or a fraction of a second
+/// then arrives otherwise, and a <c>/Date(...)/</c> text arrives as an ISO 8601 date and time.
 /// </para>
 /// </remarks>
 /// <param name="client">The language client, connected.</param>
