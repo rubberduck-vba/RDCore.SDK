@@ -77,15 +77,61 @@ public sealed class ProjectFilePathsTests
     [TestMethod]
     [DataRow(Local, @"C:lnk\Through.bas", true)]
     [DataRow(Local, @"c:Sub\..\lnk\Through.bas", true)]
+    [DataRow(Local, @"C:..\beside\Through.bas", true, DisplayName = "it climbs to a link beside the project's folder")]
+    [DataRow(@"C:\Work", @"C:beside\Through.bas", true, DisplayName = "the current folder is the one above the project's")]
+    [DataRow(Local, @"C:..\Shared\Util.bas", false, DisplayName = "it climbs to a folder of this machine")]
     [DataRow(@"D:\Work", @"C:lnk\Through.bas", false, DisplayName = "the current folder is on another drive")]
     [DataRow(Local, "C:Main.bas", false)]
     public void APathRelativeToADrive_IsRefusedByWhereTheCurrentFolderLeadsIt(string current, string path, bool refused)
     {
-        var files = new GuardedFileSystem((@"C:\Work\Proj\lnk", Elsewhere)) { CurrentDirectory = current };
+        var files = new GuardedFileSystem((@"C:\Work\Proj\lnk", Elsewhere), (@"C:\Work\beside", Elsewhere)) { CurrentDirectory = current };
 
         Assert.AreEqual(refused, ProjectFilePaths.LeavesTheMachine(files, Local, path));
         files.AssertNothingLeft();
     }
+
+    [TestMethod]
+    public void APathRelativeToADrive_OfAProjectOnAShare_IsRefusedByWhereTheCurrentFolderLeadsIt()
+    {
+        var files = new GuardedFileSystem((@"C:\Work\beside", @"\\other.example\share")) { CurrentDirectory = @"C:\Work" };
+
+        Assert.IsTrue(ProjectFilePaths.LeavesTheMachine(files, OnAShare, @"C:beside\Through.bas"));
+        Assert.IsFalse(ProjectFilePaths.LeavesTheMachine(files, OnAShare, @"C:Shared\Util.bas"));
+    }
+
+    // the names are Windows' on every platform: a project is built on one and cloned on another.
+    [TestMethod]
+    [DataRow("App", true)]
+    [DataRow("Gestion des \u00E9t\u00E9s - 2.0", true, DisplayName = "spaces, accents, hyphens and periods")]
+    [DataRow("Acme Inc.", true)]
+    [DataRow("..App", true)]
+    [DataRow("Console", true)]
+    [DataRow("COM10", true)]
+    [DataRow("My.CON", true)]
+    [DataRow(@"\\host.example\share\App", false)]
+    [DataRow("//host.example/share/App", false)]
+    [DataRow(@"..\App", false)]
+    [DataRow("Sub/App", false)]
+    [DataRow("C:App", false)]
+    [DataRow("..", false)]
+    [DataRow(".", false)]
+    [DataRow("", false)]
+    [DataRow(" ", false)]
+    [DataRow("CON", false)]
+    [DataRow("nul", false)]
+    [DataRow("Nul.Tools", false)]
+    [DataRow("NUL .Tools", false)]
+    [DataRow("LPT1", false)]
+    [DataRow("COM\u00B9", false, DisplayName = "COM and a superscript 1")]
+    [DataRow("What?", false)]
+    [DataRow("A*", false)]
+    [DataRow("A|B", false)]
+    [DataRow("A<B", false)]
+    [DataRow("A>B", false)]
+    [DataRow("A\"B", false)]
+    [DataRow("A\tB", false, DisplayName = "a control character")]
+    public void TheNameOfAProject_NamesAFile_WhenItIsOneName(string name, bool namesAFile)
+        => Assert.AreEqual(namesAFile, ProjectFilePaths.NamesAFile(name));
 
     [TestMethod]
     [DataRow(@"D:\Shared\second", DisplayName = "an absolute target")]

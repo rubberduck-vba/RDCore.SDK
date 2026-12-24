@@ -44,7 +44,8 @@ public static class ProjectFilePaths
     /// </para>
     /// <para>
     /// Any other path is refused when a file or folder on the way, from the project's folder on, is a link to such a path, directly or through other links.
-    /// Each link is read for its target, in order, and what it points to is not opened. An absolute path outside the project's folder is not looked into.
+    /// Each link is read for its target, in order, and what it points to is not opened. An absolute path outside the project's folder is not looked into. One
+    /// relative to the current folder of a drive (<c>C:..\Util.bas</c>) is not absolute: it is followed from where that folder leads it.
     /// </para>
     /// </remarks>
     /// <param name="fileSystem">The file system the project is on.</param>
@@ -63,9 +64,11 @@ public static class ProjectFilePaths
         }
 
         var home = Location.Of(folder);
-        var listed = home.Root.EndsWith(':') && IsDriveRelative(path) ? DriveRelative(fileSystem, path) : home.To(path);
+        // C:..\lnk\X.bas is resolved from the current folder, wherever the project is: a link on the way is looked for as for any path that is not absolute.
+        var driveRelative = home.Root != "/" && IsDriveRelative(path);
+        var listed = driveRelative ? DriveRelative(fileSystem, path) : home.To(path);
         var common = home.CommonWith(listed, WorkspacePaths.Comparison);
-        if (Location.IsRooted(path) && (common < home.Segments.Count || !string.Equals(home.Root, listed.Root, StringComparison.OrdinalIgnoreCase)))
+        if (Location.IsRooted(path) && !driveRelative && (common < home.Segments.Count || !string.Equals(home.Root, listed.Root, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }
@@ -113,6 +116,29 @@ public static class ProjectFilePaths
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether the name of a project can name the files that are made of it: with an extension after it, it is one file, in the folder it is combined with.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A <c>.rdproj</c> or a <c>.vbp</c> may give a project any name, and a name that is a path (<c>\\host\share\App</c>, <c>..\App</c>, <c>C:App</c>) leads
+    /// elsewhere than that folder. Whoever makes a path of a project's name asks this first, before any call with the path.
+    /// </para>
+    /// <para>
+    /// The answer is the same on every platform, and is Windows' own: a name has no separator, no control character and none of <c>: * ? " &lt; &gt; |</c>, is
+    /// not blank, <c>.</c> or <c>..</c>, and is not a device's (<c>CON</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>, <c>COM1</c> to <c>COM9</c>, <c>LPT1</c> to
+    /// <c>LPT9</c>), which stays one with an extension (<c>NUL.Tools</c>). Spaces, periods, hyphens and accents are a name's like any other character.
+    /// </para>
+    /// </remarks>
+    /// <param name="name">The name, as the project's file writes it.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    public static bool NamesAFile(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return !string.IsNullOrWhiteSpace(name) && name is not ("." or "..") && !name.Any(each => each < ' ' || "\\/:*?\"<>|".Contains(each))
+            && !IsDeviceName(name.Split('.')[0].Trim());
     }
 
     /// <summary>
@@ -229,6 +255,11 @@ public static class ProjectFilePaths
             return null;
         }
     }
+
+    // a device has its name in every folder and with any extension; the digits of COM and LPT may be superscript.
+    private static bool IsDeviceName(string name)
+        => name.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL"
+            or ['C', 'O', 'M', (>= '1' and <= '9') or '\u00B9' or '\u00B2' or '\u00B3'] or ['L', 'P', 'T', (>= '1' and <= '9') or '\u00B9' or '\u00B2' or '\u00B3'];
 
     // a link's target may be a name of the NT namespace that reads as a relative path.
     private static bool IsDevice(string target)
