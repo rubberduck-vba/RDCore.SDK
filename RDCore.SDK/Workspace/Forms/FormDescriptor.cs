@@ -113,12 +113,38 @@ public sealed record class FormDescriptor(
     /// The form's <c>ShowModal</c> designer property, or <c>null</c> when the designer block does not set it. A designer
     /// writes it only when it is not its default, <c>True</c>.
     /// </summary>
-    public bool? ShowModal => Properties.GetValueOrDefault("ShowModal") switch
-    {
-        null => null,
-        "0" or "False" => false,
-        _ => true,
-    };
+    public bool? ShowModal => BooleanOf("ShowModal");
+
+    /// <summary>
+    /// The form's <c>Tag</c> designer property, a string the program keeps with the form, or <c>null</c> when the designer block does not set it. A value
+    /// that the block cites in the companion file is the citation as written (<c>"Form1.frx":0000</c>), as in <see cref="Properties"/>.
+    /// </summary>
+    public string? Tag => Properties.GetValueOrDefault("Tag");
+
+    /// <summary>
+    /// The form's <c>HelpContextID</c> designer property, the number of its help topic, or <c>null</c> when the designer block does not set it or sets it to
+    /// something that is not a number.
+    /// </summary>
+    public int? HelpContextID
+        => int.TryParse(Properties.GetValueOrDefault("HelpContextID"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture,
+            out var value) ? value : null;
+
+    /// <summary>
+    /// The form's <c>RightToLeft</c> designer property, whether it shows from right to left, or <c>null</c> when the designer block does not set it.
+    /// </summary>
+    public bool? RightToLeft => BooleanOf("RightToLeft");
+
+    /// <summary>
+    /// The form's <c>WhatsThisButton</c> designer property, whether its title bar has the What's This button, or <c>null</c> when the designer block does
+    /// not set it.
+    /// </summary>
+    public bool? WhatsThisButton => BooleanOf("WhatsThisButton");
+
+    /// <summary>
+    /// The form's <c>WhatsThisHelp</c> designer property, whether its context help is What's This Help, or <c>null</c> when the designer block does not set
+    /// it.
+    /// </summary>
+    public bool? WhatsThisHelp => BooleanOf("WhatsThisHelp");
 
     /// <summary>
     /// The form's <c>ClientLeft</c> designer property, in points: the distance of its client area from the left of the desktop (<see cref="PointsPerUnit"/>).
@@ -157,6 +183,14 @@ public sealed record class FormDescriptor(
     /// other designer's form.
     /// </summary>
     public bool HasVisualBasic6FormModel => Kind is FormDesignerKind.VisualBasic6 or FormDesignerKind.RDForms;
+
+    // a Boolean property: a designer writes False as 0 and True as -1.
+    private bool? BooleanOf(string property) => Properties.GetValueOrDefault(property) switch
+    {
+        null => null,
+        "0" or "False" => false,
+        _ => true,
+    };
 
     // a length property, as points: a designer writes numbers the same way in every locale.
     private double? PointsOf(string property)
