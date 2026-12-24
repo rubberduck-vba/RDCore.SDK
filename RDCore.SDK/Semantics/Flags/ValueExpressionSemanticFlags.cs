@@ -78,4 +78,11 @@ public enum ValueExpressionSemanticFlags
     /// (<c>TextBox1</c>); code in another module reaches it through the form (<c>UserForm1.TextBox1</c>). A control has no <see cref="DeclarationFact"/>.
     /// </summary>
     BoundToDesignerControl = 1 << 12,
+
+    /// <summary>
+    /// What it is bound to (<see cref="ExpressionFact.Binding"/>) is a member RD-VBA adds to a library
+    /// (<see cref="Model.Symbols.Abstract.SymbolProperties.LibraryAddition"/>), which the library does not have outside RD-VBA: <c>ScrollTop</c> on a
+    /// <c>VB.Form</c>, for example.
+    /// </summary>
+    BoundToLibraryAddition = 1 << 13,
 }

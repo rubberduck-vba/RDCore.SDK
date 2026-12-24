@@ -24,17 +24,19 @@ public sealed class BaseClassNamesTests
     private static VBModuleFieldVariableMemberSymbol Field(Uri moduleUri, string name, AccessModifier access)
         => new(Root, moduleUri, name, ScopeKind.Module, VBLongType.TypeInfo, R, R, access);
 
-    private static ScopeTree Workspace(out VBClassModuleSymbol userControl1, out VBClassModuleSymbol class1)
+    // VB.UserControl has BackColor, the event Resize, and ScrollTop, a member RD-VBA adds.
+    private static ScopeTree Workspace(out VBClassModuleSymbol userControl1, out VBClassModuleSymbol class1, params Symbol[] others)
     {
         var declared = new VBClassModuleSymbol(Root, Root, "UserControl");
         var backColor = Field(declared.Uri, "BackColor", AccessModifier.Public);
         var resize = new VBEventMemberSymbol(Root, declared.Uri, "Resize", ScopeKind.Module, R, R, AccessModifier.Public);
-        var library = (VBClassModuleSymbol)(declared with { DefaultInterfaceMembers = [backColor, resize] }).With(SymbolProperties.Library, "VB");
+        var scrollTop = (VBModuleFieldVariableMemberSymbol)Field(declared.Uri, "ScrollTop", AccessModifier.Public).With(SymbolProperties.LibraryAddition, true);
+        var library = (VBClassModuleSymbol)(declared with { DefaultInterfaceMembers = [backColor, resize, scrollTop] }).With(SymbolProperties.Library, "VB");
 
         userControl1 = new VBClassModuleSymbol(Root, Root, "UserControl1") { BaseClass = new FormControlClass("VB", "UserControl") };
         class1 = new VBClassModuleSymbol(Root, Root, "Class1");
         var caption = Field(userControl1.Uri, "Caption", AccessModifier.Private);
-        return ScopeTreeBuilder.Build([library, backColor, resize, userControl1, caption, class1], AccessModifierVisibility.Instance);
+        return ScopeTreeBuilder.Build([library, backColor, resize, scrollTop, userControl1, caption, class1, .. others], AccessModifierVisibility.Instance);
     }
 
     private static string[] Labels(ScopeTree tree, Uri origin)
@@ -49,6 +51,42 @@ public sealed class BaseClassNamesTests
 
         CollectionAssert.Contains(labels, "BackColor");
         Assert.IsLessThan(Array.IndexOf(labels, "BackColor"), Array.IndexOf(labels, "Caption"));
+    }
+
+    // Form1 has Left and ScrollTop, a member RD-VBA adds, as its own; the module Shared has a public variable of the name.
+    [TestMethod]
+    [DataRow("Left", false, DisplayName = "the form's own member")]
+    [DataRow("ScrollTop", true, DisplayName = "a member RD-VBA adds")]
+    public void ANameTheFormAndTheProjectHave_IsOfferedOnce_AsTheOneItBindsTo(string name, bool isTheProjects)
+    {
+        var form = new VBClassModuleSymbol(Root, Root, "Form1");
+        var shared = new VBStandardModuleSymbol(Root, Root, "Shared");
+        var projects = Field(shared.Uri, name, AccessModifier.Public);
+        var tree = ScopeTreeBuilder.Build(
+        [
+            form, Field(form.Uri, "Left", AccessModifier.Public),
+            Field(form.Uri, "ScrollTop", AccessModifier.Public).With(SymbolProperties.LibraryAddition, true),
+            Field(form.Uri, "ScrollLeft", AccessModifier.Public).With(SymbolProperties.LibraryAddition, true),
+            shared, projects,
+        ], AccessModifierVisibility.Instance);
+
+        var names = CompletionCandidates.Names(tree, Substitute.For<ISymbolResolver>(), form.Uri);
+
+        var offered = Assert.ContainsSingle(names.Where(candidate => candidate.Label == name));
+        Assert.AreEqual((isTheProjects ? shared.Uri : form.Uri).AbsoluteUri, offered.Symbol!.ParentUri.AbsoluteUri);
+        Assert.IsTrue(names.Any(candidate => candidate.Label == "ScrollLeft"), "an addition whose name nothing else has");
+    }
+
+    [TestMethod]
+    public void ANameRDVBAAddsToTheBaseClass_IsOfferedAsTheProjects_WhenTheProjectHasIt()
+    {
+        var shared = new VBStandardModuleSymbol(Root, Root, "Shared");
+        var projects = Field(shared.Uri, "ScrollTop", AccessModifier.Public);
+        var tree = Workspace(out var userControl1, out _, shared, projects);
+
+        var names = CompletionCandidates.Names(tree, Substitute.For<ISymbolResolver>(), userControl1.Uri);
+
+        Assert.AreSame(projects, Assert.ContainsSingle(names.Where(candidate => candidate.Label == "ScrollTop")).Symbol);
     }
 
     [TestMethod]

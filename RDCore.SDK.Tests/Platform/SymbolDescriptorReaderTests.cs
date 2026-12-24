@@ -49,6 +49,20 @@ public sealed class SymbolDescriptorReaderTests
         Assert.AreEqual(function.Uri, function.Parameters[0].ParentUri);
     }
 
+    [TestMethod]
+    [DataRow(SymbolDescriptorKind.PropertyGet)]
+    [DataRow(SymbolDescriptorKind.PropertyLet)]
+    [DataRow(SymbolDescriptorKind.Procedure)]
+    public void AMemberRDVBAAdds_IsMarkedAsAnAddition_AndNoOther(SymbolDescriptorKind kind)
+    {
+        var symbols = Read(
+            new SymbolDescriptor { Name = "ScrollTop", Kind = kind, IsLibraryAddition = true },
+            new SymbolDescriptor { Name = "Left", Kind = kind });
+
+        CollectionAssert.AreEqual(new[] { "ScrollTop" },
+            symbols.Where(symbol => symbol.GetProperty(SymbolProperties.LibraryAddition)).Select(symbol => symbol.Name).ToArray());
+    }
+
     // the name a type read from a descriptor travels with is the one the descriptor states, which each host binds for its own bitness (MS-VBAL §2.2).
     [TestMethod]
     [DataRow(true)]
