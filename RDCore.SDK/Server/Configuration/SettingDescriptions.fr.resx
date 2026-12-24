@@ -298,6 +298,12 @@
   <data name="Environment_ExecutionPolicy_Network_Audit" xml:space="preserve">
     <value>Si le journal d'audit enregistre un appel qui joint un serveur par le réseau, par un socket local aussi (une requête web, une commande de base de données) : None, Refused (quand le mode le refuse) ou All. None par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
   </data>
+  <data name="Environment_ExecutionPolicy_Clipboard_Mode" xml:space="preserve">
+    <value>Ce que la politique d'exécution fait d'un appel qui lit, écrit ou vide le presse-papiers : Allow le fait, Block lève l'erreur d'exécution 70, qu'un gestionnaire peut intercepter, et Halt arrête le programme. Allow par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
+  </data>
+  <data name="Environment_ExecutionPolicy_Clipboard_Audit" xml:space="preserve">
+    <value>Si le journal d'audit enregistre un appel qui lit, écrit ou vide le presse-papiers : None, Refused (quand le mode le refuse) ou All. None par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
+  </data>
   <data name="Environment_ExecutionPolicy_FileIO_Mode" xml:space="preserve">
     <value>Si un programme a un système de fichiers pour les instructions et fonctions de fichier du langage lui-même (Open, Print #, Kill, Dir) : Allow par défaut. Block ou Halt n'en donne aucun à la session, et une instruction qui en a besoin est refusée comme le mode le dit. Seul le fichier de paramètres de la plateforme le définit.</value>
   </data>
