@@ -129,6 +129,24 @@ public sealed class CallChannelTests
         }
     }
 
+    // a pipe with no handle, which takes every write at once and records it.
+    private sealed class RecordedPipe() : PipeStream(PipeDirection.Out, bufferSize: 0)
+    {
+        public List<(bool IsAsynchronous, int Length)> Writes { get; } = [];
+
+        public override void Write(ReadOnlySpan<byte> buffer) => Writes.Add((false, buffer.Length));
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Writes.Add((true, buffer.Length));
+            return ValueTask.CompletedTask;
+        }
+
+        public override void Flush()
+        {
+        }
+    }
+
     private sealed record class Greeting(string Name, int Times);
 
     // a caller that waits blocks its thread, as a program does: it gets a thread of its own, rather than one the pool shares with the tests that run alongside.
@@ -399,50 +417,35 @@ public sealed class CallChannelTests
         Assert.AreEqual(4 * 1024 * 1024, answer.Length);
     }
 
-    // a call is woken by the system, with no thread-pool thread in between: one whose answer is longer than the pipe holds completes while every pool thread
-    // is blocked and the pool may add none. The ends start first, since a listening end accepts its connection on the pool. The pool's queue is first in,
-    // first out, and more work items that block are queued than the pool has threads or may add: while they block, the queue never reaches what comes
-    // after them. The work item queued last, where a completion of the pool would be queued, is checked once the call completes: it has not run, so no
-    // pool thread ran anything after the blocking ones. Nothing waits for it. Every work item is released, and the pool's limits restored, however the
-    // test ends.
+    // over the pipes of ListenAsync and Connect, whose writes wait for the other end to read many times for an answer this long.
     [TestMethod]
-    [TestCategory("Slow")]
-    public async Task AnAnswerLongerThanThePipeHolds_CompletesWhileThePoolIsStarved()
+    [Timeout(5_000)]
+    public async Task AnAnswerLongerThanThePipeHolds_ArrivesWhole()
     {
         using var ends = await Ends.ConnectAsync();
         ends.Serving.Handle<int, string>("column", rows => new string('1', rows));
         ends.Start();
 
-        ThreadPool.GetMinThreads(out var minWorkers, out var minIo);
-        ThreadPool.GetMaxThreads(out var maxWorkers, out var maxIo);
-        // not disposed: the work items read them after the test returns.
-        var release = new ManualResetEventSlim();
-        var ranAfter = new ManualResetEventSlim();
-        Task<string> call;
-        bool answered;
-        try
-        {
-            Assert.IsTrue(ThreadPool.SetMinThreads(1, minIo));
-            Assert.IsTrue(ThreadPool.SetMaxThreads(Environment.ProcessorCount, maxIo));
-            for (var blocked = ThreadPool.ThreadCount + Environment.ProcessorCount + 1; blocked > 0; blocked--)
-            {
-                _ = ThreadPool.UnsafeQueueUserWorkItem(_ => release.Wait(), null);
-            }
+        var answer = await OnAThreadOfItsOwn(() => ends.Calling.Call<int, string>("column", 4 * 1024 * 1024)).WaitAsync(Patience);
 
-            _ = ThreadPool.UnsafeQueueUserWorkItem(_ => ranAfter.Set(), null);
-            call = OnAThreadOfItsOwn(() => ends.Calling.Call<int, string>("column", 4 * 1024 * 1024));
-            answered = call.Wait(Patience);
-            Assert.IsFalse(ranAfter.IsSet, "the pool was starved while the call was made");
-        }
-        finally
-        {
-            release.Set();
-            _ = ThreadPool.SetMaxThreads(maxWorkers, maxIo);
-            _ = ThreadPool.SetMinThreads(minWorkers, minIo);
-        }
+        Assert.AreEqual(4 * 1024 * 1024, answer.Length);
+    }
 
-        Assert.IsTrue(answered, "the call completed while the pool was starved");
-        Assert.AreEqual(4 * 1024 * 1024, (await call.WaitAsync(Patience)).Length);
+    // an asynchronous write that waits for the other end to read is woken by the thread pool, which a program can keep busy; a synchronous one is not, but
+    // for a race in .NET (CallChannel.Prime). Off Windows, the length of the channel's first frame is the one asynchronous write, and it never waits.
+    [TestMethod]
+    public void EveryWriteToAPipeIsSynchronous_ButTheFirstLengthOffWindows()
+    {
+        var pipe = new RecordedPipe();
+        using var channel = new CallChannel(Stream.Null, pipe);
+
+        // never started: a call writes its frame on the thread that makes it, before it returns the task that waits for the answer.
+        _ = channel.CallAsync<string, int>("first", new string('1', 3 * 1024 * 1024));
+        _ = channel.CallAsync<string, int>("second", new string('1', 3 * 1024 * 1024));
+
+        Assert.IsGreaterThan(6 * 1024 * 1024, pipe.Writes.Sum(write => write.Length), "both frames were written");
+        CollectionAssert.AreEqual(OperatingSystem.IsWindows() ? [] : new[] { (true, 4) }, pipe.Writes.Where(write => write.IsAsynchronous).ToArray());
+        Assert.AreEqual(!OperatingSystem.IsWindows(), pipe.Writes[0].IsAsynchronous, "whether the first write is asynchronous");
     }
 
     // a frame that a failed write cut short leaves the other end waiting for the rest of it: the end that failed to write it closes the pipe, and the call
