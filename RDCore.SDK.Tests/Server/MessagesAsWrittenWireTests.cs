@@ -237,7 +237,8 @@ public sealed class MessagesAsWrittenWireTests
     // a stream that says when it is disposed.
     private sealed class NotedDisposal(Stream inner, TaskCompletionSource disposed) : Stream
     {
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => inner.ReadAsync(buffer, cancellationToken);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => inner.ReadAsync(buffer, cancellationToken);
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             => inner.ReadAsync(buffer, offset, count, cancellationToken);
 

@@ -45,7 +45,8 @@ internal sealed class MessagesAsWritten
     /// <remarks>
     /// What OmniSharp answers with an error whatever it holds (text that is not JSON, <c>[]</c>, a value that is neither an object nor an array) is passed on
     /// as it is. So is everything from a header that cannot be read (no valid <c>Content-Length</c>, or no end after 4096 bytes). What there is of a message
-    /// when the input ends is left out: OmniSharp's loop goes on reading an input that ended for as long as it has something left to parse. The stream is read asynchronously, by one reader. Disposed, it disposes <paramref name="input"/>.
+    /// when the input ends is left out: OmniSharp's loop goes on reading an input that ended for as long as it has something left to parse. The stream is
+    /// read asynchronously, by one reader. Disposed, it disposes <paramref name="input"/>.
     /// </remarks>
     /// <param name="input">The stream the peer's messages arrive on.</param>
     /// <returns>The stream OmniSharp reads.</returns>
