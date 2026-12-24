@@ -9,6 +9,7 @@ using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Semantics.Refactoring;
+using RDCore.SDK.Server;
 using RDCore.SDK.Server.Serialization;
 using System.IO.Pipelines;
 using System.Text.Json;
@@ -24,7 +25,7 @@ namespace RDCore.Tests.Client;
 [TestCategory("Slow")]
 public sealed class RDCorePlatformClientWireTests
 {
-    // strings Newtonsoft would read as dates and write back otherwise: in the offset of the machine, and without the fraction.
+    // strings OmniSharp's own reader takes for dates and gives back otherwise: in the offset of the machine, and without the fraction.
     private const string WithAnOffset = "2026-10-30T12:34:56+02:00";
 
     private const string WithAFraction = "2026-10-30T12:34:56.000Z";
@@ -42,13 +43,13 @@ public sealed class RDCorePlatformClientWireTests
     {
         var toServer = new Pipe();
         var toClient = new Pipe();
-        // each end with the serializer the platform gives it.
+        // each end with the serializer and the input the platform gives it.
         var serving = OmniSharpLanguageServer.From(server =>
         {
-            server.WithInput(toServer.Reader).WithOutput(toClient.Writer).WithSerializer(new PullDiagnosticsLspSerializer());
+            server.WithInputAsWritten(toServer.Reader.AsStream()).WithOutput(toClient.Writer).WithSerializer(new PullDiagnosticsLspSerializer());
             serve?.Invoke(server);
         });
-        var connecting = LanguageClient.From(client => client.WithInput(toClient.Reader).WithOutput(toServer.Writer));
+        var connecting = LanguageClient.From(client => client.WithOutput(toServer.Writer).WithInputAsWritten(toClient.Reader.AsStream()));
 
         await Task.WhenAll(serving, connecting);
         var languageClient = await connecting;
@@ -184,11 +185,7 @@ public sealed class RDCorePlatformClientWireTests
         Assert.AreEqual(("Command1_Click", "Form1", 4), (stop.StackTrace.Single().Procedure, stop.StackTrace.Single().Module, stop.StackTrace.Single().Line));
     }
 
-    // what C:\Dev\Claude\ticket-omnisharp-input-dates.md is for: the strings are written as they are, and read otherwise.
-    private const string InputDates = "OmniSharp's InputHandler parses ISO date-times with its own JsonTextReader, before any serializer";
-
     [TestMethod]
-    [Ignore(InputDates)]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task TheLanguageServer_ReadsAStringThatLooksLikeADate_AsTheClientWroteIt()
     {
@@ -206,7 +203,6 @@ public sealed class RDCorePlatformClientWireTests
     }
 
     [TestMethod]
-    [Ignore(InputDates)]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task TheClient_ReadsAStringThatLooksLikeADate_AsTheLanguageServerWroteIt()
     {

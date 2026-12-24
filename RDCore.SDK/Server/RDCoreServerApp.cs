@@ -23,7 +23,6 @@ using RDCore.SDK.Server.Serialization;
 using RDCore.SDK.Server.Services;
 using RDCore.SDK.Server.Services.States;
 using System.IO;
-using System.IO.Pipelines;
 using System.IO.Pipes;
 using System.Reflection;
 
@@ -322,7 +321,8 @@ public abstract class RDCoreServerApp(
         serverOptions
             // OmniSharp completes both as it handles exit, under the loops that read and write them: the input then ends, and a message still being
             // written is no longer cancelled through the writer that was completed. Neither disposes the pipe, which this app does as it is disposed.
-            .WithInput(new ServerInput(PipeReader.Create(_incomingChanges.Tap(_namedPipe))))
+            // The strings of what is read are the client's own, and the receiver that comes with that input is this server's (RDCoreLifecycleReceiver).
+            .WithInputAsWritten(_incomingChanges.Tap(_namedPipe))
             .WithOutput(ConnectionOutput.Over(_namedPipe))
             // basic server app information:
             .WithServerInfo(GetServerInfo())
@@ -809,10 +809,5 @@ internal static class LanguageServerOptionsExtensions
         .WithHandler<ShutdownHandler>()
         .WithHandler<ExitHandler>()
         .WithHandler<SetTraceHandler>()
-        .WithHandler<PlatformInitializeHandler>()
-        // OmniSharp's own IReceiver drops a bare Exit sent before Initialize instead of letting it
-        // through per spec, so ExitHandler above never runs and the host hangs instead of exiting
-        // (see RDCoreLifecycleReceiver). DryIoc's internal registration keeps whichever IReceiver was
-        // registered first, so registering ours here pre-empts it.
-        .WithLifecycleReceiver();
+        .WithHandler<PlatformInitializeHandler>();
 }

@@ -104,7 +104,9 @@ public static class ServerRequestScheduling
     /// reads the request without it.
     /// </para>
     /// <para>
-    /// OmniSharp keeps the first reader of incoming messages it is given: call this before anything else registers one.
+    /// The reader registered here takes the place of OmniSharp's own. An app doesn't register an <see cref="IReceiver"/> of its own on an
+    /// <see cref="RDCoreServerApp"/> or on the client of a <see cref="Client.Connection.ChildConnection"/>, since that input goes only with the receiver RDCore
+    /// registers.
     /// </para>
     /// </remarks>
     /// <param name="options">The server's options.</param>

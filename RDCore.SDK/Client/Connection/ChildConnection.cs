@@ -728,14 +728,14 @@ public sealed class ChildConnection(
 
     private void ConfigureClientOptions(LanguageClientOptions options, ChildSilence silence)
     {
-        options
-            .WithInput(PipeReader.Create(_pipe!))
-            .WithOutput(new ConnectionOutput(PipeWriter.Create(_pipe!)));
+        options.WithOutput(new ConnectionOutput(PipeWriter.Create(_pipe!)));
         options.Services.AddSingleton<ILanguageClientFacade>(_ => _client!);
         options.Services
             .AddSingleton(silence)
             .AddTransient(typeof(IPipelineBehavior<,>), typeof(AnsweringTheChild<,>));
         _request!.ConfigureClient(options);
+        // last: which output filter it leaves in place depends on what the app registered.
+        options.WithInputAsWritten(_pipe!);
     }
 
     private void Transition(ConnectionState target)
