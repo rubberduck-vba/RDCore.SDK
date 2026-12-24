@@ -68,6 +68,13 @@ public enum ExecutionCategory
     /// (<see cref="Abstract.Execution.IExternalCallProvider.CategoryOf(Abstract.Execution.ExternalCallRequest)"/>).
     /// </summary>
     Network,
+
+    /// <summary>
+    /// The system's clipboard, read, written or emptied: what the user copied in another application can be read there.
+    /// A library's provider says which of its members do
+    /// (<see cref="Abstract.Execution.IExternalCallProvider.CategoryOf(Abstract.Execution.ExternalCallRequest)"/>).
+    /// </summary>
+    Clipboard,
 }
 
 /// <summary>
@@ -232,6 +239,11 @@ public sealed record class ExecutionPolicy
     public ExecutionRule Network { get; init; }
 
     /// <summary>
+    /// The rule of <see cref="ExecutionCategory.Clipboard"/>.
+    /// </summary>
+    public ExecutionRule Clipboard { get; init; }
+
+    /// <summary>
     /// Whether the session has a file system: <see cref="ExecutionPolicyMode.Allow"/> gives it one, and any other mode none, every file statement and member
     /// refusing with that mode. Its audit level says which file operations the audit log records.
     /// </summary>
@@ -266,6 +278,7 @@ public sealed record class ExecutionPolicy
         ExecutionCategory.Registry => Registry,
         ExecutionCategory.Environment => Environment,
         ExecutionCategory.Network => Network,
+        ExecutionCategory.Clipboard => Clipboard,
         _ => throw new ArgumentOutOfRangeException(nameof(category), category, null),
     };
 
@@ -306,7 +319,7 @@ public sealed record class ExecutionPolicy
     /// </summary>
     public bool IsPassThrough => LibraryImports.IsPassThrough && Automation.IsPassThrough && ProcessLaunch.IsPassThrough && Keystrokes.IsPassThrough
         && FileSystemWrite.IsPassThrough && FileSystemRead.IsPassThrough && Registry.IsPassThrough && Environment.IsPassThrough && Network.IsPassThrough
-        && FileIO.IsPassThrough
+        && Clipboard.IsPassThrough && FileIO.IsPassThrough
         && Rules.IsEmpty
         && RefusedSettings is null;
 
@@ -471,6 +484,7 @@ public sealed record class ExecutionPolicy
             Registry = Registry.Stricter(other.Registry),
             Environment = Environment.Stricter(other.Environment),
             Network = Network.Stricter(other.Network),
+            Clipboard = Clipboard.Stricter(other.Clipboard),
             FileIO = FileIO.Stricter(other.FileIO),
             Rules = Merged(Rules, other.Rules),
             RefusedSettings = RefusedSettings ?? other.RefusedSettings,

@@ -67,6 +67,11 @@ public record class SdkExecutionPolicyOptions
     public SdkExecutionRuleOptions Network { get; set; } = new();
 
     /// <summary>
+    /// The rule of the system's clipboard (<see cref="ExecutionCategory.Clipboard"/>).
+    /// </summary>
+    public SdkExecutionRuleOptions Clipboard { get; set; } = new();
+
+    /// <summary>
     /// Whether a session has a file system at all (<see cref="ExecutionPolicy.FileIO"/>).
     /// </summary>
     public SdkExecutionRuleOptions FileIO { get; set; } = new();
@@ -176,6 +181,7 @@ public record class SdkExecutionPolicyOptions
                 (nameof(Registry), ExecutionCategory.Registry, Registry),
                 (nameof(Environment), ExecutionCategory.Environment, Environment),
                 (nameof(Network), ExecutionCategory.Network, Network),
+                (nameof(Clipboard), ExecutionCategory.Clipboard, Clipboard),
                 (nameof(FileIO), null, FileIO),
             ])
         {
@@ -200,6 +206,7 @@ public record class SdkExecutionPolicyOptions
             Registry = Registry.ToRule(),
             Environment = Environment.ToRule(),
             Network = Network.ToRule(),
+            Clipboard = Clipboard.ToRule(),
             FileIO = FileIO.ToRule(),
             Rules = rules.Count == 0 ? ExecutionPolicy.Default.Rules : rules.ToImmutable(),
             TrustedLibraries = trusted,
