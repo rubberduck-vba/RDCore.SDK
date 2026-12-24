@@ -123,7 +123,7 @@ public sealed record class FormDescriptor(
 
     /// <summary>
     /// The form's <c>HelpContextID</c> designer property, the number of its help topic, or <c>null</c> when the designer block does not set it or sets it to
-    /// something that is not a number.
+    /// something other than a decimal whole number that fits in a Long.
     /// </summary>
     public int? HelpContextID
         => int.TryParse(Properties.GetValueOrDefault("HelpContextID"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture,
