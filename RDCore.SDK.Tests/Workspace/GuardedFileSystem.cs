@@ -20,13 +20,19 @@ internal sealed class GuardedFileSystem(params (string Path, string Target)[] li
     private IDirectory? _directory;
     private IFileInfoFactory? _fileInfo;
 
-    /// <summary>The calls that would have left the machine.</summary>
+    /// <summary>
+    /// The calls that would have left the machine.
+    /// </summary>
     public IReadOnlyCollection<string> Left => _left;
 
-    /// <summary>The current folder, when the test says it.</summary>
+    /// <summary>
+    /// The current folder, when the test says it.
+    /// </summary>
     public string? CurrentDirectory { get; init; }
 
-    /// <summary>The paths whose attributes were asked for.</summary>
+    /// <summary>
+    /// The paths whose attributes were asked for.
+    /// </summary>
     public IReadOnlyCollection<string> Asked => _asked;
 
     public override IFile File => _file ??= new GuardedFile(this);
@@ -149,7 +155,7 @@ internal sealed class GuardedFileSystem(params (string Path, string Target)[] li
         }
     }
 
-    // resolving a path looks up each of its names that has a ~, on the machine that has it.
+    // resolving a path is a call with it.
     private sealed class GuardedPath(GuardedFileSystem files) : MockPath(files)
     {
         public override string GetFullPath(string path)

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <!-- Why a file that a project lists is not loaded (ProjectFilePaths.RefusalOf). {0} is the path, as the project's file writes it; {1} is the folder of the project. -->
+  <!-- Why a file that a project lists is not loaded (ProjectFilePaths.RefusalOf). {0} is the path, as the project's file writes it; {1} is the folder of the project.
+       ProjectFile_OwnFileLeavesTheMachine is for a file the project is read from (ProjectFilePaths.ThrowIfRefused): {0} is the file, {1} its folder. -->
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>

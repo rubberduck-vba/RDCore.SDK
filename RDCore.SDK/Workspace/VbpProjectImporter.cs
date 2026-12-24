@@ -358,7 +358,7 @@ public static class VbpProjectImporter
             if (relative is null)
             {
                 // a file outside the .vbp's folder is the project's, written relative to the .vbp's folder; one that cannot be (another drive) is noted.
-                // It is worked out of the text: resolving it (Path.GetFullPath) can ask the file system for a name that has a ~, through a link too.
+                // It is worked out of the text: nothing is asked of the file system here.
                 relative = folder is null ? null : ProjectFilePaths.RelativeTo(folder, path);
                 if (relative is null)
                 {

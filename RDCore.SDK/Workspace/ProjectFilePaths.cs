@@ -16,10 +16,8 @@ public sealed class ProjectFileRefusedException(string message) : IOException(me
 /// </summary>
 /// <remarks>
 /// <para>
-/// A <c>.rdproj</c> or a <c>.vbp</c> comes with the project, from an archive or a repository, and may name any path. On Windows, asking whether a file of a
-/// share exists connects to its machine, and may offer it the user's credentials. So whoever reads a path that a project's file names asks
-/// <see cref="LeavesTheMachine"/> first, before any call that can reach the file system with it, <see cref="Path.GetFullPath(string)"/> included: it looks
-/// up a name that has a <c>~</c>.
+/// A <c>.rdproj</c> or a <c>.vbp</c> comes with the project, and may name any path. Whoever reads a path that a project's file names asks
+/// <see cref="LeavesTheMachine"/> first, before any other call with it, <see cref="Path.GetFullPath(string)"/> included.
 /// </para>
 /// <para>
 /// A path on a drive is the machine's, and so is a network drive the user mapped. A project the user opened from a share may list the files of that share.
@@ -232,7 +230,7 @@ public static class ProjectFilePaths
         }
     }
 
-    // .NET takes the \??\ off a link's target, and leaves a name of the NT namespace that reads as a relative path: \??\GLOBALROOT\Device\Mup\host\share.
+    // a link's target may be a name of the NT namespace that reads as a relative path.
     private static bool IsDevice(string target)
         => target.Split('/', '\\').SkipWhile(segment => segment.Equals("Global", StringComparison.OrdinalIgnoreCase)).FirstOrDefault() is { } first
             && (first.Equals("UNC", StringComparison.OrdinalIgnoreCase) || first.Equals("GLOBALROOT", StringComparison.OrdinalIgnoreCase));
