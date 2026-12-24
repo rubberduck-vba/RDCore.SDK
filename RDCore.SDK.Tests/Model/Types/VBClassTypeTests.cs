@@ -73,13 +73,14 @@ public sealed class VBClassTypeTests
     }
 
     [TestMethod]
-    public void ANonPublicAccessorOfTheDefaultProperty_IsLeftOut()
+    public void AFriendAccessorOfTheDefaultProperty_IsOneOfThem()
     {
         var get = Marked(Get("Value"));
+        var let = Let("Value", AccessModifier.Friend);
 
-        var classType = TypeOf(get, Let("Value", AccessModifier.Friend));
+        var classType = TypeOf(get, let);
 
-        CollectionAssert.AreEqual(new[] { get }, classType.DefaultAccessors.ToArray());
+        CollectionAssert.AreEqual(new VBTypeMemberSymbol[] { get, let }, classType.DefaultAccessors.ToArray());
     }
 
     [TestMethod]
@@ -117,8 +118,9 @@ public sealed class VBClassTypeTests
     {
         var changed = new VBEventMemberSymbol(Root, ClassModule().Uri, "Changed", ScopeKind.Instance, R, R, AccessModifier.Public);
         var let = Marked(Let("Value"));
+        var sameName = new VBEventMemberSymbol(Root, ClassModule().Uri, "Value", ScopeKind.Instance, R, R, AccessModifier.Public);
 
-        CollectionAssert.AreEqual(new[] { let }, TypeOf(Marked(changed), let).DefaultAccessors.ToArray());
+        CollectionAssert.AreEqual(new[] { let }, TypeOf(Marked(changed), let, sameName).DefaultAccessors.ToArray());
     }
 
     [TestMethod]

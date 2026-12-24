@@ -151,14 +151,12 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
         };
     }
 
-    private static bool IsPublicOfAnObject(VBTypeMemberSymbol member)
-        => member is not VBEventMemberSymbol && member.AccessModifier is AccessModifier.Public or AccessModifier.Implicit;
-
     private static bool IsMarkedDefault(VBTypeMemberSymbol member)
-        => IsPublicOfAnObject(member) && member.TryGetProperty(SymbolProperties.UserMemId, out var userMemId) && userMemId == WellKnownDispIds.Value;
+        => member is not VBEventMemberSymbol && member.AccessModifier is AccessModifier.Public or AccessModifier.Implicit
+            && member.TryGetProperty(SymbolProperties.UserMemId, out var userMemId) && userMemId == WellKnownDispIds.Value;
 
-    private static ImmutableArray<VBTypeMemberSymbol> PublicNamed(ImmutableArray<VBTypeMemberSymbol> members, string name)
-        => [.. members.Where(member => IsPublicOfAnObject(member) && string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase))];
+    private static ImmutableArray<VBTypeMemberSymbol> Named(ImmutableArray<VBTypeMemberSymbol> members, string name)
+        => [.. members.Where(member => member is not VBEventMemberSymbol && string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase))];
 
     /// <summary>
     /// An array of class types that this class directly inherits from, including interfaces.
@@ -190,21 +188,24 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     public VBTypeMemberSymbol? DefaultMember { get => _defaultMember; init => _defaultMember = value; }
 
     /// <summary>
-    /// The members of <see cref="Members"/> that are the class's default property: its <c>Public</c> or implicitly public <c>Property Get</c>,
-    /// <c>Property Let</c> and <c>Property Set</c>, those of them it declares. An assignment to an object of the class binds one of them
+    /// The members of <see cref="Members"/> that are the class's default property: its <c>Property Get</c>, <c>Property Let</c> and <c>Property Set</c>,
+    /// those of them it declares. An assignment through the default property binds its <c>Property Let</c> or <c>Property Set</c>
     /// (<strong>MS-VBAL §5.4.3.8</strong>, <strong>§5.4.3.9</strong>), and a read binds <see cref="DefaultMember"/> (<strong>MS-VBAL §5.5.1.2.13</strong>).
     /// </summary>
     /// <remarks>
-    /// The default property is the name of <see cref="DefaultMember"/>; where there is none, the name of the first public member marked
-    /// <c>VB_UserMemId = 0</c>. Every accessor of that name belongs to it, whether it carries the attribute itself or not. A default function, subroutine
-    /// or variable is returned the same way, as the one member of its name. Members of any other name are left out, marked or not. An interface the class
-    /// implements does not give the class its default property.
+    /// The default property is the name of <see cref="DefaultMember"/>; where there is none, the name of the first <c>Public</c> or implicitly public
+    /// member marked <c>VB_UserMemId = 0</c>. Every accessor of that name belongs to it, whether it carries the attribute itself or not. A default function,
+    /// subroutine or variable is returned the same way, as the one member of its name. Members of any other name are left out, marked or not. An interface
+    /// the class implements does not give the class its default property.
+    /// <para>
+    /// A <c>Friend</c> accessor of that name is one of them, as it is one of <see cref="Members"/>: a caller in another project leaves it out by its access.
+    /// </para>
     /// <para>
     /// The array is made from <see cref="Members"/> each time it is read, and is not stored.
     /// </para>
     /// </remarks>
     public ImmutableArray<VBTypeMemberSymbol> DefaultAccessors
-        => (DefaultMember ?? Members.FirstOrDefault(IsMarkedDefault))?.Name is { } name ? PublicNamed(Members, name) : [];
+        => (DefaultMember ?? Members.FirstOrDefault(IsMarkedDefault))?.Name is { } name ? Named(Members, name) : [];
 
     private readonly static Lazy<VBObjectValue> _defaultValue = new(() => VBObjectValue.Nothing, LazyThreadSafetyMode.PublicationOnly);
     public override VBObjectValue DefaultValue => _defaultValue.Value;
