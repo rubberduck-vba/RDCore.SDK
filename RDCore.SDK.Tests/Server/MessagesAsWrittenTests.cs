@@ -111,14 +111,14 @@ public sealed class MessagesAsWrittenTests
     [TestMethod]
     [DataRow("Content-Length: 80\r\n", DisplayName = "in a header")]
     [DataRow("Content-Length: 80\r\n\r\n{\"jsonrpc\":", DisplayName = "in a body")]
-    public async Task AnInputThatEndsInAMessage_PassesOnWhatThereIsOfIt(string rest)
+    public async Task AnInputThatEndsInAMessage_LeavesOutWhatThereIsOfIt(string rest)
     {
         var messages = new MessagesAsWritten();
 
         var passedOn = await PassedOnAsync(messages, Message(Dated) + rest);
 
-        Assert.EndsWith(rest, passedOn);
-        Assert.AreEqual(Dated, Text(Taken(messages, passedOn[..^rest.Length]).Single()));
+        Assert.AreEqual(Message("[1]"), passedOn);
+        Assert.AreEqual(Dated, Text(Taken(messages, passedOn).Single()));
     }
 
     [TestMethod]

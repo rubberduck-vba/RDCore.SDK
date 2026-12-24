@@ -44,8 +44,8 @@ internal sealed class MessagesAsWritten
     /// </summary>
     /// <remarks>
     /// What OmniSharp answers with an error whatever it holds (text that is not JSON, <c>[]</c>, a value that is neither an object nor an array) is passed on
-    /// as it is. So is what is left at the end of the input, and everything from a header that cannot be read (no valid <c>Content-Length</c>, or no end
-    /// after 4096 bytes). The stream is read asynchronously, by one reader. Disposed, it disposes <paramref name="input"/>.
+    /// as it is. So is everything from a header that cannot be read (no valid <c>Content-Length</c>, or no end after 4096 bytes). What there is of a message
+    /// when the input ends is left out: OmniSharp's loop goes on reading an input that ended for as long as it has something left to parse. The stream is read asynchronously, by one reader. Disposed, it disposes <paramref name="input"/>.
     /// </remarks>
     /// <param name="input">The stream the peer's messages arrive on.</param>
     /// <returns>The stream OmniSharp reads.</returns>
@@ -109,9 +109,8 @@ internal sealed class MessagesAsWritten
         // what is ready to be passed on.
         private ReadOnlyMemory<byte> _ready;
 
-        // the input is passed on unchanged from here: a header could not be read, or the input has ended.
+        // the input is passed on unchanged from here: a header could not be read.
         private bool _unchanged;
-        private bool _ended;
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
@@ -125,7 +124,7 @@ internal sealed class MessagesAsWritten
             {
                 if (_unchanged)
                 {
-                    return _ended ? 0 : await inner.ReadAsync(buffer, cancellationToken);
+                    return await inner.ReadAsync(buffer, cancellationToken);
                 }
 
                 if (TryReadMessage())
@@ -135,12 +134,12 @@ internal sealed class MessagesAsWritten
 
                 MakeRoom();
                 var read = await inner.ReadAsync(_received.AsMemory(_end), cancellationToken);
-                _end += read;
                 if (read == 0)
                 {
-                    _ended = true;
-                    PassOnTheRest();
+                    return 0;
                 }
+
+                _end += read;
             }
 
             var count = Math.Min(buffer.Length, _ready.Length);
