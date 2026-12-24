@@ -217,7 +217,7 @@ public static class SyntaxNodeWalk
     // Each node under the first comes with the node it is a child of. written walks the WrittenChildNodes of each node, else its ChildNodes.
     private static IEnumerable<(SyntaxNode Node, SyntaxNode? Parent)> Walk(SyntaxNode node, bool written)
     {
-        // two lists used as one stack, the next node last: a walk allocates them and their growth, nothing for each node.
+        // two lists used as one stack, the next node last: nothing is allocated for each node, but for a procedure with header alternatives.
         var pending = new List<SyntaxNode>();
         var parents = new List<SyntaxNode>();   // the node each pending one is a child of
         var holder = node;

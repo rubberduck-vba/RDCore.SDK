@@ -141,7 +141,7 @@ public sealed class SyntaxNodeWalkTests
         Assert.AreSame(module, parents[equalTwin]);
     }
 
-    // every kind of node that holds others: the literal order a walk gives, the ElseIf and Else branches of an If before the statements after Then.
+    // If, single-line If, Select Case, For, declared bounds and ReDim: the order a walk gives. A block If gives ElseIf and Else before Then's statements.
     [TestMethod]
     public void EveryKindOfHolder_IsWalkedInTheSameOrder()
     {
