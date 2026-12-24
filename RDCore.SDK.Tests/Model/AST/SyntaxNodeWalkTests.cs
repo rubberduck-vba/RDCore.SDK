@@ -140,4 +140,105 @@ public sealed class SyntaxNodeWalkTests
         Assert.AreSame(module, parents[twin]);
         Assert.AreSame(module, parents[equalTwin]);
     }
+
+    // If, single-line If, Select Case, For, declared bounds and ReDim: the order a walk gives. A block If gives ElseIf and Else before Then's statements.
+    [TestMethod]
+    public void EveryKindOfHolder_IsWalkedInTheSameOrder()
+    {
+        SimpleNameExpressionNode Name(string name) => new(Id(), Location, name);
+        static void Walks(SyntaxNode node, params SyntaxNode[] expected) => CollectionAssert.AreEqual(expected, node.Descendants().ToList());
+
+        var (c, t, e, c2, e2) = (Name("c"), Name("then"), Name("else"), Name("elseIfCondition"), Name("elseIf"));
+        var elseIfBlock = new ElseIfBlockStatementNode(Id(), Location, c2, new StatementBlock([e2]));
+        var elseBlock = new ElseBlockStatementNode(Id(), Location, new StatementBlock([e]));
+        Walks(new IfBlockStatementNode(Id(), Location, c, new StatementBlock([t]), [elseIfBlock], elseBlock), c, elseIfBlock, c2, e2, elseBlock, e, t);
+
+        Walks(new InlineIfStatementNode(Id(), Location, c, new StatementBlock([t]), new StatementBlock([e])), c, t, e);
+
+        var (subject, value, first, other) = (Name("subject"), Name("value"), Name("first"), Name("other"));
+        var clause = new CaseValueRangeClauseNode(Id(), Location, value);
+        var caseBlock = new CaseExpressionStatementNode(Id(), Location, [clause], new StatementBlock([first]));
+        var caseElse = new CaseElseClauseStatementNode(Id(), Location, new StatementBlock([other]));
+        Walks(new SelectCaseStatementNode(Id(), Location, subject, [caseBlock], caseElse), subject, caseBlock, clause, value, first, caseElse, other);
+
+        var (i, from, to, step, body, next) = (Name("i"), Name("from"), Name("to"), Name("step"), Name("body"), Name("i"));
+        Walks(new ForStatementNode(Id(), Location, i, from, to, step, new StatementBlock([body])) { NextExpression = next }, i, from, to, step, body, next);
+
+        var (low, high) = (Name("low"), Name("high"));
+        var declared = new ArrayBoundsNode(Id(), Location, [new ArrayDimensionBound("low", "high", low, high)]);
+        Walks(new VariableDeclarationNode(Id(), Location, "a", [declared]), declared, low, high);
+
+        var (target, lower, upper) = (Name("a"), Name("lower"), Name("upper"));
+        var dimension = new RedimDimensionNode(Id(), Location, lower, upper);
+        var bounds = new RedimBoundsNode(Id(), Location, [dimension]);
+        Walks(new RedimDeclarationNode(Id(), Location, target, [bounds]), target, bounds, dimension, lower, upper);
+    }
+
+    // 10 procedures of 10 loops, each with a condition and one statement: 310 nodes. An object for each node would be at least 7,440 bytes.
+    [TestMethod]
+    [DataRow("Descendants", 310)]
+    [DataRow("WrittenDescendants", 310)]
+    [DataRow("WrittenNodesWithParent", 311)]
+    public void AWalk_AllocatesNothingForEachNode(string walk, int nodes)
+    {
+        SyntaxNode Loop() => new WhileWendStatementNode(Id(), Location, new SimpleNameExpressionNode(Id(), Location, "condition"),
+            new StatementBlock([new SimpleNameExpressionNode(Id(), Location, "statement")]));
+        var module = new ModuleNode(Id(), Location,
+            [.. Enumerable.Range(0, 10).Select(_ => new MemberDeclarationNode(Id(), Location, [.. Enumerable.Range(0, 10).Select(_ => Loop())], "P", MemberKind.Procedure))]);
+
+        Assert.AreEqual(nodes, Count(module, walk));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var count = Count(module, walk);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.AreEqual(nodes, count);
+        Assert.IsLessThan(4096L, allocated);
+    }
+
+    private static int Count(SyntaxNode root, string walk)
+    {
+        var count = 0;
+        switch (walk)
+        {
+            case "Descendants":
+                foreach (var _ in root.Descendants())
+                {
+                    count++;
+                }
+
+                break;
+
+            case "WrittenDescendants":
+                foreach (var _ in root.WrittenDescendants())
+                {
+                    count++;
+                }
+
+                break;
+
+            case "WrittenNodesWithParent":
+                foreach (var _ in root.WrittenNodesWithParent())
+                {
+                    count++;
+                }
+
+                break;
+        }
+
+        return count;
+    }
+
+    // a walk keeps nothing between two enumerations: one stopped early, then others of the same enumerable, start at the first node.
+    [TestMethod]
+    public void AWalkStoppedEarly_AndStartedAgain_GivesTheSameNodes()
+    {
+        var condition = new SimpleNameExpressionNode(Id(), Location, "condition");
+        var statement = new SimpleNameExpressionNode(Id(), Location, "statement");
+        var loop = new WhileWendStatementNode(Id(), Location, condition, new StatementBlock([statement]));
+        var walk = new ModuleNode(Id(), Location, [loop]).Descendants();
+
+        Assert.AreSame(loop, walk.First());
+        CollectionAssert.AreEqual(new SyntaxNode[] { loop, condition, statement }, walk.ToList());
+        CollectionAssert.AreEqual(new SyntaxNode[] { loop, condition, statement }, walk.ToList());
+    }
 }
