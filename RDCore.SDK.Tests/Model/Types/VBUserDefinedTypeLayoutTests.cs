@@ -308,4 +308,89 @@ public sealed class VBUserDefinedTypeLayoutTests
         Assert.AreEqual(36, layout.Fields[0].Width, "T: 3 Rows of 3 Longs");
         Assert.AreEqual(36, layout.OffsetOf("After"), "After follows T, and does not start where T does");
     }
+
+    // a record of type, each of its fixed-size arrays with the bounds 1 To count. No element of an array is made.
+    private static VBUserDefinedTypeValue RecordOf(VBUserDefinedType type, int count)
+    {
+        var defaults = Substitute.For<IVariableDefaults>();
+        defaults.DefaultValueOf(Arg.Any<Symbol>()).Returns(call => ((ITypedSymbol)call.Arg<Symbol>()).ResolvedType switch
+        {
+            VBFixedSizeArrayType array => new VBFixedSizeArrayValue([(1, count)], array.ItemType),
+            VBUserDefinedType nested => new VBUserDefinedTypeValue(nested, defaults),
+            var field => field.DefaultValue,
+        });
+        return new VBUserDefinedTypeValue(type, defaults);
+    }
+
+    // 33 Doubles, 264 bytes.
+    private static VBUserDefinedType WideRecord()
+        => Udt("Wide", [.. Enumerable.Range(0, 33).Select(index => ($"D{index}", (VBType)VBDoubleType.TypeInfo))]);
+
+    private static VBUserDefinedType HolderOf(VBType element)
+        => Udt("Holder", ("Tag", VBByteType.TypeInfo), ("Items", new VBFixedSizeArrayType(element)), ("After", VBByteType.TypeInfo));
+
+    [TestMethod]
+    public void ARecordPastTheLimit_IsTooLarge_AndSoIsARecordNestingIt()
+    {
+        var holder = HolderOf(WideRecord());
+        var outer = Udt("Outer", ("H", holder), ("After", VBByteType.TypeInfo));
+
+        var layout = VBUserDefinedTypeLayout.Of(RecordOf(holder, 16_000_000));
+        var nesting = VBUserDefinedTypeLayout.Of(RecordOf(outer, 16_000_000));
+
+        Assert.IsTrue(layout.IsTooLarge);
+        Assert.AreEqual((int.MaxValue, int.MaxValue), (layout.Size, layout.UnpaddedSize));
+        Assert.AreSequenceEqual<int>([0, 8, int.MaxValue], layout.Fields.Select(field => field.Offset));
+        Assert.AreSequenceEqual<int>([1, int.MaxValue, 1], layout.Fields.Select(field => field.Width));
+        Assert.IsTrue(nesting.IsTooLarge);
+        Assert.AreEqual(int.MaxValue, nesting.OffsetOf("After"));
+    }
+
+    [TestMethod]
+    public void ARecordOfAThousandRecords_IsNotTooLarge()
+    {
+        var holder = Udt("Holder", ("Items", new VBFixedSizeArrayType(WideRecord())));
+
+        var layout = VBUserDefinedTypeLayout.Of(RecordOf(holder, 1_000));
+
+        Assert.IsFalse(layout.IsTooLarge);
+        Assert.AreEqual((264_000, 264_000), (layout.Size, layout.UnpaddedSize));
+    }
+
+    [TestMethod]
+    public void TheLimit_IsTheLongestArrayOfBytes()
+    {
+        var full = Udt("Full", ("Items", new VBFixedSizeArrayType(VBByteType.TypeInfo)));
+        var past = Udt("Past", ("Items", new VBFixedSizeArrayType(VBByteType.TypeInfo)), ("Last", VBByteType.TypeInfo));
+
+        var atLimit = VBUserDefinedTypeLayout.Of(RecordOf(full, Array.MaxLength));
+        var pastLimit = VBUserDefinedTypeLayout.Of(RecordOf(past, Array.MaxLength));
+
+        Assert.AreEqual((false, Array.MaxLength), (atLimit.IsTooLarge, atLimit.Size));
+        Assert.AreEqual((true, int.MaxValue), (pastLimit.IsTooLarge, pastLimit.Size));
+    }
+
+    [TestMethod]
+    public void ARecordTooLargeInMemory_HasNoUnpaddedSize_ThoughItsCharactersWouldFit()
+    {
+        // 16,000,000 String * 100: 3.2 billion bytes in memory, 1.6 billion characters.
+        var holder = Udt("Holder", ("Items", new VBFixedSizeArrayType(new VBFixedStringType(100))));
+
+        var layout = VBUserDefinedTypeLayout.Of(RecordOf(holder, 16_000_000));
+
+        Assert.AreEqual((int.MaxValue, int.MaxValue), (layout.Size, layout.UnpaddedSize));
+    }
+
+    [TestMethod]
+    public void AnArrayOfRecordsWhoseElementWasSet_IsMeasuredFromThatElement()
+    {
+        var row = Udt("Row", ("Cells", new VBFixedSizeArrayType(VBLongType.TypeInfo)));
+        var table = Udt("Table", ("Rows", new VBFixedSizeArrayType(row)));
+        var record = RecordOf(table, 2);
+        var element = new ValueBindingHandle(new VBRuntimeValue<VBRuntimeUserDefinedTypeValue>(new VBRuntimeUserDefinedTypeValue(RecordOf(row, 3))));
+
+        Assert.IsTrue(((VBArrayValue)record.StoredFieldAt(0)!).TrySetElementAt(0, element));
+
+        Assert.AreEqual(24, VBUserDefinedTypeLayout.Of(record).Size, "2 Rows of 3 Longs");
+    }
 }

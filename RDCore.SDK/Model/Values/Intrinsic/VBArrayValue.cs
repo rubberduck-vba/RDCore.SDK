@@ -1114,6 +1114,11 @@ public abstract record class VBArrayValue : VBTypedValue
         }
     }
 
+    // the record an array of records is measured from (VBUserDefinedTypeLayout), read with no block and no cell made: the first element's where it has a
+    // cell, and otherwise the record each element starts as; null where the array has no element, or each starts as its type's default.
+    internal VBTypedValue? RecordToMeasure()
+        => _length == 0 ? null : MadeCell(0) is { } cell ? ReadElement(cell) : _store.StartRecord;
+
     // an element of an array that is not known is not known either, whatever its own cell says: the cells are shared by every view of the array,
     // so what the array is read as decides.
     private VBTypedValue ReadElement(IBindingHandle cell)
@@ -1480,6 +1485,9 @@ public abstract record class VBArrayValue : VBTypedValue
 
         // the shape of an element that is a record; null for an element of another type.
         public RecordShape? Records => (_making as RecordStart)?.Shape;
+
+        // the record each element of an array of records starts as, made if it is not yet; null where each starts as its type's default.
+        public VBUserDefinedTypeValue? StartRecord => (_making as RecordStart)?.StartOf(elementDefault);
 
         // the block of the elements held as bytes, or of the records, made on first need: an array none of whose elements is written holds zero bytes, each
         // known.

@@ -32,6 +32,9 @@ namespace RDCore.SDK.Model.Types;
 /// fixed-length <c>String</c> field is Unicode in memory and ANSI in a record. <c>Len</c> and <c>LenB</c> disagree
 /// about a UDT for the padding, and for a fixed-length <c>String</c> field, which <c>Len</c> counts as its characters.
 /// </para>
+/// <para>
+/// A record of more than <see cref="Array.MaxLength"/> bytes cannot be held: its layout is too large (<see cref="IsTooLarge"/>).
+/// </para>
 /// </remarks>
 public sealed class VBUserDefinedTypeLayout
 {
@@ -300,8 +303,8 @@ public sealed class VBUserDefinedTypeLayout
     private static VBUserDefinedTypeLayout Of(VBUserDefinedType type, VBUserDefinedTypeValue? record, int pointerWidth, HashSet<VBUserDefinedType> nesting)
     {
         var fields = new List<VBUserDefinedTypeField>();
-        var offset = 0;
-        var unpadded = 0;
+        var offset = 0L;
+        var unpadded = 0L;
         var alignment = 1;
 
         var index = 0;
@@ -310,7 +313,7 @@ public sealed class VBUserDefinedTypeLayout
             var (width, fieldAlignment, unpaddedWidth) = MeasureOf(field.ResolvedType, record?.StoredFieldAt(index++), pointerWidth, nesting);
 
             offset = AlignedTo(offset, fieldAlignment);
-            fields.Add(new VBUserDefinedTypeField(field, offset, width));
+            fields.Add(new VBUserDefinedTypeField(field, Limited(offset), Limited(width)));
 
             offset += width;
             unpadded += unpaddedWidth;
@@ -320,8 +323,12 @@ public sealed class VBUserDefinedTypeLayout
         // "a linear concatenation of the aggregated data values possibly with implementation defined padding
         // between data values" - and trailing padding too, so that an array of the type keeps every element
         // aligned, which is what makes the type's own size a multiple of its own alignment.
-        return new VBUserDefinedTypeLayout(fields, AlignedTo(offset, alignment), unpadded, alignment, pointerWidth);
+        var size = Limited(AlignedTo(offset, alignment));
+        return new VBUserDefinedTypeLayout(fields, size, size == int.MaxValue ? size : (int)unpadded, alignment, pointerWidth);
     }
+
+    // a number of bytes as a layout gives it: int.MaxValue for any number past what a record can be.
+    private static int Limited(long bytes) => bytes > Array.MaxLength ? int.MaxValue : (int)bytes;
 
     /// <summary>
     /// Each field, in declaration order, with the offset it sits at.
@@ -329,9 +336,19 @@ public sealed class VBUserDefinedTypeLayout
     public IReadOnlyList<VBUserDefinedTypeField> Fields { get; }
 
     /// <summary>
-    /// The in-memory size of the whole type, padding included: what <c>LenB</c> reports.
+    /// The in-memory size of the whole type, padding included: what <c>LenB</c> reports. <see cref="int.MaxValue"/> when the layout is too large
+    /// (<see cref="IsTooLarge"/>).
     /// </summary>
     public int Size { get; }
+
+    /// <summary>
+    /// Whether the type, or the record measured, takes more than <see cref="Array.MaxLength"/> bytes in memory, more than can be held.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Size"/> and <see cref="UnpaddedSize"/> are then <see cref="int.MaxValue"/>, and so is the offset or the width of a field past
+    /// <see cref="Array.MaxLength"/>: none of them is a number of bytes to allocate, or to report to a program.
+    /// </remarks>
+    public bool IsTooLarge => Size == int.MaxValue;
 
     /// <summary>
     /// The fields' widths added up with no padding between or after them, a fixed-length <c>String</c> counted as its characters
@@ -341,7 +358,7 @@ public sealed class VBUserDefinedTypeLayout
     /// MS-VBAL §6.1.2.11.1.22 says <c>Len</c> of a record "returns the size as it will be written to the file"; MS-VBA reports this
     /// instead, a variable-length <c>String</c>, an object or a resizable array field counting the pointer it is and not what it
     /// points at, and RD-VBA does as MS-VBA does: <c>Len</c> of a record of a <c>Long</c> and a <c>String</c> is 12 in a 64-bit
-    /// host, whatever the <c>String</c> holds.
+    /// host, whatever the <c>String</c> holds. <see cref="int.MaxValue"/> when the layout is too large (<see cref="IsTooLarge"/>).
     /// </remarks>
     public int UnpaddedSize { get; }
 
@@ -363,7 +380,7 @@ public sealed class VBUserDefinedTypeLayout
     /// (<see cref="Of(VBUserDefinedTypeValue, int)"/>), which a type alone does not know.
     /// </remarks>
     public static int WidthOf(VBType type, int pointerWidth)
-        => type is VBUserDefinedType udt ? Of(udt, pointerWidth).Size : MeasureOf(type, held: null, pointerWidth, []).Width;
+        => type is VBUserDefinedType udt ? Of(udt, pointerWidth).Size : Limited(MeasureOf(type, held: null, pointerWidth, []).Width);
 
     /// <summary>
     /// The offset of the field named <paramref name="name"/>, or <c>null</c> when the type has no such field.
@@ -379,7 +396,8 @@ public sealed class VBUserDefinedTypeLayout
     // where a String field is a pointer whether it points at anything or not.
     // A field's value, when there is one, measures what its type cannot: a fixed-size array's elements, and a nested record's own.
     // The unpadded width is the field's share of UnpaddedSize: its width, but for the fields that hold padding or Unicode inline.
-    private static (int Width, int Alignment, int UnpaddedWidth) MeasureOf(VBType? type, VBTypedValue? held, int pointerWidth, HashSet<VBUserDefinedType> nesting) => type switch
+    private static (long Width, int Alignment, long UnpaddedWidth) MeasureOf(VBType? type, VBTypedValue? held, int pointerWidth,
+        HashSet<VBUserDefinedType> nesting) => type switch
     {
         null => (0, 1, 0),
 
@@ -412,20 +430,23 @@ public sealed class VBUserDefinedTypeLayout
 
     private static int VariantWidth(int pointerWidth) => pointerWidth == 8 ? 24 : 16;
 
-    private static (int Width, int Alignment, int UnpaddedWidth) MeasureArray(
+    private static (long Width, int Alignment, long UnpaddedWidth) MeasureArray(
         VBFixedSizeArrayType array, VBArrayValue? held, int pointerWidth, HashSet<VBUserDefinedType> nesting)
     {
         // the elements are measured by their type: an element that is a record is as wide as any other of its type, whose own arrays have the same
-        // lengths as the first element's (the bounds are the declaration's), which a record that holds arrays is measured from.
+        // lengths as the first element's (the bounds are the declaration's), which a record that holds arrays is measured from. Measuring makes no
+        // element: an element of an array makes the block of all of them, which may be more memory than there is.
         var count = held?.Length ?? 0;
-        var first = count > 0 ? held!.ElementAt(0) : null;
+        var first = array.ItemType is VBUserDefinedType ? held?.RecordToMeasure() : null;
         var (elementWidth, elementAlignment, unpaddedElementWidth) = MeasureOf(array.ItemType, first, pointerWidth, nesting);
-        return (elementWidth * count, elementAlignment, unpaddedElementWidth * count);
+
+        // the product stops at int.MaxValue, which is too large already, so that the widths of a type's fields add up in a long.
+        return (Math.Min(elementWidth * count, int.MaxValue), elementAlignment, Math.Min(unpaddedElementWidth * count, int.MaxValue));
     }
 
     // a nested UDT contributes its own padded size and its own alignment, so a field after it starts on a
     // boundary the nested type would itself have been placed on.
-    private static (int Width, int Alignment, int UnpaddedWidth) MeasureNested(
+    private static (long Width, int Alignment, long UnpaddedWidth) MeasureNested(
         VBUserDefinedType nested, VBUserDefinedTypeValue? held, int pointerWidth, HashSet<VBUserDefinedType> nesting)
     {
         // VBA forbids a UDT that contains itself by value, but nothing in this model does, and a declaration
@@ -441,7 +462,7 @@ public sealed class VBUserDefinedTypeLayout
         return (inner.Size, inner.Alignment, inner.UnpaddedSize);
     }
 
-    private static int AlignedTo(int offset, int alignment)
+    private static long AlignedTo(long offset, int alignment)
     {
         var boundary = Math.Min(Math.Max(alignment, 1), MaxAlignment);
         var overshoot = offset % boundary;
