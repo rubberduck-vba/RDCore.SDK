@@ -102,19 +102,32 @@ public record class ModuleParseResult
     /// <param name="dead">Where the branches that are not live are, each in the file it is written in. Empty when every branch is live.</param>
     /// <returns>A copy of the parse with the directives marked; this instance when every directive already says what <paramref name="dead"/> says.</returns>
     public ModuleParseResult WithExcludedDirectives(IReadOnlyCollection<Source.SourceLocation> dead)
+        => WithEachTree(ModuleNodeExtensions.WithExcludedDirectives, dead);
+
+    /// <summary>
+    /// The parse with the procedures of <see cref="SyntaxTree"/> and of each of <see cref="BlockModules"/> given their live headers, as
+    /// <see cref="ModuleNodeExtensions.WithLiveHeaders"/> gives them (<strong>MS-VBAL §3.4</strong>). <see cref="First"/> is left as it is.
+    /// </summary>
+    /// <param name="dead">Where the branches that are not live are, each in the file it is written in. Empty when every branch is live.</param>
+    /// <returns>A copy of the parse with the live headers in place; this instance when no procedure takes another header.</returns>
+    public ModuleParseResult WithLiveHeaders(IReadOnlyCollection<Source.SourceLocation> dead) => WithEachTree(ModuleNodeExtensions.WithLiveHeaders, dead);
+
+    // the parse with its own tree and each block's as the function makes them of the dead branches; this instance when it returns each tree it is given.
+    private ModuleParseResult WithEachTree(
+        Func<ModuleNode, IReadOnlyCollection<Source.SourceLocation>, ModuleNode> made, IReadOnlyCollection<Source.SourceLocation> dead)
     {
         ArgumentNullException.ThrowIfNull(dead);
 
-        var tree = SyntaxTree?.WithExcludedDirectives(dead);
+        var tree = SyntaxTree is { } own ? made(own, dead) : null;
         ImmutableArray<BlockModule>.Builder? blocks = null;
         for (var index = 0; index < BlockModules.Length; index++)
         {
             var block = BlockModules[index];
-            var marked = block.SyntaxTree.WithExcludedDirectives(dead);
-            if (!ReferenceEquals(marked, block.SyntaxTree))
+            var ofBlock = made(block.SyntaxTree, dead);
+            if (!ReferenceEquals(ofBlock, block.SyntaxTree))
             {
                 blocks ??= BlockModules.ToBuilder();
-                blocks[index] = block with { SyntaxTree = marked };
+                blocks[index] = block with { SyntaxTree = ofBlock };
             }
         }
 

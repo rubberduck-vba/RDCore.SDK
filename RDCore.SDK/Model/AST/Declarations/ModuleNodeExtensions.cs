@@ -103,7 +103,7 @@ public static class ModuleNodeExtensions
                 continue;
             }
 
-            var excluded = dead.Any(branch => Holds(branch, directive.SourceLocation));
+            var excluded = IsDead(dead, directive.SourceLocation);
             if (excluded != directive.IsExcluded)
             {
                 marked ??= module.Children.ToBuilder();
@@ -113,6 +113,90 @@ public static class ModuleNodeExtensions
 
         return marked is null ? module : module with { Children = marked.ToImmutable() };
     }
+
+    /// <summary>
+    /// The module with the live header of each procedure whose header is written once in each branch of a <c>#If</c> block as the procedure's own, and the
+    /// others as its <see cref="MemberDeclarationNode.HeaderAlternatives"/> (<strong>MS-VBAL §3.4</strong>).
+    /// </summary>
+    /// <param name="module">The module, as it is written.</param>
+    /// <param name="dead">Where the branches that are not live are, each in the file it is written in: a header is in one when the start of its range is,
+    /// both ends of the branch included. Empty when every branch is live.</param>
+    /// <returns>A copy of the module with the live headers in place; <paramref name="module"/> itself when no procedure takes another header.</returns>
+    /// <remarks>
+    /// <para>
+    /// A procedure takes another header when its own is in a dead branch: the first of its alternatives that is in none, and that the same statement closes,
+    /// <c>End Sub</c>, <c>End Function</c> or <c>End Property</c>. When there is none, the procedure is left as it is.
+    /// </para>
+    /// <para>
+    /// The procedure is then the header's node, its range from the start of that header to the end of the procedure, with the body and the
+    /// <see cref="MemberDeclarationNode.EndRange"/> it had. The header it had is an alternative like the others, whose range ends where its dead branch does.
+    /// The procedure stays in the order its file is written in: a declaration that a branch writes before its header comes before the procedure when that
+    /// header is the live one.
+    /// </para>
+    /// <para>
+    /// No header is lost, so this can be asked again of the module it returns when the conditional compilation constants change.
+    /// </para>
+    /// </remarks>
+    public static ModuleNode WithLiveHeaders(this ModuleNode module, IReadOnlyCollection<SourceLocation> dead)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(dead);
+
+        ImmutableArray<SyntaxNode>.Builder? children = null;
+        foreach (var child in module.Children)
+        {
+            if (child is MemberDeclarationNode { HeaderAlternatives.IsDefaultOrEmpty: false } procedure && LiveAlternativeOf(procedure, dead) is { } live)
+            {
+                children ??= module.Children.ToBuilder();
+                Replace(children, procedure, procedure.WithOwnHeader(live, EndOfBranch(dead, procedure.SourceLocation)));
+            }
+        }
+
+        return children is null ? module : module with { Children = children.ToImmutable() };
+    }
+
+    // the header the procedure takes in place of its own; null when its own is live, or when no live one is closed by the statement that closes the procedure.
+    private static MemberDeclarationNode? LiveAlternativeOf(MemberDeclarationNode procedure, IReadOnlyCollection<SourceLocation> dead)
+        => IsDead(dead, procedure.SourceLocation)
+            ? procedure.HeaderAlternatives.FirstOrDefault(header
+                => !IsDead(dead, header.SourceLocation) && IsClosedAlike(header.MemberKind, procedure.MemberKind))
+            : null;
+
+    // End Property closes a Get, a Let and a Set.
+    private static bool IsClosedAlike(MemberKind one, MemberKind other) => one == other || (one.IsProperty() && other.IsProperty());
+
+    // puts a procedure in the place of the one it is made of, then past the neighbours that its new start comes after or before. Only neighbours of the same
+    // file: the children of a module written in several files are not in the order of their positions.
+    private static void Replace(ImmutableArray<SyntaxNode>.Builder children, MemberDeclarationNode written, MemberDeclarationNode procedure)
+    {
+        var at = 0;
+        while (!ReferenceEquals(children[at], written))
+        {
+            at++;
+        }
+
+        for (; at + 1 < children.Count && IsBefore(children[at + 1], procedure); at++)
+        {
+            children[at] = children[at + 1];
+        }
+
+        for (; at > 0 && IsBefore(procedure, children[at - 1]); at--)
+        {
+            children[at] = children[at - 1];
+        }
+
+        children[at] = procedure;
+    }
+
+    // whether one node starts before another of the same file.
+    private static bool IsBefore(SyntaxNode one, SyntaxNode other)
+        => one.SourceLocation.Uri == other.SourceLocation.Uri && one.SourceLocation.Range.Start < other.SourceLocation.Range.Start;
+
+    // where the innermost dead branch that holds a location ends: the branches that hold it are nested, and the innermost is the first to end.
+    private static SourcePosition EndOfBranch(IReadOnlyCollection<SourceLocation> dead, SourceLocation location)
+        => dead.Where(branch => Holds(branch, location)).Min(branch => branch.Range.End);
+
+    private static bool IsDead(IReadOnlyCollection<SourceLocation> dead, SourceLocation location) => dead.Any(branch => Holds(branch, location));
 
     // whether the branch holds where something starts: the range of a branch is inclusive of both its ends, and one of another file holds nothing.
     private static bool Holds(SourceLocation branch, SourceLocation location)
