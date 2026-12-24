@@ -50,6 +50,11 @@ public enum WorkspaceFolderRefusal
     /// There is no folder of that name under the workspace root.
     /// </summary>
     Missing,
+
+    /// <summary>
+    /// The folder is a link to another machine (<see cref="ProjectFilePaths.LeavesTheMachine"/>).
+    /// </summary>
+    AnotherMachine,
 }
 
 /// <summary>
@@ -81,7 +86,8 @@ public sealed record class RefusedWorkspaceFolder(WorkspaceFolderRefusal Reason,
 /// <remarks>
 /// <para>
 /// A workspace lists only folders directly under its own root, by their names. An entry that is an absolute path, that is <c>.</c>, that has a <c>..</c> or a
-/// path separator in it, that names a folder listed before it, or that names a folder that is not there, is not loaded, and is in <see cref="Refused"/>.
+/// path separator in it, that names a folder listed before it, that is a link to another machine, or that names a folder that is not there, is not loaded,
+/// and is in <see cref="Refused"/>.
 /// </para>
 /// <para>
 /// The <see cref="Folders"/> keep the order of the file, which decides what each folder is to the others. The <see cref="Primary"/> folder is the project a
@@ -127,7 +133,9 @@ public sealed record class WorkspaceFolderList
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="fileSystem"/> or <paramref name="folder"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="folder"/> is empty or only white space.</exception>
-    /// <exception cref="IOException">A <c>.rdworkspace</c> is there but could not be read.</exception>
+    /// <exception cref="IOException">
+    /// A <c>.rdworkspace</c> is there but could not be read, or is a link to another machine (<see cref="ProjectFileRefusedException"/>).
+    /// </exception>
     public static WorkspaceFolderList? Read(IFileSystem fileSystem, string folder)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
@@ -153,6 +161,7 @@ public sealed record class WorkspaceFolderList
     // the .rdworkspace of a folder, when it has one that can be read: a file that is not JSON, or not a JSON object, makes no workspace.
     private static Content? ReadFile(IFileSystem fileSystem, string root)
     {
+        ProjectFilePaths.ThrowIfRefused(fileSystem, root, WorkspaceFile.FileName);
         var path = fileSystem.Path.Combine(root, WorkspaceFile.FileName);
         if (!fileSystem.File.Exists(path))
         {
@@ -182,6 +191,7 @@ public sealed record class WorkspaceFolderList
                 : WorkspacePaths.Climbs(entry) ? WorkspaceFolderRefusal.OutsideRoot
                 : entry is "." || entry.IndexOfAny(['/', '\\']) >= 0 ? WorkspaceFolderRefusal.NotDirectlyUnderRoot
                 : !listed.Add(entry) ? WorkspaceFolderRefusal.Duplicate
+                : ProjectFilePaths.LeavesTheMachine(fileSystem, root, entry) ? WorkspaceFolderRefusal.AnotherMachine
                 : !fileSystem.Directory.Exists(path) ? WorkspaceFolderRefusal.Missing
                 : null;
 

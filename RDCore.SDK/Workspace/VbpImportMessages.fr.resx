@@ -25,6 +25,9 @@
   <data name="VbpImport_AbsolutePath" xml:space="preserve">
     <value>« {0} » n'est pas repris : il ne peut pas s'écrire relativement au dossier du projet, et un fichier de projet ne liste aucun chemin absolu.</value>
   </data>
+  <data name="VbpImport_AnotherMachine" xml:space="preserve">
+    <value>« {0} » n'est pas repris : il est sur une autre machine, ou est un périphérique, et les fichiers d'un projet n'y sont pas lus.</value>
+  </data>
   <data name="VbpImport_NotAModule" xml:space="preserve">
     <value>« {0} » est un fichier du projet, et non un module : la plateforme ne le compile pas.</value>
   </data>

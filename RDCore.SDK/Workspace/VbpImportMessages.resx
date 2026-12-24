@@ -25,6 +25,9 @@
   <data name="VbpImport_AbsolutePath" xml:space="preserve">
     <value>'{0}' is not carried over: it cannot be written relative to the project's folder, and a project file lists no absolute path.</value>
   </data>
+  <data name="VbpImport_AnotherMachine" xml:space="preserve">
+    <value>'{0}' is not carried over: it is on another machine, or is a device, and a project's files are not read from there.</value>
+  </data>
   <data name="VbpImport_NotAModule" xml:space="preserve">
     <value>'{0}' is a file of the project, and not a module: the platform does not compile it.</value>
   </data>

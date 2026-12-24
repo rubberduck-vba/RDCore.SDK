@@ -50,6 +50,12 @@ public enum VbpImportNoteKind
     /// run, or used by being referenced.
     /// </summary>
     ProjectType,
+
+    /// <summary>
+    /// A file named by a path to another machine (<c>\\host\share\Util.bas</c>) or to a device, which is refused by its text
+    /// (<see cref="ProjectFilePaths.LeavesTheMachine"/>), unless it is on the share the project's folder is on.
+    /// </summary>
+    AnotherMachine,
 }
 
 /// <summary>
@@ -237,7 +243,8 @@ public static class VbpProjectImporter
     /// The absolute path of the <c>.vbp</c>'s folder, which a path that climbs out of it and comes back in is resolved against (<c>..\MyProj\Util.bas</c>
     /// from <c>MyProj\MyProj.vbp</c> is <c>Util.bas</c>), and which an absolute path is written relative to; <see langword="null"/> when it is not known,
     /// and an absolute path is noted. A file the <c>.vbp</c> lists outside its own folder (<c>..\Shared\Util.bas</c>, or an absolute path) is the project's,
-    /// wherever it is, as in VB6, unless it cannot be written relative to the folder (<see cref="VbpImportNoteKind.AbsolutePath"/>).
+    /// wherever it is, as in VB6, unless it cannot be written relative to the folder (<see cref="VbpImportNoteKind.AbsolutePath"/>) or is on another
+    /// machine (<see cref="VbpImportNoteKind.AnotherMachine"/>).
     /// </param>
     public static VbpImport Import(string vbp, string fileName, ILibrarySource libraries, string? folder = null)
     {
@@ -340,12 +347,19 @@ public static class VbpProjectImporter
                 return null;
             }
 
-            var isAbsolute = Path.IsPathRooted(path) || path.Contains(':');
+            if (ProjectFilePaths.IsElsewhere(path, folder))
+            {
+                notes.Add(new VbpImportNote(VbpImportNoteKind.AnotherMachine, path));
+                return null;
+            }
+
+            var isAbsolute = path[0] is '/' or '\\' || path.Contains(':');
             var relative = isAbsolute ? null : InFolder(path, folder);
             if (relative is null)
             {
                 // a file outside the .vbp's folder is the project's, written relative to the .vbp's folder; one that cannot be (another drive) is noted.
-                relative = OutsideRelative(path, isAbsolute);
+                // It is worked out of the text: resolving it (Path.GetFullPath) can ask the file system for a name that has a ~, through a link too.
+                relative = folder is null ? null : ProjectFilePaths.RelativeTo(folder, path);
                 if (relative is null)
                 {
                     notes.Add(new VbpImportNote(VbpImportNoteKind.AbsolutePath, path));
@@ -374,28 +388,6 @@ public static class VbpProjectImporter
             }
 
             return relative;
-        }
-
-        // a path outside the .vbp's folder, relative to it with its .. (../Shared/Util.bas); null when it cannot be made relative.
-        string? OutsideRelative(string path, bool isAbsolute)
-        {
-            if (folder is null)
-            {
-                return null;
-            }
-
-            string full;
-            try
-            {
-                full = Path.GetFullPath(isAbsolute ? path.Replace('\\', Path.DirectorySeparatorChar) : Path.Combine(folder, path.Replace('\\', '/')));
-            }
-            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-            {
-                return null;
-            }
-
-            var fromFolder = Path.GetRelativePath(folder, full);
-            return Path.IsPathRooted(fromFolder) ? null : fromFolder.Replace('\\', '/');
         }
 
         // Reference=*\G{GUID}#maj.min#lcid#path#description, or *\A<path> for another project.

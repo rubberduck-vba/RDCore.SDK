@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
+using RDCore.SDK.Workspace;
 using System.Globalization;
 using System.IO.Abstractions;
 
@@ -66,7 +67,8 @@ public sealed class WorkspaceSettingsStore(IFileSystem fileSystem, SettingsSchem
     /// <param name="workspaceFolder">The root folder of the workspace.</param>
     /// <returns>
     /// The values, by their keys under <see cref="SettingsSchema.Root"/>, separated by <c>:</c> (<c>Analysis:DisabledDiagnostics:0</c>), as
-    /// <see cref="ILiveSettings.Apply(IReadOnlyDictionary{string, string})"/> takes them; none when the file is not there or cannot be read.
+    /// <see cref="ILiveSettings.Apply(IReadOnlyDictionary{string, string})"/> takes them; none when the file is not there, cannot be read, or is
+    /// a link to another machine (<see cref="ProjectFilePaths"/>).
     /// </returns>
     public IReadOnlyDictionary<string, string> Values(string workspaceFolder)
     {
@@ -117,7 +119,8 @@ public sealed class WorkspaceSettingsStore(IFileSystem fileSystem, SettingsSchem
             return new(UserSettingProblem.NotSettable, setting);
         }
 
-        if (!workspaceRoot.IsFile)
+        // a file that is a link to another machine is as one that cannot be read: it is neither read nor written over.
+        if (!workspaceRoot.IsFile || ProjectFilePaths.LeavesTheMachine(fileSystem, workspaceRoot.LocalPath, FileName))
         {
             return new(UserSettingProblem.Unreadable, setting);
         }
@@ -138,7 +141,7 @@ public sealed class WorkspaceSettingsStore(IFileSystem fileSystem, SettingsSchem
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var lists = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-        if (!fileSystem.File.Exists(path))
+        if (ProjectFilePaths.LeavesTheMachine(fileSystem, Path.GetDirectoryName(path) ?? string.Empty, FileName) || !fileSystem.File.Exists(path))
         {
             return new(values, lists);
         }
