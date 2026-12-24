@@ -24,11 +24,8 @@ namespace RDCore.SDK.Client.Connection;
 /// wire is the Protocol package's, whatever OmniSharp's serializer would have made of the types.
 /// </para>
 /// <para>
-/// A string that looks like an ISO 8601 date and time (19 to 40 characters, a digit first, a <c>T</c> at the eleventh) is written as it is, but is not always
-/// <em>read</em> as it was: OmniSharp parses every incoming message with a reader of its own that takes such a string for a date, whatever its serializer says, and
-/// writes it back as the date it read. One with an offset, a <c>Z</c> or a fraction of a second then arrives otherwise (<c>"…12:34:56+02:00"</c> in the offset of the
-/// machine, <c>"….000Z"</c> without its fraction); one without, as VBA's <c>Format</c> writes them, arrives as it was. A channel that does not read through OmniSharp
-/// has no such change.
+/// The language client of a <see cref="ChildConnection"/> reads every string as its server wrote it. One built from options of its own reads with OmniSharp's
+/// JSON reader, which takes a string that looks like an ISO 8601 date and time for a date: an offset, a <c>Z</c> or a fraction of a second then arrives otherwise.
 /// </para>
 /// </remarks>
 /// <param name="client">The language client, connected.</param>

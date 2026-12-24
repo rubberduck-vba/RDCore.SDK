@@ -31,14 +31,19 @@ namespace RDCore.SDK.Server.Services;
 /// <para>
 /// It also keeps the <c>locale</c> of the <c>initialize</c> request (<see cref="InitializeLocale"/>), which OmniSharp reads the request without.
 /// </para>
+/// <para>
+/// On an input that replaces each message by a number (<see cref="MessagesAsWritten"/>), it takes the message first: all of the above is of the message itself.
+/// </para>
 /// </remarks>
 /// <param name="logger">Logs each request the receiver rejects, and each notification it drops, before the server is initialized.</param>
 /// <param name="arrivals">Handles the marked requests as they arrive; <see langword="null"/> when none are, and every request is scheduled.</param>
 /// <param name="initializeLocale">Keeps the <c>locale</c> of the <c>initialize</c> request; <see langword="null"/> when it is not kept.</param>
-internal sealed class RDCoreLifecycleReceiver(ILogger<RDCoreLifecycleReceiver> logger, ArrivalRequests? arrivals = null, InitializeLocale? initializeLocale = null) : Receiver
+/// <param name="messages">The messages the input replaced; <see langword="null"/> when OmniSharp reads the messages themselves.</param>
+internal sealed class RDCoreLifecycleReceiver(ILogger<RDCoreLifecycleReceiver> logger, ArrivalRequests? arrivals = null, InitializeLocale? initializeLocale = null, MessagesAsWritten? messages = null) : Receiver
 {
     public override (IEnumerable<Renor> results, bool hasResponse) GetRequests(JToken container)
     {
+        container = messages?.Take(container) ?? container;
         if (_initialized)
         {
             var (received, responds) = base.GetRequests(container);

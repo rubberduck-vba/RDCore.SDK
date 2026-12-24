@@ -8,10 +8,6 @@ namespace RDCore.SDK.Platform;
 /// Messages of the platform's protocol whose parameters are JSON as written (<see cref="JsonElement"/>), carried by OmniSharp, whose own serializer
 /// does not read or write them.
 /// </summary>
-/// <remarks>
-/// A string that looks like an ISO 8601 date and time is written as it is, and may not be read as it was: see the remarks of
-/// <see cref="Client.Connection.OmniSharpPlatformChannel"/>.
-/// </remarks>
 public static class OmniSharpJson
 {
     /// <summary>
@@ -34,7 +30,7 @@ public static class OmniSharpJson
 
     internal static JToken ToToken(JsonElement json)
     {
-        // read as written: a string that looks like a date stays the string it is, on the way out (the way in is the serializer's, see the remarks).
+        // read as written: a string that looks like a date stays the string it is.
         using var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(json.GetRawText()))
         {
             DateParseHandling = Newtonsoft.Json.DateParseHandling.None,
