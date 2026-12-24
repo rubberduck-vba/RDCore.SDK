@@ -198,7 +198,7 @@ public sealed class MessagesAsWrittenWireTests
 
         using var received = toServer.Reader.AsStream();
         var initialize = await ReceiveAsync(received, timeout.Token);
-        await SendAsync(toClient.Writer, $$"""{"jsonrpc":"2.0","id":{{initialize["id"]}},"result":{"capabilities":{}}}""", timeout.Token);
+        await SendAsync(toClient.Writer, $$"""{"jsonrpc":"2.0","result":{"capabilities":{}},"id":{{initialize["id"]}} }""", timeout.Token);
         var next = await ReceiveAsync(received, timeout.Token);
         using var client = await connecting.WaitAsync(timeout.Token);
         var last = await ReceiveAsync(received, timeout.Token);
