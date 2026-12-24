@@ -139,8 +139,7 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
         // equality check would wrongly treat every member as the default one.
         var defaultMember = classModule.Members
             .OfType<VBReturningMemberSymbol>()
-            .FirstOrDefault(member => member.AccessModifier is AccessModifier.Public or AccessModifier.Implicit
-                && member.TryGetProperty(SymbolProperties.UserMemId, out var userMemId) && userMemId == WellKnownDispIds.Value);
+            .FirstOrDefault(IsMarkedDefault);
 
         // MS-VBAL §2.5: the public interface of a class is its public procedures and variables (and the events an object raises). An Enum or a Type the
         // class declares is a type of the project, not a member of an object: `obj.PlayerType` is the Property Get, whatever Enum takes its name.
@@ -151,6 +150,15 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
             DefaultMember = defaultMember,
         };
     }
+
+    private static bool IsPublicOfAnObject(VBTypeMemberSymbol member)
+        => member is not VBEventMemberSymbol && member.AccessModifier is AccessModifier.Public or AccessModifier.Implicit;
+
+    private static bool IsMarkedDefault(VBTypeMemberSymbol member)
+        => IsPublicOfAnObject(member) && member.TryGetProperty(SymbolProperties.UserMemId, out var userMemId) && userMemId == WellKnownDispIds.Value;
+
+    private static ImmutableArray<VBTypeMemberSymbol> PublicNamed(ImmutableArray<VBTypeMemberSymbol> members, string name)
+        => [.. members.Where(member => IsPublicOfAnObject(member) && string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase))];
 
     /// <summary>
     /// An array of class types that this class directly inherits from, including interfaces.
@@ -174,8 +182,29 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// The type of the default member can be this class, or a class whose own default member leads back to it: DAO's <c>User</c> does through other
     /// classes, and Excel's <c>Range.Item</c> returns a <c>Range</c>. Code that follows default members keeps track of the classes it has visited, and ends
     /// when it comes back to one.
+    /// <para>
+    /// It is the member that is read, so a default property that has no <c>Property Get</c> has none: <see cref="DefaultAccessors"/> also has the accessors
+    /// that assign.
+    /// </para>
     /// </remarks>
     public VBTypeMemberSymbol? DefaultMember { get => _defaultMember; init => _defaultMember = value; }
+
+    /// <summary>
+    /// The members of <see cref="Members"/> that are the class's default property: its <c>Public</c> or implicitly public <c>Property Get</c>,
+    /// <c>Property Let</c> and <c>Property Set</c>, those of them it declares. An assignment to an object of the class binds one of them
+    /// (<strong>MS-VBAL §5.4.3.8</strong>, <strong>§5.4.3.9</strong>), and a read binds <see cref="DefaultMember"/> (<strong>MS-VBAL §5.5.1.2.13</strong>).
+    /// </summary>
+    /// <remarks>
+    /// The default property is the name of <see cref="DefaultMember"/>; where there is none, the name of the first public member marked
+    /// <c>VB_UserMemId = 0</c>. Every accessor of that name belongs to it, whether it carries the attribute itself or not. A default function, subroutine
+    /// or variable is returned the same way, as the one member of its name. Members of any other name are left out, marked or not. An interface the class
+    /// implements does not give the class its default property.
+    /// <para>
+    /// The array is made from <see cref="Members"/> each time it is read, and is not stored.
+    /// </para>
+    /// </remarks>
+    public ImmutableArray<VBTypeMemberSymbol> DefaultAccessors
+        => (DefaultMember ?? Members.FirstOrDefault(IsMarkedDefault))?.Name is { } name ? PublicNamed(Members, name) : [];
 
     private readonly static Lazy<VBObjectValue> _defaultValue = new(() => VBObjectValue.Nothing, LazyThreadSafetyMode.PublicationOnly);
     public override VBObjectValue DefaultValue => _defaultValue.Value;
