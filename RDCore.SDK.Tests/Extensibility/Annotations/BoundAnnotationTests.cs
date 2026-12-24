@@ -112,6 +112,10 @@ public sealed class BoundAnnotationTests
     [DataRow("RDC01001", null, DisplayName = "a code of another prefix: a name the language resolves")]
     [DataRow("13.5", null, DisplayName = "a number that is not whole")]
     [DataRow("3000000000#", null, DisplayName = "a number past a Long")]
+    [DataRow("\"VBR00005\"", 5, DisplayName = "a run-time error's code, in quotes")]
+    [DataRow("\"vbr00005\"", 5, DisplayName = "a run-time error's code, in quotes and another case")]
+    [DataRow("\"MY_ERROR\"", null, DisplayName = "a constant of the project, in quotes")]
+    [DataRow("\"RDC01001\"", null, DisplayName = "a code of another prefix, in quotes")]
     public void AnErrorNumberArgument_IsAConstantExpression_WhoseNumberIsReadOnlyWhereItIsWrittenAsOne(string written, int? expected)
     {
         Func<SourceLocation, ExpressionNode> argument = written switch
@@ -124,6 +128,7 @@ public sealed class BoundAnnotationTests
             "(13)" => Unary(OperatorSymbolNames.UnaryLetCoerceOp, Lit(new VBIntegerValue(13))),
             "13.5" => Lit(new VBDoubleValue(13.5)),
             "3000000000#" => Lit(new VBDoubleValue(3e9)),
+            ['"', .. var quoted, '"'] => Str(quoted),
             _ => Name(written),
         };
 
@@ -143,7 +148,9 @@ public sealed class BoundAnnotationTests
     [DataRow(AnnotationArgumentKind.Number, "name", DisplayName = "Number: a name")]
     [DataRow(AnnotationArgumentKind.Literal, "name", DisplayName = "Literal: a name")]
     [DataRow(AnnotationArgumentKind.Literal, "unknown", DisplayName = "Literal: a literal the parser could not read")]
-    [DataRow(AnnotationArgumentKind.ErrorNumber, "string", DisplayName = "ErrorNumber: a string")]
+    [DataRow(AnnotationArgumentKind.ErrorNumber, "string", DisplayName = "ErrorNumber: a string that writes a number")]
+    [DataRow(AnnotationArgumentKind.ErrorNumber, "empty string", DisplayName = "ErrorNumber: an empty string")]
+    [DataRow(AnnotationArgumentKind.ErrorNumber, "string of a sum", DisplayName = "ErrorNumber: a string that writes a sum")]
     [DataRow(AnnotationArgumentKind.ErrorNumber, "member", DisplayName = "ErrorNumber: a member access")]
     [DataRow(AnnotationArgumentKind.ErrorNumber, "sum of a string", DisplayName = "ErrorNumber: a sum with a string")]
     public void AnArgumentOfTheWrongKind_IsReportedAtItsRange_AndNeverReadAsAValue(AnnotationArgumentKind takes, string written)
@@ -153,6 +160,8 @@ public sealed class BoundAnnotationTests
             "name" => Name("Admins"),
             "number" => Lit(new VBIntegerValue(42)),
             "string" => Str("42"),
+            "empty string" => Str(""),
+            "string of a sum" => Str("vbObjectError + 513"),
             "member" => Member("Foo", "Bar"),
             "boolean" => Lit(VBBooleanValue.True),
             "unknown" => Lit(VBUnknownValue.DefaultValue),

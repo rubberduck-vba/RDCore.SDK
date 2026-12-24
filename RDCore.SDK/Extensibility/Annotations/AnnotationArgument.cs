@@ -1,4 +1,5 @@
 using RDCore.SDK.Extensibility.Diagnostics;
+using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
@@ -96,7 +97,9 @@ public sealed class AnnotationArgument
     /// <item>
     /// <term><see cref="AnnotationArgumentKind.ErrorNumber"/></term>
     /// <description>a constant expression (<strong>MS-VBAL §5.6.16.1</strong>) of numeric literals and names, with operators and parentheses:
-    /// <c>13</c>, <c>VBR00013</c>, <c>vbObjectError + 513</c>, a constant of the project.</description>
+    /// <c>13</c>, <c>VBR00013</c>, <c>vbObjectError + 513</c>, a constant of the project. A string literal whose whole text is a name is the same argument as
+    /// that name (<c>"VBR00013"</c>, <c>"MY_ERROR"</c>); any other string literal (<c>"13"</c>, <c>""</c>, <c>"vbObjectError + 513"</c>) is not of this
+    /// kind, and neither is one inside an expression.</description>
     /// </item>
     /// <item>
     /// <term><see cref="AnnotationArgumentKind.Expression"/></term>
@@ -129,14 +132,14 @@ public sealed class AnnotationArgument
 
     /// <summary>
     /// The number of the error an argument of a parameter that takes <see cref="AnnotationArgumentKind.ErrorNumber"/> writes as a number: a run-time
-    /// error's code, whose digits are its number (<c>VBR00013</c> is 13, in any case), or one whole numeric literal in the range of a <c>Long</c>, with its
-    /// sign (<c>13</c>, <c>-1</c>, <c>&amp;H8000&amp;</c>).
+    /// error's code, whose digits are its number (<c>VBR00013</c> is 13, in any case), written as a name or as a string literal (<c>"VBR00013"</c>), or one
+    /// whole numeric literal in the range of a <c>Long</c>, with its sign (<c>13</c>, <c>-1</c>, <c>&amp;H8000&amp;</c>).
     /// </summary>
     /// <value>
     /// The number; <see langword="null"/> for any other constant expression (<c>vbObjectError + 513</c>, <c>(13)</c>, a constant of the project), which is
     /// still of its kind (<see cref="MatchesKind"/>), and for a literal that is not a whole number in the range of a <c>Long</c>. The value of a constant
     /// expression is the language's to evaluate (<strong>MS-VBAL §5.6.16.1</strong>), in the scope of the annotated module: the consumer has it evaluated
-    /// from the expression (<see cref="Node"/>).
+    /// from the expression (<see cref="Node"/>), which can be a string literal whose text is the name to evaluate (<c>"MY_ERROR"</c>).
     /// </value>
     /// <exception cref="InvalidOperationException">
     /// The argument does not match its parameter's kind (<see cref="MatchesKind"/>), is superfluous, or its parameter takes another kind.
@@ -178,18 +181,19 @@ public sealed class AnnotationArgument
     }
 
     // the shape of a constant expression is checked here; its value is the language's to evaluate (MS-VBAL 5.6.16.1), so the number is read only where it
-    // is written as one: a numeric literal, or a run-time error's code.
+    // is written as one: a numeric literal, or a run-time error's code. A string literal that writes a name is that name, as for a text.
     private static bool TryErrorNumber(SyntaxNode node, out int? number)
     {
+        var name = TryText(node, out var text) && VBIdentifier.IsIdentifier(text!) ? text : null;
         number = node switch
         {
             LiteralExpressionNode { StaticValue: VBNumericTypedValue literal }
                 when literal.AsDouble == Math.Floor(literal.AsDouble) && literal.AsDouble is >= int.MinValue and <= int.MaxValue => (int)literal.AsDouble,
-            SimpleNameExpressionNode { IdentifierName: var name } when RDCoreDiagnosticCode.TryParse(name.ToUpperInvariant(), out var code)
+            _ when name is not null && RDCoreDiagnosticCode.TryParse(name.ToUpperInvariant(), out var code)
                 && code.Prefix == RDCoreDiagnosticCode.RuntimePrefix => code.Number,
             _ => null,
         };
-        return IsConstantExpression(node, ofNumbers: true);
+        return name is not null || IsConstantExpression(node, ofNumbers: true);
     }
 
     // the shape of a constant expression (MS-VBAL 5.6.16.1): literals and names, with operators and parentheses. The literals of an error number are
