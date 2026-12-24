@@ -542,10 +542,11 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
                 continue;
             }
 
+            var type = types.Resolve(description.Type, library);
             var parameter = new VBParameterSymbol(
                 workspaceRoot, memberUri, description.Name, SourceRange.Empty, SourceRange.Empty,
                 description.IsByVal ? ParameterKind.ExplicitByVal : ParameterKind.ExplicitByRef,
-                types.Resolve(description.Type, library), description.IsOptional, DefaultValueOf(description, memberUri));
+                type, description.IsOptional, DefaultValueOf(description, type, memberUri));
 
             // a parameter given the name of a procedure that the member calls by it: a rename of the procedure renames it in a string given to the parameter.
             if (description.IsProcedureName)
@@ -567,9 +568,11 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
 
     // MS-VBAL 5.3.1.5 defines a default as a constant expression, which is what the symbol carries; a library's is written as a literal in its description,
     // and a literal node over the value says exactly that - with the member's own address for a location, there being no source to point at. A default that
-    // is not a literal this reads is no clause at all: an argument that is left out then takes the declared type's own default.
-    private static LiteralExpressionNode? DefaultValueOf(ParameterDescription description, Uri memberUri)
-        => description is { IsOptional: true, DefaultValue: { Length: > 0 } text } && LiteralOf(text) is { } value
+    // is not a literal this reads is no clause at all: an argument that is left out then takes the declared type's own default. Neither is one of a parameter
+    // that takes an object, whose own default is Nothing: no literal is an object, and a type library states Nothing as the number 0.
+    private static LiteralExpressionNode? DefaultValueOf(ParameterDescription description, VBType type, Uri memberUri)
+        => type is not (VBObjectType or VBClassType)
+            && description is { IsOptional: true, DefaultValue: { Length: > 0 } text } && LiteralOf(text) is { } value
             ? new LiteralExpressionNode(new SyntaxNodeId(memberUri.AbsolutePath, []), new SourceLocation(memberUri, SourceRange.Empty), value)
             : null;
 
