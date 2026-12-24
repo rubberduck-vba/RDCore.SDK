@@ -37,34 +37,84 @@ public static class SyntaxNodeWalk
     /// <returns>The nodes, in the order they are written.</returns>
     public static IEnumerable<SyntaxNode> ChildNodes(this SyntaxNode node)
     {
+        var children = new List<SyntaxNode>();
+        AddChildNodes(node, children);
+        return children;
+    }
+
+    // adds the ChildNodes of a node to a list: the one rule for what a node holds. It allocates only as the list grows.
+    private static void AddChildNodes(SyntaxNode node, List<SyntaxNode> into)
+    {
         // the array a ReDim resizes is written before its bounds.
         if (node is Declarations.RedimDeclarationNode redim)
         {
-            yield return redim.Target;
+            into.Add(redim.Target);
         }
 
-        foreach (var child in node.Children)
+        // as spans, here and below: an ImmutableArray passed as a collection is boxed.
+        into.AddRange(node.Children.AsSpan());
+
+        // the branches that a structured statement holds as nodes of their own, and the bounds of a declared array.
+        switch (node)
         {
-            yield return child;
+            case IfBlockStatementNode ifBlock:
+                foreach (var elseIf in ifBlock.ElseIfBlocks)
+                {
+                    into.Add(elseIf);
+                }
+
+                if (ifBlock.ElseBlock is { } elseBlock)
+                {
+                    into.Add(elseBlock);
+                }
+
+                break;
+
+            case SelectCaseStatementNode select:
+                foreach (var caseBlock in select.CaseExpressionBlocks)
+                {
+                    into.Add(caseBlock);
+                }
+
+                if (select.CaseElseBlock is { } caseElse)
+                {
+                    into.Add(caseElse);
+                }
+
+                break;
+
+            case Declarations.ArrayBoundsNode arrayBounds when !arrayBounds.Bounds.IsDefault:
+                foreach (var bound in arrayBounds.Bounds)
+                {
+                    if (bound.LowerExpression is { } lower)
+                    {
+                        into.Add(lower);
+                    }
+
+                    if (bound.UpperExpression is { } upper)
+                    {
+                        into.Add(upper);
+                    }
+                }
+
+                break;
         }
 
-        foreach (var held in HeldNodes(node))
+        var (first, second) = BlocksOf(node);
+        if (first is not null)
         {
-            yield return held;
+            into.AddRange(first.Children.AsSpan());
         }
 
-        foreach (var block in BlocksOf(node))
+        if (second is not null)
         {
-            foreach (var statement in block.Children)
-            {
-                yield return statement;
-            }
+            into.AddRange(second.Children.AsSpan());
         }
 
         // the variable a Next names is written after the loop's body.
         if (NextOf(node) is { } next)
         {
-            yield return next;
+            into.Add(next);
         }
     }
 
@@ -81,9 +131,9 @@ public static class SyntaxNodeWalk
     /// </summary>
     /// <param name="node">A node of the tree.</param>
     /// <remarks>
-    /// The walk keeps its own stack of the nodes it is in: however deep the tree is, it uses no more of the caller's thread's stack than for a shallow one.
+    /// The walk keeps its own stack of the nodes still to walk: however deep the tree is, it uses no more of the caller's thread's stack than for a shallow one.
     /// </remarks>
-    public static IEnumerable<SyntaxNode> Descendants(this SyntaxNode node) => Walk(node, ChildNodes).Select(each => each.Node);
+    public static IEnumerable<SyntaxNode> Descendants(this SyntaxNode node) => Walk(node, written: false).Select(each => each.Node);
 
     /// <summary>
     /// The nodes written in the source that <paramref name="node"/> is directly made of: its <see cref="ChildNodes"/>, and, for a procedure whose header is
@@ -124,7 +174,7 @@ public static class SyntaxNodeWalk
     /// is written once in each branch of a <c>#If</c> block (<see cref="WrittenChildNodes"/>); not the node itself.
     /// </summary>
     /// <param name="node">A node of the tree.</param>
-    public static IEnumerable<SyntaxNode> WrittenDescendants(this SyntaxNode node) => Walk(node, WrittenChildNodes).Select(each => each.Node);
+    public static IEnumerable<SyntaxNode> WrittenDescendants(this SyntaxNode node) => Walk(node, written: true).Select(each => each.Node);
 
     /// <summary>
     /// Every node written in the source from <paramref name="root"/> down, each with the node it is written in: <paramref name="root"/> first, with no
@@ -140,7 +190,7 @@ public static class SyntaxNodeWalk
     /// </remarks>
     /// <returns>Each node with its parent, which is <see langword="null"/> for <paramref name="root"/> alone.</returns>
     public static IEnumerable<(SyntaxNode Node, SyntaxNode? Parent)> WrittenNodesWithParent(this SyntaxNode root)
-        => Walk(root, WrittenChildNodes).Prepend((root, null));
+        => Walk(root, written: true).Prepend((root, null));
 
     /// <summary>
     /// The node each node under <paramref name="root"/> is written in, as <see cref="WrittenNodesWithParent"/> pairs them: a lookup of the parent of a node of
@@ -155,7 +205,7 @@ public static class SyntaxNodeWalk
     public static IReadOnlyDictionary<SyntaxNode, SyntaxNode> WrittenParents(this SyntaxNode root)
     {
         var parents = new Dictionary<SyntaxNode, SyntaxNode>(ReferenceEqualityComparer.Instance);
-        foreach (var (node, parent) in Walk(root, WrittenChildNodes))
+        foreach (var (node, parent) in Walk(root, written: true))
         {
             parents[node] = parent!;
         }
@@ -164,32 +214,42 @@ public static class SyntaxNodeWalk
     }
 
     // depth first, with a stack of its own: however deep the tree is, the walk uses no more of the caller's thread's stack than for a shallow one.
-    // Each node under the first comes with the node it is a child of.
-    private static IEnumerable<(SyntaxNode Node, SyntaxNode? Parent)> Walk(SyntaxNode node, Func<SyntaxNode, IEnumerable<SyntaxNode>> childrenOf)
+    // Each node under the first comes with the node it is a child of. written walks the WrittenChildNodes of each node, else its ChildNodes.
+    private static IEnumerable<(SyntaxNode Node, SyntaxNode? Parent)> Walk(SyntaxNode node, bool written)
     {
-        var pending = new Stack<(SyntaxNode Parent, IEnumerator<SyntaxNode> Siblings)>();
-        pending.Push((node, childrenOf(node).GetEnumerator()));
-        try
+        // two lists used as one stack, the next node last: a walk allocates them and their growth, nothing for each node.
+        var pending = new List<SyntaxNode>();
+        var parents = new List<SyntaxNode>();   // the node each pending one is a child of
+        var holder = node;
+        while (true)
         {
-            while (pending.TryPeek(out var level))
+            var first = pending.Count;
+            if (written && holder is Declarations.MemberDeclarationNode { HeaderAlternatives.IsDefaultOrEmpty: false })
             {
-                if (!level.Siblings.MoveNext())
-                {
-                    pending.Pop().Siblings.Dispose();
-                    continue;
-                }
+                pending.AddRange(holder.WrittenChildNodes());
+            }
+            else
+            {
+                AddChildNodes(holder, pending);
+            }
 
-                var child = level.Siblings.Current;
-                yield return (child, level.Parent);
-                pending.Push((child, childrenOf(child).GetEnumerator()));
-            }
-        }
-        finally
-        {
-            while (pending.TryPop(out var unfinished))
+            // the first child is the next one taken.
+            pending.Reverse(first, pending.Count - first);
+            while (parents.Count < pending.Count)
             {
-                unfinished.Siblings.Dispose();
+                parents.Add(holder);
             }
+
+            if (pending.Count == 0)
+            {
+                yield break;
+            }
+
+            var last = pending.Count - 1;
+            (holder, var parent) = (pending[last], parents[last]);
+            pending.RemoveAt(last);
+            parents.RemoveAt(last);
+            yield return (holder, parent);
         }
     }
 
@@ -204,116 +264,36 @@ public static class SyntaxNodeWalk
     public static IEnumerable<IReadOnlyList<SyntaxNode>> SiblingLists(this SyntaxNode node)
     {
         yield return node.Children;
-        foreach (var block in BlocksOf(node))
+        var (first, second) = BlocksOf(node);
+        if (first is not null)
         {
-            yield return block.Children;
+            yield return first.Children;
+        }
+
+        if (second is not null)
+        {
+            yield return second.Children;
         }
     }
 
-    // the branches that a structured statement holds as nodes of their own, which are not among its children.
-    private static IEnumerable<SyntaxNode> HeldNodes(SyntaxNode node)
+    // the blocks of statements that a statement guards, in the order they are written: only a single-line If has a second, its Else.
+    private static (StatementBlock? First, StatementBlock? Second) BlocksOf(SyntaxNode node) => node switch
     {
-        switch (node)
-        {
-            case IfBlockStatementNode ifBlock:
-                foreach (var elseIf in ifBlock.ElseIfBlocks)
-                {
-                    yield return elseIf;
-                }
-
-                if (ifBlock.ElseBlock is { } elseBlock)
-                {
-                    yield return elseBlock;
-                }
-
-                break;
-
-            case SelectCaseStatementNode select:
-                foreach (var caseBlock in select.CaseExpressionBlocks)
-                {
-                    yield return caseBlock;
-                }
-
-                if (select.CaseElseBlock is { } caseElse)
-                {
-                    yield return caseElse;
-                }
-
-                break;
-
-            case Declarations.ArrayBoundsNode arrayBounds when !arrayBounds.Bounds.IsDefault:
-                foreach (var bound in arrayBounds.Bounds)
-                {
-                    if (bound.LowerExpression is { } lower)
-                    {
-                        yield return lower;
-                    }
-
-                    if (bound.UpperExpression is { } upper)
-                    {
-                        yield return upper;
-                    }
-                }
-
-                break;
-        }
-    }
-
-    // the blocks of statements that a statement guards.
-    private static IEnumerable<StatementBlock> BlocksOf(SyntaxNode node)
-    {
-        switch (node)
-        {
-            case IfBlockStatementNode statement:
-                yield return statement.Body;
-                break;
-            case ElseIfBlockStatementNode statement:
-                yield return statement.Body;
-                break;
-            case ElseBlockStatementNode statement:
-                yield return statement.Body;
-                break;
-            case InlineIfStatementNode statement:
-                yield return statement.ThenBody;
-                if (statement.ElseBody is { } elseBody)
-                {
-                    yield return elseBody;
-                }
-
-                break;
-            case CaseExpressionStatementNode statement:
-                yield return statement.Block;
-                break;
-            case CaseElseClauseStatementNode statement:
-                yield return statement.Body;
-                break;
-            case WhileWendStatementNode statement:
-                yield return statement.Body;
-                break;
-            case DoLoopStatementNode statement:
-                yield return statement.Body;
-                break;
-            case DoWhileLoopStatementNode statement:
-                yield return statement.Body;
-                break;
-            case DoUntilLoopStatementNode statement:
-                yield return statement.Body;
-                break;
-            case DoLoopWhileStatementNode statement:
-                yield return statement.Body;
-                break;
-            case DoLoopUntilStatementNode statement:
-                yield return statement.Body;
-                break;
-            case ForStatementNode statement:
-                yield return statement.Body;
-                break;
-            case ForEachStatementNode statement:
-                yield return statement.Body;
-                break;
-            case WithStatementNode statement:
-                yield return statement.Body;
-                break;
-        }
-    }
+        IfBlockStatementNode statement => (statement.Body, null),
+        ElseIfBlockStatementNode statement => (statement.Body, null),
+        ElseBlockStatementNode statement => (statement.Body, null),
+        InlineIfStatementNode statement => (statement.ThenBody, statement.ElseBody),
+        CaseExpressionStatementNode statement => (statement.Block, null),
+        CaseElseClauseStatementNode statement => (statement.Body, null),
+        WhileWendStatementNode statement => (statement.Body, null),
+        DoLoopStatementNode statement => (statement.Body, null),
+        DoWhileLoopStatementNode statement => (statement.Body, null),
+        DoUntilLoopStatementNode statement => (statement.Body, null),
+        DoLoopWhileStatementNode statement => (statement.Body, null),
+        DoLoopUntilStatementNode statement => (statement.Body, null),
+        ForStatementNode statement => (statement.Body, null),
+        ForEachStatementNode statement => (statement.Body, null),
+        WithStatementNode statement => (statement.Body, null),
+        _ => (null, null),
+    };
 }
