@@ -299,7 +299,7 @@
     <value>Si le journal d'audit enregistre un appel qui joint un serveur par le réseau, par un socket local aussi (une requête web, une commande de base de données) : None, Refused (quand le mode le refuse) ou All. None par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
   </data>
   <data name="Environment_ExecutionPolicy_Clipboard_Mode" xml:space="preserve">
-    <value>Ce que la politique d'exécution fait d'un appel qui lit, écrit ou vide le presse-papiers : Allow le fait, Block lève l'erreur d'exécution 70, qu'un gestionnaire peut intercepter, et Halt arrête le programme. Allow par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
+    <value>Ce que la politique d'exécution fait d'un appel qui lit, écrit ou vide le presse-papiers, comme la bibliothèque qui le fait le dit : Allow le fait, Block lève l'erreur d'exécution 70, qu'un gestionnaire peut intercepter, et Halt arrête le programme. Allow par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>
   </data>
   <data name="Environment_ExecutionPolicy_Clipboard_Audit" xml:space="preserve">
     <value>Si le journal d'audit enregistre un appel qui lit, écrit ou vide le presse-papiers : None, Refused (quand le mode le refuse) ou All. None par défaut. Seul le fichier de paramètres de la plateforme le définit.</value>

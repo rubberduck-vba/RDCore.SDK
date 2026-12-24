@@ -299,7 +299,7 @@
     <value>Whether the audit log records a call that reaches a server over the network, through a local socket included (a web request, a database command): None, Refused (when the mode refuses it) or All. None by default. Only the platform's settings file sets it.</value>
   </data>
   <data name="Environment_ExecutionPolicy_Clipboard_Mode" xml:space="preserve">
-    <value>What the execution policy does with a call that reads, writes or empties the clipboard: Allow makes it, Block raises run-time error 70, which a handler can trap, and Halt stops the program. Allow by default. Only the platform's settings file sets it.</value>
+    <value>What the execution policy does with a call that reads, writes or empties the clipboard, as the library that makes it says: Allow makes it, Block raises run-time error 70, which a handler can trap, and Halt stops the program. Allow by default. Only the platform's settings file sets it.</value>
   </data>
   <data name="Environment_ExecutionPolicy_Clipboard_Audit" xml:space="preserve">
     <value>Whether the audit log records a call that reads, writes or empties the clipboard: None, Refused (when the mode refuses it) or All. None by default. Only the platform's settings file sets it.</value>

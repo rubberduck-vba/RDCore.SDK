@@ -97,7 +97,7 @@ internal sealed class AssertCallProvider(IExtensionRuntime runtime) : IExternalC
 
 - L'hôte d'environnement crée un fournisseur par session d'exécution : ce qu'un fournisseur conserve appartient à cette session.
 - Le pipeline de la session interroge d'abord les fournisseurs de la plateforme, puis les bibliothèques des extensions, puis les serveurs d'automatisation. Un appel d'une bibliothèque d'extension n'atteint jamais un serveur d'automatisation.
-- Les appels d'un fournisseur sont dans `ExecutionCategory.Workspace`, que la politique d'exécution ne refuse jamais, sauf si son `CategoryOf` en décide autrement. Un membre qui joint un serveur, par un socket local aussi, répond `ExecutionCategory.Network`.
+- Les appels d'un fournisseur sont dans `ExecutionCategory.Workspace`, que la politique d'exécution ne refuse jamais, sauf si son `CategoryOf` en décide autrement. Un membre qui joint un serveur, par un socket local aussi, répond `ExecutionCategory.Network`. Un membre qui lit, écrit ou vide le presse-papiers répond `ExecutionCategory.Clipboard`.
 - Une exception levée par la fabrique ou le fournisseur est une erreur interne de l'appel, et la session continue.
 - Un appel qui attend quelque chose hors de la session lui passe le `Cancellation` de la requête. Quand ce jeton met fin à l'attente, le fournisseur appelle `session.Halt.Request(RuntimeHaltKind.Break, request.CallSite)` et renvoie son erreur : l'appel se termine en arrêt, et aucun gestionnaire d'erreurs ne s'exécute.
 

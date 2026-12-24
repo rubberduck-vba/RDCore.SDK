@@ -71,6 +71,8 @@ public enum ExecutionCategory
 
     /// <summary>
     /// The system's clipboard, read, written or emptied: what the user copied in another application can be read there.
+    /// A library's provider says which of its members do
+    /// (<see cref="Abstract.Execution.IExternalCallProvider.CategoryOf(Abstract.Execution.ExternalCallRequest)"/>).
     /// </summary>
     Clipboard,
 }

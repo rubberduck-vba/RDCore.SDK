@@ -97,7 +97,7 @@ internal sealed class AssertCallProvider(IExtensionRuntime runtime) : IExternalC
 
 - The environment host makes one provider per runtime session: what a provider keeps belongs to that session.
 - The session's pipeline asks the platform's own providers first, then the extensions' libraries, then the automation servers. A call of an extension's library never reaches an automation server.
-- A provider's calls are in `ExecutionCategory.Workspace`, which the execution policy never refuses, unless its `CategoryOf` says otherwise. A member that reaches a server, through a local socket included, answers `ExecutionCategory.Network`.
+- A provider's calls are in `ExecutionCategory.Workspace`, which the execution policy never refuses, unless its `CategoryOf` says otherwise. A member that reaches a server, through a local socket included, answers `ExecutionCategory.Network`. A member that reads, writes or empties the clipboard answers `ExecutionCategory.Clipboard`.
 - An exception that the factory or the provider throws is an internal error of the call, and the session goes on.
 - A call that waits on something outside the session passes the request's `Cancellation` to it. When that token ends the wait, the provider calls `session.Halt.Request(RuntimeHaltKind.Break, request.CallSite)` and returns its error: the call ends as a break, and no error handler runs.
 
