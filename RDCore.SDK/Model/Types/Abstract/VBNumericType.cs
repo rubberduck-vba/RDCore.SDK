@@ -51,7 +51,11 @@ public abstract record class VBNumericType(string Name) : VBIntrinsicType(Name),
     /// <para>
     /// A value converted to an integral type is within its range when the whole number it rounds to is (<strong>MS-VBAL §5.5.1.2.1</strong>, Banker's
     /// rounding, <strong>§5.5.1.2.1.1</strong>), as MS-VBA checks it: <c>CInt(32767.3)</c> is <c>32767</c>, <c>CInt(-32768.5)</c> is <c>-32768</c>, and
-    /// <c>CInt(32767.5)</c> overflows (recorded in Excel: oracle\s58 K01, K02).
+    /// <c>CInt(32767.5)</c> overflows (observed in Excel).
+    /// </para>
+    /// <para>
+    /// A value converted to a <c>Single</c> is within its range when the <c>Single</c> nearest it is finite, as MS-VBA checks it: <c>3.4028235E+38</c> makes
+    /// the greatest <c>Single</c>, and <c>3.4028236E+38</c> overflows (observed in Excel).
     /// </para>
     /// </remarks>
     public static bool IsWithinRange(double source, VBNumericType destination)
@@ -64,8 +68,9 @@ public abstract record class VBNumericType(string Name) : VBIntrinsicType(Name),
     /// <param name="value">The value. <c>NaN</c> is within no range.</param>
     /// <remarks>
     /// 👉 The base is within <see cref="ManagedMinValue"/> and <see cref="ManagedMaxValue"/>, both included, which is right for a type whose bounds are
-    /// <see cref="double"/> values. A type whose bound is not one has, as its <see cref="ManagedMaxValue"/> or <see cref="ManagedMinValue"/>, the
-    /// <see cref="double"/> nearest it, which can be past it: that type overrides this, and leaves out such a bound.
+    /// <see cref="double"/> values and that takes the value as it is. A <c>Single</c> is checked after the value is rounded to one, so
+    /// <see cref="VBSingleType"/> overrides this. A type whose bound is not a <see cref="double"/> has, as its <see cref="ManagedMaxValue"/> or
+    /// <see cref="ManagedMinValue"/>, the <see cref="double"/> nearest it, which can be past it: that type overrides this, and leaves out such a bound.
     /// </remarks>
     public virtual bool Holds(double value) => value >= ManagedMinValue && value <= ManagedMaxValue;
 }

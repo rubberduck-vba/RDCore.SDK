@@ -2,6 +2,7 @@ using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Expressions;
+using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
@@ -80,6 +81,33 @@ public static class Annotations
         var places = PlacesOf(parse);
         return [.. places.InDeclarationsSection.Where(annotation
             => TargetOf(annotation, places.Below.GetValueOrDefault(annotation), inDeclarationsSection: true, catalogue) is AnnotationTargets.Module)];
+    }
+
+    /// <summary>
+    /// The annotations of each comment line of the parse that has any: the annotation list of the line (<strong>RD-VBAL §3.0.1.1.1</strong>).
+    /// </summary>
+    /// <param name="parse">The parse of a module or of a file.</param>
+    /// <returns>
+    /// For each comment that holds an annotation, in the order of the parse's <see cref="ModuleParseResult.Trivia"/>, its annotations in the order they are
+    /// written, whatever each one annotates. A comment that line continuations carry over several lines is one line. A comment with no annotation is not
+    /// listed.
+    /// </returns>
+    /// <remarks>
+    /// The annotations of a line share its comment and the text left over after them (<see cref="AnnotationTriviaNode.Leftover"/>), so a consumer that
+    /// reports that text once reads them together. An annotation is in the comment that is written on its line: a comment runs to the end of its line, so no
+    /// line has two.
+    /// </remarks>
+    public static ImmutableArray<ImmutableArray<AnnotationTriviaNode>> GetAnnotationLines(this ModuleParseResult parse)
+    {
+        var annotations = parse.Trivia.OfType<AnnotationTriviaNode>()
+            .ToLookup(annotation => (annotation.SourceLocation.Uri, annotation.SourceLocation.Range.Start.Line));
+        return [.. parse.Trivia.OfType<CommentTriviaNode>().Select(comment => AnnotationsIn(comment.SourceLocation)).Where(line => !line.IsEmpty)];
+
+        // found by line rather than by the order of the trivia.
+        ImmutableArray<AnnotationTriviaNode> AnnotationsIn(SourceLocation comment)
+            => [.. Enumerable.Range(comment.Range.Start.Line, comment.Range.End.Line - comment.Range.Start.Line + 1)
+                .SelectMany(line => annotations[(comment.Uri, line)])
+                .OrderBy(annotation => annotation.SourceLocation.Range.Start)];
     }
 
     /// <summary>

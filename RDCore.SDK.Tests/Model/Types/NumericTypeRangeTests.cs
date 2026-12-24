@@ -51,6 +51,26 @@ public sealed class NumericTypeRangeTests
     public void ALongLong_HoldsTheDoublesInItsRange(double value, bool expected)
         => Assert.AreEqual(expected, VBLongLongType.TypeInfo.Holds(value));
 
+    // observed in Excel: 3.4028235E+38 assigned to a Single is the greatest one, and 3.4028236E+38 is error 6.
+    [TestMethod]
+    [DataRow(3.4028235E+38, true)]
+    [DataRow(-3.4028235E+38, true)]
+    [DataRow(3.4028236E+38, false)]
+    [DataRow(-3.4028236E+38, false)]
+    [DataRow(double.PositiveInfinity, false)]
+    [DataRow(double.NegativeInfinity, false)]
+    public void ASingle_HoldsTheDoublesThatRoundIntoItsRange(double value, bool expected)
+        => Assert.AreEqual(expected, VBSingleType.TypeInfo.Holds(value));
+
+    // 2^128 - 2^103 is halfway between the greatest Single, 2^128 - 2^104, and 2^128: a tie, which rounds to the even one, past the range.
+    [TestMethod]
+    public void ASingle_HoldsTheDoublesBelowHalfwayPastItsGreatestValue()
+    {
+        var halfway = Math.ScaleB(1, 128) - Math.ScaleB(1, 103);
+        Assert.IsTrue(VBSingleType.TypeInfo.Holds(Math.BitDecrement(halfway)), "below halfway");
+        Assert.IsFalse(VBSingleType.TypeInfo.Holds(halfway), "halfway");
+    }
+
     [TestMethod]
     public void NoNumericType_HoldsNaN()
         => Assert.IsFalse(Types().Any(type => type.Holds(double.NaN)));

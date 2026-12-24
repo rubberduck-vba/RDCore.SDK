@@ -44,6 +44,17 @@ public sealed record class VBSingleType() : VBNumericType(VBTypeNames.VBSingle),
     public static VBSingleValue MaxValue => _maxValue.Value;
     public override double ManagedMaxValue => float.MaxValue;
 
+    /// <summary>
+    /// Whether a <see cref="double"/> is within the range of a <c>Single</c> (<strong>MS-VBAL §5.5.1.2.1</strong>): whether the <c>Single</c> nearest it is
+    /// finite.
+    /// </summary>
+    /// <param name="value">The value. An infinity and a <c>NaN</c> are within no range.</param>
+    /// <remarks>
+    /// The value is rounded first, and then checked, as MS-VBA does (observed in Excel): <c>3.4028235E+38</c>, a little past
+    /// <see cref="ManagedMaxValue"/>, rounds to it and is within the range, and <c>3.4028236E+38</c>, which rounds past it, is not.
+    /// </remarks>
+    public override bool Holds(double value) => float.IsFinite((float)value);
+
     private static readonly Lazy<VBSingleValue> _zero = new(() => new VBSingleValue(0f), LazyThreadSafetyMode.PublicationOnly);
     /// <summary>
     /// Gets the value <c>0</c> (zero) representation of this data type.
