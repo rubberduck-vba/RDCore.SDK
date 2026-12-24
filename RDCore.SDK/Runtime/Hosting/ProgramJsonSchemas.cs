@@ -46,7 +46,15 @@ public sealed class ProgramJsonSchemas(
 
         // a ParamArray is given no argument: an argument that names it is refused.
         var parameters = MemberParameters.WithoutMe(MemberParameters.Of(symbol)).Where(parameter => parameter is not ParamArrayParameterSymbol)
-            .Select(parameter => new ParameterJsonSchema(parameter.Name, _schemas.SchemaOf(parameter.ResolvedType), parameter.IsOptional));
+            .Select(parameter =>
+            {
+                var (typeKind, isArray) = DeclaredTypeKinds.Of(parameter.ResolvedType);
+                return new ParameterJsonSchema(parameter.Name, _schemas.SchemaOf(parameter.ResolvedType), parameter.IsOptional)
+                {
+                    TypeKind = typeKind,
+                    IsArray = isArray,
+                };
+            });
         return new ProcedureJsonSchema([.. parameters], symbol is VBProcedureMemberSymbol ? null : _schemas.SchemaOf(symbol.ResolvedType));
     }
 }
@@ -67,4 +75,19 @@ public sealed record class ProcedureJsonSchema(IReadOnlyList<ParameterJsonSchema
 /// <param name="Name">The parameter's name, as the procedure declares it.</param>
 /// <param name="Schema">The schema of its argument (<see cref="JsonSchemaSet.SchemaOf"/>); <see langword="null"/> for a type no JSON value converts to.</param>
 /// <param name="IsOptional">Whether it is <c>Optional</c>: an invocation can give it no argument.</param>
-public sealed record class ParameterJsonSchema(string Name, JsonObject? Schema, bool IsOptional);
+public sealed record class ParameterJsonSchema(string Name, JsonObject? Schema, bool IsOptional)
+{
+    /// <summary>
+    /// The kind of the parameter's declared type, or of its elements' type for an array (<see cref="DeclaredTypeKinds.Of"/>). An interface is a class module,
+    /// so its kind is <see cref="DeclaredTypeKind.Class"/>, as is that of a library's class. <see langword="null"/> for a type that did not resolve: its
+    /// kind is not known, which is never "not a class". <see cref="Schema"/> does not tell the kind: an <c>Object</c> and a <c>Scripting.Dictionary</c> have
+    /// the same one.
+    /// </summary>
+    public DeclaredTypeKind? TypeKind { get; init; }
+
+    /// <summary>
+    /// Whether the parameter is declared as an array, in which case <see cref="TypeKind"/> is that of its elements. It is <see langword="true"/> for an
+    /// array of a type that did not resolve, too.
+    /// </summary>
+    public bool IsArray { get; init; }
+}

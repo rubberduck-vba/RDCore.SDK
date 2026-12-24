@@ -7,6 +7,8 @@ using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Runtime.Hosting;
+using RDCore.SDK.Runtime.StdLib;
+using RDCore.SDK.Semantics;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Tests.Runtime;
@@ -93,5 +95,48 @@ public sealed class ProgramJsonSchemasTests
         Assert.IsNull(schemas.SignatureOf("Orders", "Count"));
         Assert.IsNull(schemas.SignatureOf("Orders", "Missing"));
         Assert.IsEmpty(schemas.Definitions);
+    }
+
+    private static VBClassType ClassNamed(string name, string? library = null)
+    {
+        var module = new VBClassModuleSymbol(Root, Root, name);
+        return VBClassType.FromClassModule(library is null ? module : (VBClassModuleSymbol)module.With(SymbolProperties.Library, library));
+    }
+
+    private static VBEnumType Colour() => new(new VBEnumMemberSymbol(Root, Root, "Colour", ScopeKind.Module, SymbolKindExt.Enum, VBUnknownType.TypeInfo,
+        Line(0), Line(0), AccessModifier.Public));
+
+    private static VBUserDefinedType Point()
+        => new(new VBUserDefinedTypeMemberSymbol(Root, Module, "Point", ScopeKind.Module, Line(0), Line(0), AccessModifier.Public), []);
+
+    public static IEnumerable<object?[]> ParameterTypes() =>
+    [
+        ["an intrinsic type", VBLongType.TypeInfo, DeclaredTypeKind.Intrinsic, false],
+        ["an Enum", Colour(), DeclaredTypeKind.Enum, false],
+        ["a user-defined type", Point(), DeclaredTypeKind.UserDefinedType, false],
+        ["a class", VBClassType.FromClassModule(OrderModule), DeclaredTypeKind.Class, false],
+        ["an interface", ClassNamed("IOrders"), DeclaredTypeKind.Class, false],
+        ["a library's class", ClassNamed("Collection", StandardLibrary.LibraryName), DeclaredTypeKind.Class, false],
+        ["Object", VBObjectType.TypeInfo, DeclaredTypeKind.Object, false],
+        ["Variant", VBVariantType.TypeInfo, DeclaredTypeKind.Variant, false],
+        ["an array of an intrinsic type", new VBResizableArrayType(VBByteType.TypeInfo), DeclaredTypeKind.Intrinsic, true],
+        ["an array of a class", new VBResizableArrayType(VBClassType.FromClassModule(OrderModule)), DeclaredTypeKind.Class, true],
+        ["a type that did not resolve", VBUnknownType.TypeInfo, null, false],
+        ["an array of a type that did not resolve", new VBResizableArrayType(VBUnknownType.TypeInfo), null, true],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(ParameterTypes))]
+    public void AParameter_StatesTheKindOfItsDeclaredType(string declared, VBType type, DeclaredTypeKind? kind, bool isArray)
+    {
+        var take = new VBProcedureMemberSymbol(Root, Module, "Take", ScopeKind.Module, SymbolKindExt.Procedure, VBVoidType.TypeInfo, Line(5), Line(5),
+            AccessModifier.Public)
+        {
+            Parameters = [Parameter("value", type)],
+        };
+
+        var parameter = new ProgramJsonSchemas((_, _) => take, ClassModuleOf, "#/components/schemas/").SignatureOf("Orders", "Take")!.Parameters[0];
+
+        Assert.AreEqual((kind, isArray), (parameter.TypeKind, parameter.IsArray), declared);
     }
 }
