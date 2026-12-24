@@ -23,6 +23,7 @@ namespace RDCore.Tests.Server;
 /// the peer wrote it, and what each side may send, and when, is what it is on OmniSharp's own input.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class MessagesAsWrittenWireTests
 {
     // a cap on a hang, not a budget: each wait is on the event itself.
