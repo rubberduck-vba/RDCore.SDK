@@ -29,8 +29,9 @@ public abstract record class WorkspaceSymbol(Uri WorkspaceRoot, Uri ParentUri, s
     /// declare a different type, other parameters, another kind of procedure in each (<strong>MS-VBAL §3.4</strong>). Empty for a symbol declared once.
     /// </summary>
     /// <remarks>
-    /// The symbol itself is what the first branch declares, whatever the constants evaluate to. Whoever knows the constants defines the one of the live branch
-    /// in its place (<see cref="LiveDeclaration"/>).
+    /// The symbol itself is what one of the branches declares: the first, or, for a procedure whose header is written once in each branch, the live one when
+    /// the module it is read from has its live headers (<see cref="AST.Declarations.ModuleNodeExtensions.WithLiveHeaders"/>). Whoever knows the constants
+    /// defines the one of the live branch in its place (<see cref="LiveDeclaration"/>).
     /// </remarks>
     public ImmutableArray<WorkspaceSymbol> Alternatives { get; init; } = [];
 

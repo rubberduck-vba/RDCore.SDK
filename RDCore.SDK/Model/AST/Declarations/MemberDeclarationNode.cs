@@ -32,9 +32,10 @@ public record class MemberDeclarationNode(SyntaxNodeId Identity, SourceLocation 
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The parse is of every branch, whatever the constants evaluate to: this node is the procedure as its header in one branch declares it - the one whose
-    /// kind its closing statement is of - and each alternative is a header of another branch, with its own access, kind, name, parameters and type, at its
-    /// own location. Which one is compiled is decided where the constants are known.
+    /// The parse is of every branch, whatever the constants evaluate to: this node is the procedure as its header in one branch declares it, the one whose
+    /// kind its closing statement is of, and each alternative is a header of another branch, with its own access, kind, name, parameters and type, at its
+    /// own location. Which one is compiled is decided where the constants are known: <see cref="ModuleNodeExtensions.WithLiveHeaders"/> then makes this
+    /// node the procedure as its live header declares it, and the header the parser chose one of the alternatives.
     /// </para>
     /// <para>
     /// An alternative has no body: the statements written in its branch after its header are in <see cref="SyntaxNode.Children"/>, in source order, with the
@@ -92,12 +93,38 @@ public record class MemberDeclarationNode(SyntaxNodeId Identity, SourceLocation 
             yield break;
         }
 
-        var body = Children.SkipWhile(IsOfTheHeader).ToImmutableArray();
+        var body = Body();
         foreach (var alternative in HeaderAlternatives)
         {
-            yield return alternative with { Children = [.. alternative.HeaderChildren, .. body], HeaderAlternatives = [], EndRange = EndRange };
+            yield return WithHeaderOf(alternative, body);
         }
     }
+
+    // the procedure with the header of one of its alternatives as its own; the header it had is one of the alternatives, its range through branchEnd.
+    internal MemberDeclarationNode WithOwnHeader(MemberDeclarationNode alternative, SourcePosition branchEnd)
+    {
+        var former = this with
+        {
+            SourceLocation = SourceLocation with { Range = new SourceRange(SourceLocation.Range.Start, branchEnd) },
+            Children = [.. HeaderChildren],
+            HeaderAlternatives = [],
+            EndRange = null,
+        };
+
+        return WithHeaderOf(alternative, Body()) with
+        {
+            SourceLocation = SourceLocation with { Range = new SourceRange(alternative.SourceLocation.Range.Start, SourceLocation.Range.End) },
+            HeaderAlternatives =
+            [
+                .. HeaderAlternatives.Where(other => !ReferenceEquals(other, alternative)).Append(former).OrderBy(other => other.SourceLocation.Range.Start),
+            ],
+        };
+    }
+
+    private MemberDeclarationNode WithHeaderOf(MemberDeclarationNode alternative, ImmutableArray<SyntaxNode> body)
+        => alternative with { Children = [.. alternative.HeaderChildren, .. body], HeaderAlternatives = [], EndRange = EndRange };
+
+    private ImmutableArray<SyntaxNode> Body() => [.. Children.SkipWhile(IsOfTheHeader)];
 
     private static bool IsOfTheHeader(SyntaxNode child) => child is ParameterDeclarationNode or Expressions.AsTypeExpressionNode;
 }
