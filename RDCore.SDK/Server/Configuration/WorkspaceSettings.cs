@@ -14,7 +14,7 @@ namespace RDCore.SDK.Server.Configuration;
 /// <para>
 /// A workspace sets only what <see cref="CanSet"/> says it can: no setting of the deployment (<see cref="SettingReach.Deployment"/>) or of the platform
 /// (<see cref="SettingReach.Platform"/>), and none that decides
-/// what a program may do to the machine it runs on (<see cref="SettingDescriptor.IsTrustSensitive"/>). A workspace can come from anywhere, a cloned
+/// what a program may do to the machine it runs on, or where the platform reads files from (<see cref="SettingDescriptor.IsTrustSensitive"/>). A workspace can come from anywhere, a cloned
 /// repository included, and it grants itself no rights. Nothing else of the file is read: not a setting the schema does not have, not a value the setting
 /// cannot be, and not the program's own settings (<c>ProgramSettings</c>), which are kept in the same file.
 /// </para>
