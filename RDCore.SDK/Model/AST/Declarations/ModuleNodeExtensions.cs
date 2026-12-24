@@ -1,6 +1,7 @@
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Directives;
 using RDCore.SDK.Model.AST.Expressions;
+using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Types;
@@ -48,6 +49,29 @@ public static class ModuleNodeExtensions
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The object expression of the innermost <c>With</c> block whose body holds <paramref name="location"/>: what a member access written there with nothing
+    /// before its <c>.</c> or <c>!</c> is made on (<strong>MS-VBAL §5.4.2.21</strong>, <strong>§5.6.15</strong>).
+    /// </summary>
+    /// <param name="module">The module.</param>
+    /// <param name="location">The place, as a document and a range. Only the blocks written in that document are considered.</param>
+    /// <returns>The block's <see cref="WithStatementNode.WithExpression"/>, as written, or <see langword="null"/> when no block's body holds the place.</returns>
+    /// <remarks>
+    /// A block's body starts where its object expression ends: in <c>With .Child</c>, <c>.Child</c> is a member of the object of the enclosing block, which
+    /// this method gives for the location of <c>.Child</c>. Blocks written inside other statements, such as an <c>If</c>, a loop or a <c>Case</c>, are
+    /// found too. Each call walks the module's tree once.
+    /// </remarks>
+    public static ExpressionNode? WithExpressionAround(this ModuleNode module, SourceLocation location)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+
+        // the blocks that hold the location are nested in each other, and the walk reaches an outer one first.
+        return module.Descendants().OfType<WithStatementNode>().LastOrDefault(with
+            => with.SourceLocation.Uri == location.Uri
+                && with.WithExpression.SourceLocation.Range.End <= location.Range.Start
+                && location.Range.End <= with.SourceLocation.Range.End)?.WithExpression;
     }
 
     /// <summary>
