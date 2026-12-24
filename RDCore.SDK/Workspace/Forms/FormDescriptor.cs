@@ -117,7 +117,7 @@ public sealed record class FormDescriptor(
 
     /// <summary>
     /// The form's <c>Tag</c> designer property, a string the program keeps with the form, or <c>null</c> when the designer block does not set it. A value
-    /// that the block cites in the companion file is the citation as written (<c>"Form1.frx":0000</c>), as in <see cref="Properties"/>.
+    /// that the block cites in the companion file is the citation as written, as in <see cref="Properties"/>.
     /// </summary>
     public string? Tag => Properties.GetValueOrDefault("Tag");
 
@@ -184,7 +184,7 @@ public sealed record class FormDescriptor(
     /// </summary>
     public bool HasVisualBasic6FormModel => Kind is FormDesignerKind.VisualBasic6 or FormDesignerKind.RDForms;
 
-    // a Boolean property: a designer writes False as 0 and True as -1.
+    // a Boolean property: 0 or False is False, any other value is True.
     private bool? BooleanOf(string property) => Properties.GetValueOrDefault(property) switch
     {
         null => null,
