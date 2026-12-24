@@ -26,6 +26,128 @@ public sealed class VBClassTypeTests
     private static VBInstanceFieldVariableMemberSymbol Field(Uri moduleUri, string name, AccessModifier access)
         => new(Root, moduleUri, name, R, R, VBLongType.TypeInfo, access);
 
+    private static VBPropertyGetMemberSymbol Get(string name, AccessModifier access = AccessModifier.Public)
+        => new(Root, ClassModule().Uri, ScopeKind.Instance, name, R, R, access);
+
+    private static VBPropertyLetMemberSymbol Let(string name, AccessModifier access = AccessModifier.Public)
+        => new(Root, ClassModule().Uri, name, ScopeKind.Instance, SymbolKindExt.Property, VBVoidType.TypeInfo, R, R, access);
+
+    private static VBPropertySetMemberSymbol Set(string name)
+        => new(Root, ClassModule().Uri, name, ScopeKind.Instance, SymbolKindExt.Property, VBVoidType.TypeInfo, R, R, AccessModifier.Public);
+
+    private static VBTypeMemberSymbol Marked(VBTypeMemberSymbol member)
+        => (VBTypeMemberSymbol)member.With(SymbolProperties.UserMemId, WellKnownDispIds.Value);
+
+    private static VBClassType TypeOf(params VBTypeMemberSymbol[] members)
+        => VBClassType.FromClassModule(ClassModule() with { Members = [.. members] });
+
+    [TestMethod]
+    public void ADefaultPropertyWithOnlyALet_HasAccessors_AndNoDefaultMember()
+    {
+        var let = Marked(Let("Value"));
+
+        var classType = TypeOf(Let("Other"), let);
+
+        Assert.IsNull(classType.DefaultMember);
+        CollectionAssert.AreEqual(new[] { let }, classType.DefaultAccessors.ToArray());
+    }
+
+    [TestMethod]
+    public void ADefaultPropertyWithOnlyASet_HasAccessors()
+    {
+        var set = Marked(Set("Value"));
+
+        CollectionAssert.AreEqual(new[] { set }, TypeOf(set).DefaultAccessors.ToArray());
+    }
+
+    [TestMethod]
+    public void TheAccessorsOfTheMarkedName_BelongToIt_WhenOneAloneIsMarked()
+    {
+        var get = Get("Item");
+        var let = Marked(Let("item"));
+        var set = Set("ITEM");
+
+        var classType = TypeOf(get, let, set, Get("Count"));
+
+        CollectionAssert.AreEqual(new VBTypeMemberSymbol[] { get, let, set }, classType.DefaultAccessors.ToArray());
+    }
+
+    [TestMethod]
+    public void AFriendAccessorOfTheDefaultProperty_IsOneOfThem()
+    {
+        var get = Marked(Get("Value"));
+        var let = Let("Value", AccessModifier.Friend);
+
+        var classType = TypeOf(get, let);
+
+        CollectionAssert.AreEqual(new VBTypeMemberSymbol[] { get, let }, classType.DefaultAccessors.ToArray());
+    }
+
+    [TestMethod]
+    public void ANonPublicMarkedAccessor_MakesNoDefaultProperty()
+        => Assert.IsEmpty(TypeOf(Marked(Let("Value", AccessModifier.Private)), Marked(Let("Other", AccessModifier.Friend))).DefaultAccessors);
+
+    [TestMethod]
+    public void ADefaultField_IsItsOwnAccessor()
+    {
+        var field = Marked(Field(ClassModule().Uri, "Value", AccessModifier.Public));
+
+        CollectionAssert.AreEqual(new[] { field }, TypeOf(field).DefaultAccessors.ToArray());
+    }
+
+    [TestMethod]
+    public void OfTwoMarkedNames_TheAccessorsAreThoseOfTheMemberThatIsRead()
+    {
+        var get = Marked(Get("Second"));
+
+        var classType = TypeOf(Marked(Let("First")), get);
+
+        CollectionAssert.AreEqual(new[] { get }, classType.DefaultAccessors.ToArray());
+    }
+
+    [TestMethod]
+    public void OfTwoMarkedNamesNeitherRead_TheFirstIsTheDefaultProperty()
+    {
+        var first = Marked(Let("First"));
+
+        CollectionAssert.AreEqual(new[] { first }, TypeOf(first, Marked(Let("Second"))).DefaultAccessors.ToArray());
+    }
+
+    [TestMethod]
+    public void AMarkedEvent_IsNoDefaultProperty()
+    {
+        var changed = new VBEventMemberSymbol(Root, ClassModule().Uri, "Changed", ScopeKind.Instance, R, R, AccessModifier.Public);
+        var let = Marked(Let("Value"));
+        var sameName = new VBEventMemberSymbol(Root, ClassModule().Uri, "Value", ScopeKind.Instance, R, R, AccessModifier.Public);
+
+        CollectionAssert.AreEqual(new[] { let }, TypeOf(Marked(changed), let, sameName).DefaultAccessors.ToArray());
+    }
+
+    [TestMethod]
+    public void WithoutAMarkedMember_ThereAreNoDefaultAccessors()
+        => Assert.IsEmpty(TypeOf(Get("Value"), Let("Value")).DefaultAccessors);
+
+    [TestMethod]
+    public void TheDefaultPropertyOfAnImplementedInterface_IsNotTheClasss()
+    {
+        var iWidget = new VBClassModuleSymbol(Root, Root, "IWidget") { Members = [Marked(Let("Value"))] };
+        var classModule = ClassModule() with { ImplementedInterfaces = [iWidget], Members = [Marked(Let("IWidget_Value", AccessModifier.Private))] };
+
+        var classType = VBClassType.FromClassModule(classModule);
+
+        Assert.IsEmpty(classType.DefaultAccessors);
+        Assert.HasCount(1, classType.Supertypes.OfType<VBClassType>().Single(supertype => supertype.Name == "IWidget").DefaultAccessors);
+    }
+
+    [TestMethod]
+    public void TheDefaultAccessors_AreThoseOfTheMembersTheTypeHas()
+    {
+        var classType = TypeOf(Marked(Let("Value")));
+        var set = Marked(Set("Other"));
+
+        CollectionAssert.AreEqual(new[] { set }, ((VBClassType)classType.WithMembers([set])).DefaultAccessors.ToArray());
+    }
+
     [TestMethod]
     public void ExcludesOnlyPrivateMembers()
     {
