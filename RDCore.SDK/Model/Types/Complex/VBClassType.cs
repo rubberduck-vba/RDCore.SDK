@@ -198,8 +198,8 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// subroutine or variable is returned the same way, as the one member of its name. Members of any other name are left out, marked or not. An interface
     /// the class implements does not give the class its default property.
     /// <para>
-    /// A <c>Friend</c> accessor of that name is one of them, as it is one of <see cref="Members"/>: a caller in another project leaves it out by its access. A <c>Private</c>
-    /// accessor is not one of <see cref="Members"/>, so it is not one of these either.
+    /// A <c>Friend</c> accessor of that name is one of them, as it is one of <see cref="Members"/>: a caller in another project leaves it out by its access.
+    /// A <c>Private</c> accessor is not one of <see cref="Members"/>, so it is not one of these either.
     /// </para>
     /// <para>
     /// The array is made from <see cref="Members"/> each time it is read, and is not stored.
