@@ -1,11 +1,14 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using OmniSharp.Extensions.LanguageServer.Protocol.Serialization;
 using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.Diagnostics;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Workspace;
+using RDCore.Tests.Platform;
+using System.Text.Json;
 
 namespace RDCore.Tests.Extensibility;
 
@@ -18,6 +21,7 @@ namespace RDCore.Tests.Extensibility;
 public sealed class ProjectModulesAnalyzerDiagnosticsHandlerTests
 {
     private static readonly RDCoreDiagnosticCode Duplicate = new("XYZ", 5);
+    private static readonly RDCoreDiagnosticCode Other = new("XYZ", 6);
     private static readonly Uri ProjectFile = new("file:///c:/ws/.rdproj");
     private static readonly Uri Orders = new("file:///c:/ws/Orders.cls");
     private static readonly Uri Invoices = new("file:///c:/ws/Invoices.cls");
@@ -30,6 +34,8 @@ public sealed class ProjectModulesAnalyzerDiagnosticsHandlerTests
     {
         public IReadOnlyList<RDCoreDiagnosticCode> Codes => [Duplicate];
 
+        public bool ReadsSemantics => false;
+
         public IEnumerable<AnalyzerFinding> Analyze(ProjectModulesAnalysisContext context)
             => [.. new[] { Orders, Invoices }.Select(document => new AnalyzerFinding(Duplicate, new SourceRange(2, 0, 2, 4), DiagnosticSeverity.Error, "Twice.")
             {
@@ -40,6 +46,112 @@ public sealed class ProjectModulesAnalyzerDiagnosticsHandlerTests
                 },
             })];
     }
+
+    // an analyzer that reads semantics, in the phase it is told to; whether it ran.
+    private sealed class SemanticsAnalyzer(AnalysisPhase phase) : IProjectModulesAnalyzer
+    {
+        public bool Ran { get; private set; }
+
+        public IReadOnlyList<RDCoreDiagnosticCode> Codes => [Other];
+
+        public AnalysisPhase Phase => phase;
+
+        public bool ReadsSemantics => true;
+
+        public IEnumerable<AnalyzerFinding> Analyze(ProjectModulesAnalysisContext context)
+        {
+            Ran = true;
+            return [];
+        }
+    }
+
+    private Task<DiagnoseProjectModulesResult> SendAsync(string json, params IProjectModulesAnalyzer[] analyzers)
+        => new ProjectModulesAnalyzerDiagnosticsHandler(
+                new DiagnosticFactory(), analyzers, NullLogger<ProjectModulesAnalyzerDiagnosticsHandler>.Instance)
+            .Handle(new DiagnoseProjectModulesParams { Json = json }, TestContext.CancellationToken);
+
+    private static string TreesRequest(bool? hasSemantics, params RDCoreDiagnosticCode[] disabled)
+        => PlatformJson.Serialize(new DiagnoseProjectModulesPayload(ProjectFile, new RDCoreProject { Name = "Billing" },
+            [new DiagnoseDocumentPayload(Orders, 7, new ModuleParseResult())])
+        {
+            HasSemantics = hasSemantics,
+            DisabledCodes = disabled,
+        });
+
+    [TestMethod]
+    [DataRow(AnalysisPhase.Static)]
+    [DataRow(AnalysisPhase.Runtime)]
+    [DataRow(AnalysisPhase.All)]
+    public async Task TheAnswerToTheSyntaxTrees_AsksForTheSemantics_InThePhaseOfTheAnalyzerThatReadsThem(AnalysisPhase phase)
+    {
+        var result = await SendAsync(TreesRequest(hasSemantics: false), new Analyzer(), new SemanticsAnalyzer(phase));
+
+        Assert.AreEqual(phase, result.SemanticsFor);
+    }
+
+    [TestMethod]
+    public async Task TheSemantics_AreAskedForInEveryPhaseOfTheAnalyzersThatReadThem()
+    {
+        var result = await SendAsync(TreesRequest(hasSemantics: false),
+            new SemanticsAnalyzer(AnalysisPhase.Static), new SemanticsAnalyzer(AnalysisPhase.Runtime));
+
+        Assert.AreEqual(AnalysisPhase.All, result.SemanticsFor);
+    }
+
+    [TestMethod]
+    public async Task AnAnalyzerWhoseEveryCodeTheProjectDisables_AsksForNoSemantics()
+    {
+        var result = await SendAsync(TreesRequest(hasSemantics: false, Other), new SemanticsAnalyzer(AnalysisPhase.Static));
+
+        Assert.AreEqual((AnalysisPhase)0, result.SemanticsFor);
+    }
+
+    [TestMethod]
+    public async Task ARequestThatDoesNotSayWhetherItHasTheSemantics_RunsEveryAnalyzer_AndAsksForNone()
+    {
+        var semantics = new SemanticsAnalyzer(AnalysisPhase.Static);
+        var json = TreesRequest(hasSemantics: null);
+
+        var result = await SendAsync(json, new Analyzer(), semantics);
+
+        Assert.DoesNotContain("hasSemantics", json, StringComparison.OrdinalIgnoreCase);
+        Assert.HasCount(1, result.Modules);
+        Assert.IsTrue(semantics.Ran);
+        Assert.AreEqual((AnalysisPhase)0, result.SemanticsFor);
+    }
+
+    [TestMethod]
+    public async Task TheAnswerToARequestWithTheSemantics_AsksForNoMore()
+    {
+        var result = await SendAsync(TreesRequest(hasSemantics: true), new SemanticsAnalyzer(AnalysisPhase.Static));
+
+        Assert.AreEqual((AnalysisPhase)0, result.SemanticsFor);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhetherTheRequestHasTheSemantics_IsReadAsItWasWritten(bool? hasSemantics)
+        => Assert.AreEqual(hasSemantics, PlatformJson.Deserialize<DiagnoseProjectModulesPayload>(TreesRequest(hasSemantics)).HasSemantics);
+
+    [TestMethod]
+    [DataRow(null, "null")]
+    [DataRow((AnalysisPhase)0, "0")]
+    [DataRow(AnalysisPhase.Runtime, "2")]
+    public void ThePhasesAskedFor_AreWrittenAsANumber_AndReadAsWritten(AnalysisPhase? phases, string written)
+    {
+        var result = new DiagnoseProjectModulesResult { SemanticsFor = phases };
+
+        using var json = JsonDocument.Parse(LspSerializer.Instance.SerializeObject(result));
+
+        Assert.AreEqual(written, json.RootElement.GetProperty("semanticsFor").GetRawText());
+        Assert.AreEqual(phases, Wire.RoundTrip(result).SemanticsFor);
+    }
+
+    [TestMethod]
+    public void AnAnswerThatSaysNoPhases_IsReadAsSayingNothing()
+        => Assert.IsNull(LspSerializer.Instance.DeserializeObject<DiagnoseProjectModulesResult>("{\"modules\":[]}").SemanticsFor);
 
     private async Task<DiagnoseProjectModulesResult> DiagnoseAsync()
     {
