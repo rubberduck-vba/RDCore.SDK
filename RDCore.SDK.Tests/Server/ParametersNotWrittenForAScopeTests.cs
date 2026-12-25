@@ -17,6 +17,7 @@ namespace RDCore.Tests.Server;
 /// OmniSharp's router writes the parameters of everything it routes as text for a logging scope. A server's are not written, and its handlers get them as sent.
 /// </summary>
 [TestClass]
+[TestCategory("Slow")]
 public sealed class ParametersNotWrittenForAScopeTests
 {
     // a cap on a hang, not a budget: each wait is on the event itself.

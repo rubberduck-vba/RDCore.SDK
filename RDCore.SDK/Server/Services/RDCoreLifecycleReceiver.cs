@@ -35,7 +35,7 @@ namespace RDCore.SDK.Server.Services;
 /// On an input that replaces each message by a number (<see cref="MessagesAsWritten"/>), it takes the message first: all of the above is of the message itself.
 /// </para>
 /// <para>
-/// The parameters of a request or a notification are handed on as an object whose <c>ToString</c> is empty: OmniSharp writes them out as text for a logging
+/// The named parameters of a request or a notification are handed on as an object whose <c>ToString</c> is empty: OmniSharp writes them out as text for a logging
 /// scope that no logger of the platform reads. Their values are the ones received, not copies.
 /// </para>
 /// </remarks>
