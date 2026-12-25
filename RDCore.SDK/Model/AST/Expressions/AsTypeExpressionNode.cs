@@ -67,7 +67,8 @@ public record class AsTypeExpressionNode(
     }
 
     /// <summary>
-    /// Where the constant that <see cref="FixedLength"/> names is written: <c>Size</c> of <c>As String * Size</c>.
+    /// Where the constant that <see cref="FixedLength"/> names is written, with its brackets when it is written in them: <c>Size</c> of
+    /// <c>As String * Size</c>.
     /// </summary>
     /// <value>
     /// <see langword="null"/> when there is no length, when the length is a number, or when the place is not known. A <see cref="FixedLength"/> that is a
