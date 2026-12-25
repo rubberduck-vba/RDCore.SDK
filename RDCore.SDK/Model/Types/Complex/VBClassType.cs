@@ -6,6 +6,7 @@ using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Intrinsic;
+using RDCore.SDK.Runtime.Abstract.Execution;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -45,6 +46,18 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// <param name="identity">A class module of the class's name and address, with no members.</param>
     /// <returns>A type with no members, no default member and no supertype but <see cref="VBObjectType"/>.</returns>
     internal static VBClassType Declare(VBClassModuleSymbol identity) => new(identity, []);
+
+    /// <summary>
+    /// The type an <c>As</c> clause holds for a class of the workspace (<see cref="DeclaredTypes.Of"/>): the class by its name and address, with what a
+    /// symbol says of itself and none of what it declares, so that a declaration keeps no earlier version of the class reachable.
+    /// </summary>
+    /// <param name="classModule">The class module, as the composition has it.</param>
+    /// <returns>A type with no members, no default member and no supertype but <see cref="VBObjectType"/>: the same instance for the same symbol.</returns>
+    internal static VBClassType IdentityOf(VBClassModuleSymbol classModule)
+        => Identities.GetValue(classModule, static symbol => Declare(symbol with { Members = [], DefaultInterfaceMembers = [], ImplementedInterfaces = [] }));
+
+    // the value holds a copy of the key, never the key itself, or the key would never be collected.
+    private static readonly ConditionalWeakTable<VBClassModuleSymbol, VBClassType> Identities = new();
 
     /// <summary>
     /// Makes this the type of <paramref name="classModule"/>: it has what <see cref="FromClassModule(VBClassModuleSymbol)"/> gives the type of a class, and
