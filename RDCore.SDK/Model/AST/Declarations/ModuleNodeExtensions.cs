@@ -307,8 +307,8 @@ public static class ModuleNodeExtensions
     /// This is the answer the syntax tree gives, before the class is loaded; <see cref="ClassModuleSemanticFlags.Stateful"/> is the answer of its symbols.
     /// They differ in two cases, where this one is <see langword="true"/>:
     /// <list type="bullet">
-    /// <item><description>a <c>Static</c> procedure that has no variable: its variables may be implicit ones, which the tree does not
-    /// declare;</description></item>
+    /// <item><description>a <c>Static</c> procedure that has no variable at all: the flag sees implicit variables and the tree does not declare them, so
+    /// here every <c>Static</c> procedure counts;</description></item>
     /// <item><description>a variable declared only in a branch of an <c>#If</c> block that is not compiled, unless that branch was taken out of the
     /// tree.</description></item>
     /// </list>
