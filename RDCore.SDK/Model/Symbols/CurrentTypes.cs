@@ -27,12 +27,20 @@ public static class CurrentTypes
     /// <param name="declared">The class a declaration was bound to.</param>
     /// <returns>The class to read members and the default member of.</returns>
     public static VBClassType Of(ISymbolResolver? resolver, VBClassType declared)
-        => resolver is not null
+        => declared.IsNamed ? OfNamed(resolver, declared)
+            : resolver is not null
             && declared.GetType() == typeof(VBClassType)
             && !SymbolProperties.IsOfALibraryProject(declared.Symbol)
             && VBProjectSymbol.ResolveClass(resolver, declared.Symbol) is { } current
             && !ReferenceEquals(current, declared.Symbol)
                 ? VBClassType.Of(current) with { IsHidden = declared.IsHidden }
+                : declared;
+
+    // the type of a class an As clause names, as the caller's resolver has the class, or else the type itself, which asks its own.
+    private static VBClassType OfNamed(ISymbolResolver? resolver, VBClassType declared)
+        => resolver is not null && VBProjectSymbol.ResolveClass(resolver, declared.Identity) is { } current
+            && current.Uri.AbsoluteUri == declared.Identity.Uri.AbsoluteUri
+                ? declared.IsHidden ? VBClassType.FromClassModule(current) with { IsHidden = true } : VBClassType.FromClassModule(current)
                 : declared;
 
     /// <summary>

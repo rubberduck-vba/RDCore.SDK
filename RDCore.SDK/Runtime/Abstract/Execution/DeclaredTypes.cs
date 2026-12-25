@@ -32,9 +32,8 @@ public static class DeclaredTypes
     /// </param>
     /// <param name="originProject">The root of the project of the code at <paramref name="scope"/>; <see langword="null"/> when it is not known.</param>
     /// <returns>
-    /// The type, or <c>null</c> when the name resolves to no type. The type of a class of the workspace, a referenced source project's class among them,
-    /// names the class: it has no members, no default member and no supertype but <see cref="VBObjectType"/>. Read those from the class as the composition
-    /// has it now (<see cref="CurrentTypes.Of(ISymbolResolver?, VBClassType)"/>). The type of a library's class has them.
+    /// The type, or <c>null</c> when the name resolves to no type. The type of a class of the workspace names the class and asks <paramref name="resolver"/>
+    /// for it whenever its members are asked for (<see cref="VBClassType.Symbol"/>), so it can be kept in a symbol: it holds no version of the class.
     /// </returns>
     public static VBType? Resolve(
         ISymbolResolver resolver, string typeName, Uri scope, bool is64Bit, IProjectVisibility? visibility = null, Uri? originProject = null)
@@ -51,7 +50,9 @@ public static class DeclaredTypes
                 ? qualified
                 : resolver.ResolveType(typeName, ScopeKind.Module, scope);
 
-        return resolved.IsResolved ? Of(resolved.Symbol) : null;
+        return !resolved.IsResolved ? null
+            : resolved.Symbol is VBClassModuleSymbol named && !SymbolProperties.IsOfALibraryProject(named) ? VBClassType.NamedBy(named, resolver)
+            : Of(resolved.Symbol);
     }
 
     /// <summary>
@@ -60,19 +61,14 @@ public static class DeclaredTypes
     /// <remarks>
     /// A class module is its class; an <c>Enum</c> is its enumeration, which a declaration reads as <c>Long</c> (<strong>MS-VBAL §5.2.3.4</strong>);
     /// a user-defined type is its fields, which are symbols of their own in the session once the type is defined.
-    /// <para>
-    /// The type of a class of the workspace, a referenced source project's class among them, names the class: it has no members, no default member and no
-    /// supertype but <see cref="VBObjectType"/>. Read those from the class as the composition has it now
-    /// (<see cref="CurrentTypes.Of(ISymbolResolver?, VBClassType)"/>). The type of a library's class has them.
-    /// </para>
+    /// The type of a class is the class as <paramref name="symbol"/> has it, members and all. A symbol of the session must not keep it, or it keeps that
+    /// version of the class after the class is defined again; <see cref="Resolve"/> gives the type a symbol keeps.
     /// </remarks>
     /// <param name="symbol">The symbol the name resolved to.</param>
-    /// <returns>The type, or <c>null</c> for a symbol that declares none. One class module symbol gives the same type every time.</returns>
+    /// <returns>The type, or <c>null</c> for a symbol that declares none.</returns>
     public static VBType? Of(Symbol? symbol) => symbol switch
     {
-        VBClassModuleSymbol classModule => SymbolProperties.IsOfALibraryProject(classModule)
-            ? VBClassType.FromClassModule(classModule)
-            : VBClassType.IdentityOf(classModule),
+        VBClassModuleSymbol classModule => VBClassType.FromClassModule(classModule),
         VBEnumMemberSymbol { ResolvedType: VBEnumType enumType } => enumType,
         VBUserDefinedTypeMemberSymbol udt => new VBUserDefinedType(udt, udt.Members),
         _ => null,

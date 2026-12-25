@@ -25,10 +25,20 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     private VBType[] _supertypes = [VBObjectType.TypeInfo];
     private VBTypeMemberSymbol? _defaultMember;
 
+    // set for the type of an As clause that names a class of the workspace (Named): what is asked of the type is asked of the class as this resolver has it
+    // then, and the type holds only the class's name and address (_symbol), so a declaration keeps no version of the class reachable.
+    private ISymbolResolver? _lookup;
+
     /// <summary>
     /// The class module the type is of.
     /// </summary>
-    public VBClassModuleSymbol Symbol { get => _symbol; init => _symbol = value; }
+    /// <remarks>
+    /// The type of a class of the workspace that an <c>As</c> clause names (<see cref="DeclaredTypes.Resolve"/>) holds no class: this property,
+    /// <see cref="Members"/>, <see cref="Supertypes"/> and <see cref="DefaultMember"/> give what the class has when they are read. When the project no
+    /// longer has the class (it was removed, or its module is no longer a class), this is a class module of its name and address with no members, the
+    /// type has no members, no default member and no supertype but <see cref="VBObjectType"/>.
+    /// </remarks>
+    public VBClassModuleSymbol Symbol { get => _lookup is null ? _symbol : Named() ?? _symbol; init { Hold(); _symbol = value; } }
 
     /// <summary>
     /// The members of the class's default interface, which a member access on an object of the class names (<strong>MS-VBAL §5.6.12</strong>).
@@ -37,7 +47,11 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// The type of a member, of one of its parameters or of its result can be this class, or one that leads back to it (<c>Range.Cells</c> returns a
     /// <c>Range</c>). Code that follows these types keeps track of the classes it has visited.
     /// </remarks>
-    public ImmutableArray<VBTypeMemberSymbol> Members { get => _members; init => _members = value; }
+    public ImmutableArray<VBTypeMemberSymbol> Members
+    {
+        get => _lookup is null ? _members : Named() is { } named ? FromClassModule(named).Members : [];
+        init { Hold(); _members = value; }
+    }
 
     /// <summary>
     /// The type of a class that is known only by its name and its library: members can be declared as it, the class's own among them, before
@@ -48,27 +62,57 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     internal static VBClassType Declare(VBClassModuleSymbol identity) => new(identity, []);
 
     /// <summary>
-    /// The type an <c>As</c> clause holds for a class of the workspace (<see cref="DeclaredTypes.Of"/>): the class by its name and address, with what a
-    /// symbol says of itself and none of what it declares, so that a declaration keeps no earlier version of the class reachable.
-    /// </summary>
-    /// <param name="classModule">The class module, as the composition has it.</param>
-    /// <returns>A type with no members, no default member and no supertype but <see cref="VBObjectType"/>: the same instance for the same symbol.</returns>
-    internal static VBClassType IdentityOf(VBClassModuleSymbol classModule)
-        => Identities.GetValue(classModule, static symbol => Declare(symbol with { Members = [], DefaultInterfaceMembers = [], ImplementedInterfaces = [] }));
-
-    // the value holds a copy of the key, never the key itself, or the key would never be collected.
-    private static readonly ConditionalWeakTable<VBClassModuleSymbol, VBClassType> Identities = new();
-
-    /// <summary>
     /// Makes this the type of <paramref name="classModule"/>: it has what <see cref="FromClassModule(VBClassModuleSymbol)"/> gives the type of a class, and
     /// is what that method returns for the class module.
     /// </summary>
     /// <remarks>
-    /// This is the one change ever made to a type. The caller is the reader that declared the type (<see cref="Declare"/>), which binds it once, before it
+    /// This is the one change ever made to what a type holds. (What the type of a class of the workspace gives changes with the class, though the type
+    /// does not: see <see cref="Symbol"/>.) The caller is the reader that declared the type (<see cref="Declare"/>), which binds it once, before it
     /// returns a symbol that holds it; nothing else has the type until then.
     /// </remarks>
     /// <param name="classModule">The class module, with its members and the interfaces it implements.</param>
     /// <returns><paramref name="classModule"/>.</returns>
+    /// <summary>
+    /// The type an <c>As</c> clause holds for a class of the workspace (<see cref="DeclaredTypes.Resolve"/>): it holds the class's name and address,
+    /// and asks <paramref name="lookup"/> for the class whenever the class is asked for.
+    /// </summary>
+    /// <param name="classModule">The class module the name resolved to.</param>
+    /// <param name="lookup">What resolved the name, which has the class as it is at any time.</param>
+    internal static VBClassType NamedBy(VBClassModuleSymbol classModule, ISymbolResolver lookup)
+        => new(IdentityOf(classModule), []) { _lookup = lookup };
+
+    // one for each version of a class, so that two types are equal when they were made from one version, as when they held it. The value is a copy of the
+    // key that holds none of what the key declares, or the key would never be collected.
+    private static VBClassModuleSymbol IdentityOf(VBClassModuleSymbol classModule)
+        => Identities.GetValue(classModule, static symbol => symbol with { Members = [], DefaultInterfaceMembers = [], ImplementedInterfaces = [] });
+
+    private static readonly ConditionalWeakTable<VBClassModuleSymbol, VBClassModuleSymbol> Identities = new();
+
+    // the class as the lookup has it now, or null when it has none at the class's address. A name can find another class of it than this one (a
+    // session's own class beside a referenced project's), so what is found is taken by its address, the class's own module asked next.
+    private VBClassModuleSymbol? Named()
+    {
+        var address = _symbol.Uri.AbsoluteUri;
+        return VBProjectSymbol.ResolveClass(_lookup!, _symbol) is { } found && found.Uri.AbsoluteUri == address ? found
+            : _lookup!.ResolveType(_symbol.Name, ScopeKind.Module, _symbol.Uri).Symbol is VBClassModuleSymbol own && own.Uri.AbsoluteUri == address ? own
+            : null;
+    }
+
+    // makes the type hold what it gives now, so that one member of it can be given another value (with).
+    private void Hold()
+    {
+        if (_lookup is not null)
+        {
+            (_symbol, _members, _supertypes, _defaultMember) = (Symbol, Members, Supertypes, DefaultMember);
+            _lookup = null;
+        }
+    }
+
+    // the class's name and address, without asking for the class.
+    internal VBClassModuleSymbol Identity => _symbol;
+
+    internal bool IsNamed => _lookup is not null;
+
     internal VBClassModuleSymbol Bind(VBClassModuleSymbol classModule)
     {
         var read = FromClassModule(classModule, [classModule.Uri.AbsoluteUri]);
@@ -83,7 +127,21 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// <remarks>
     /// The default member is left out, because it can return the class itself (<c>Range.Item</c>), or a class whose own default member returns this one.
     /// </remarks>
-    public override int GetHashCode() => Symbol.SemanticId.GetHashCode();
+    public override int GetHashCode() => _symbol.SemanticId.GetHashCode();
+
+    /// <summary>
+    /// Whether two types are equal: they hold the same class module and members, or, for a type an <c>As</c> clause names a class of the workspace by,
+    /// they are of the same version of the class.
+    /// </summary>
+    /// <param name="other">The other type.</param>
+    public virtual bool Equals(VBClassType? other)
+        => ReferenceEquals(this, other)
+            || base.Equals(other)
+            && (_lookup is null && other!._lookup is null
+                ? EqualityComparer<VBClassModuleSymbol>.Default.Equals(_symbol, other._symbol) && _members.Equals(other._members)
+                    && ReferenceEquals(_supertypes, other._supertypes) && EqualityComparer<VBTypeMemberSymbol?>.Default.Equals(_defaultMember, other._defaultMember)
+                    && ((IVBMemberOwnerType)this).DeferredMembers.Equals(((IVBMemberOwnerType)other).DeferredMembers)
+                : ReferenceEquals(_lookup is null ? IdentityOf(_symbol) : _symbol, other!._lookup is null ? IdentityOf(other._symbol) : other._symbol));
 
     /// <summary>
     /// Prints the type's name and its class's address for <see cref="object.ToString"/>.
@@ -184,7 +242,11 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// Nothing prevents two classes from implementing one another, so code that follows the supertypes of a supertype keeps track of the classes it has
     /// visited.
     /// </remarks>
-    public VBType[] Supertypes { get => _supertypes; init => _supertypes = value; }
+    public VBType[] Supertypes
+    {
+        get => _lookup is null ? _supertypes : Named() is { } named ? FromClassModule(named).Supertypes : _supertypes;
+        init { Hold(); _supertypes = value; }
+    }
     /// <summary>
     /// The default member of the class, if any.
     /// </summary>
@@ -198,7 +260,11 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// that assign.
     /// </para>
     /// </remarks>
-    public VBTypeMemberSymbol? DefaultMember { get => _defaultMember; init => _defaultMember = value; }
+    public VBTypeMemberSymbol? DefaultMember
+    {
+        get => _lookup is null ? _defaultMember : Named() is { } named ? FromClassModule(named).DefaultMember : null;
+        init { Hold(); _defaultMember = value; }
+    }
 
     /// <summary>
     /// The members of <see cref="Members"/> that are the class's default property: its <c>Property Get</c>, <c>Property Let</c> and <c>Property Set</c>,
