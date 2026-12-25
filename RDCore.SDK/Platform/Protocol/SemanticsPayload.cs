@@ -463,7 +463,7 @@ public record class RuntimeFactsDto(
 /// <param name="LeavesErrorsUnhandled">
 /// Whether it has a statement that can raise an error and no <c>On Error</c> statement that handles one
 /// (<see cref="ProcedureSemanticModel.LeavesErrorsUnhandled"/>). A statement the language core does not know to be unable to raise an error counts as one
-/// that can; <see langword="false"/> is also the default, for a model that does not state it.
+/// that can. <see langword="false"/> is also the default, for a model that does not state it.
 /// </param>
 public record class ProcedureSemanticsDto(
     Uri Procedure, bool IsFullyAnalyzed, ImmutableArray<CompileErrorDto> CompileErrors, ImmutableArray<ExpressionFactDto> Expressions, ReturnValueFact? ReturnValue = null,

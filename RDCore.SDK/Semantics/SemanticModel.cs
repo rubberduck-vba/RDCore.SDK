@@ -87,11 +87,12 @@ public sealed record class ProcedureSemanticModel(SemanticId Procedure, Immutabl
     public ImmutableArray<Flow.JumpIntoLoopFact> JumpsIntoLoops { get; init; } = [];
 
     /// <summary>
-    /// Whether the procedure has a statement that can raise an error and no <c>On Error</c> statement that handles one, <c>On Error GoTo</c> a label or a
-    /// line number, or <c>On Error Resume Next</c> (<strong>MS-VBAL §5.4.4.1</strong>): an error raised in it leaves it. <c>On Error GoTo 0</c> and
-    /// <c>On Error GoTo -1</c> handle none. It does not say that the statements before the first <c>On Error</c> statement are handled, nor what happens to
-    /// an error that leaves a procedure it calls. A statement the language core does not know to be unable to raise an error counts as one that can, so
-    /// <see langword="true"/> does not say that an error will be raised. <see langword="false"/> is also the default, for a model that does not state it.
+    /// Whether the procedure has a statement that can raise an error and no <c>On Error</c> statement that handles one: neither <c>On Error GoTo</c> a label
+    /// or a line number nor <c>On Error Resume Next</c> (<strong>MS-VBAL §5.4.4.1</strong>). An error raised in such a procedure leaves it.
+    /// <c>On Error GoTo 0</c> and <c>On Error GoTo -1</c> handle none. It does not say that the statements before the first <c>On Error</c> statement are
+    /// handled, nor what happens to an error that leaves a procedure it calls. A statement the language core does not know to be unable to raise an error
+    /// counts as one that can, so <see langword="true"/> does not say that an error will be raised. <see langword="false"/> is also the default, for a model
+    /// that does not state it.
     /// </summary>
     public bool LeavesErrorsUnhandled { get; init; }
 
