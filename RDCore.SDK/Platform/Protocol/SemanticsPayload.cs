@@ -460,12 +460,18 @@ public record class RuntimeFactsDto(
 /// The members it accesses on objects whose declared type does not say they have them, with their uses and candidates
 /// (<see cref="ProcedureSemanticModel.DeferredMembers"/>); <see langword="null"/> when there are none.
 /// </param>
+/// <param name="LeavesErrorsUnhandled">
+/// Whether it has a statement that can raise an error and no <c>On Error</c> statement that handles one
+/// (<see cref="ProcedureSemanticModel.LeavesErrorsUnhandled"/>). A statement the language core does not know to be unable to raise an error counts as one
+/// that can. <see langword="false"/> is also the default, for a model that does not state it.
+/// </param>
 public record class ProcedureSemanticsDto(
     Uri Procedure, bool IsFullyAnalyzed, ImmutableArray<CompileErrorDto> CompileErrors, ImmutableArray<ExpressionFactDto> Expressions, ReturnValueFact? ReturnValue = null,
     RuntimeFactsDto? Runtime = null, ImmutableArray<EmptiedControlReadFact>? EmptiedControlReads = null, ImmutableArray<ArgumentFact>? Arguments = null,
     ImmutableArray<InitialValueReadFact>? InitialValueReads = null, ImmutableArray<UnreadAssignmentFact>? UnreadAssignments = null,
     ImmutableArray<JumpIntoLoopFact>? JumpsIntoLoops = null, ImmutableArray<VariantReadFact>? VariantReads = null,
-    ImmutableArray<DeferredSymbolFact>? DeferredSymbols = null, ImmutableArray<DeferredMemberFact>? DeferredMembers = null);
+    ImmutableArray<DeferredSymbolFact>? DeferredSymbols = null, ImmutableArray<DeferredMemberFact>? DeferredMembers = null,
+    bool LeavesErrorsUnhandled = false);
 
 /// <summary>
 /// A <see cref="DeclarationFact"/>, as it travels.
@@ -645,7 +651,8 @@ public record class ModuleSemanticsDto(
             procedure.JumpsIntoLoops.IsDefaultOrEmpty ? null : procedure.JumpsIntoLoops,
             procedure.VariantReads.IsDefaultOrEmpty ? null : procedure.VariantReads,
             procedure.DeferredSymbols.IsDefaultOrEmpty ? null : procedure.DeferredSymbols,
-            procedure.DeferredMembers.IsDefaultOrEmpty ? null : procedure.DeferredMembers))],
+            procedure.DeferredMembers.IsDefaultOrEmpty ? null : procedure.DeferredMembers,
+            procedure.LeavesErrorsUnhandled))],
         [.. model.Declarations.Select(declaration => new DeclarationFactDto(
             declaration.Symbol.Uri, declaration.Name, declaration.Kind, declaration.Access, declaration.IsImplicit, declaration.Location, declaration.References, declaration.Role,
             declaration.DeclaredBy, declaration.Hides, declaration.ReferencedFrom, declaration.TypeKind, declaration.IsArray,
