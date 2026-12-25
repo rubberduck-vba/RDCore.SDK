@@ -69,6 +69,19 @@ public static class WorkspaceEditExtensions
         => client.TakesResourceOperation(ResourceOperationKind.Create) && client?.Workspace?.FileOperations is { IsSupported: true, Value.DidCreate: true };
 
     /// <summary>
+    /// Whether the client takes an edit that renames a file and tells the server it did (<strong>LSP 3.17</strong> §workspace/didRenameFiles): a server
+    /// that keeps a project file lists the file under its new path from that notification, which the edit alone does not send. The client sends it only for
+    /// a file that the filters the server registered for <c>didRename</c> match, so the server registers filters that match each file it renames.
+    /// </summary>
+    /// <param name="client">What the client said it can do, as it initialized; none when it is not known.</param>
+    /// <returns>
+    /// <see langword="true"/> when it said <c>documentChanges</c>, <c>resourceOperations</c> with <c>rename</c>, and <c>workspace.fileOperations.didRename</c>;
+    /// <see langword="false"/> otherwise. It does not say whether the client undoes an edit that fails, which <see cref="TakesFileReplacement"/> does.
+    /// </returns>
+    public static bool TakesFileRename(this ClientCapabilities? client)
+        => client.TakesResourceOperation(ResourceOperationKind.Rename) && client?.Workspace?.FileOperations is { IsSupported: true, Value.DidRename: true };
+
+    /// <summary>
     /// A refactoring's edit (<see cref="RefactorWorkspaceEdit"/>) as <strong>LSP 3.17</strong> writes it (§WorkspaceEdit): a <c>CreateFile</c> for each
     /// document it creates, then a <c>TextDocumentEdit</c> for each document it edits, in that order, as <c>documentChanges</c>.
     /// </summary>

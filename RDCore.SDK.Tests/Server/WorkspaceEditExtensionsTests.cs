@@ -280,4 +280,19 @@ public sealed class WorkspaceEditExtensionsTests
         Assert.AreEqual(takes, client.TakesFileCreation());
         Assert.IsFalse(((ClientCapabilities?)null).TakesFileCreation());
     }
+
+    // the client says didCreate in every row, and create in the one that misses rename: neither stands for a rename's.
+    [TestMethod]
+    [DataRow(true, true, true, true, DisplayName = "documentChanges, rename and didRename")]
+    [DataRow(true, true, false, false, DisplayName = "no didRename: the server is never told of the new path")]
+    [DataRow(true, false, true, false, DisplayName = "no rename")]
+    [DataRow(false, true, true, false, DisplayName = "no documentChanges")]
+    public void AClientTakesARenamedFile_WhenItRenamesFiles_AndTellsTheServer(bool documentChanges, bool rename, bool didRename, bool takes)
+    {
+        var client = Taking(documentChanges, resources: rename ? ResourceOperationKind.Rename : ResourceOperationKind.Create);
+        client.Workspace!.FileOperations = new FileOperationsWorkspaceClientCapabilities { DidCreate = true, DidRename = didRename };
+
+        Assert.AreEqual(takes, client.TakesFileRename());
+        Assert.IsFalse(((ClientCapabilities?)null).TakesFileRename());
+    }
 }
