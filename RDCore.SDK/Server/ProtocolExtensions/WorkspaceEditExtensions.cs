@@ -317,7 +317,7 @@ public static class WorkspaceEditExtensions
     /// <summary>
     /// The edit with the files it renames renamed first, and each text then edited under its file's new name. Applied to the same files, it leaves the same
     /// text in the same files as <paramref name="edit"/> does. It is for a client that renames files, and cannot fully undo an edit that changes a file's
-    /// text before it renames the file.
+    /// text before it renames the file. A rename of a folder is not supported.
     /// </summary>
     /// <param name="edit">The edit.</param>
     /// <returns>
