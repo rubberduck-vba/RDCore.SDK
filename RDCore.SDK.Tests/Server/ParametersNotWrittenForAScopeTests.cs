@@ -14,7 +14,7 @@ using OmniSharpLanguageServer = OmniSharp.Extensions.LanguageServer.Server.Langu
 namespace RDCore.Tests.Server;
 
 /// <summary>
-/// OmniSharp's router writes the parameters of everything it routes as text for a logging scope. A server's are not written, and its handlers get them as sent.
+/// OmniSharp's router writes the parameters of everything it routes as text for a logging scope. A server's named parameters are not written, and its handlers get them as sent.
 /// </summary>
 [TestClass]
 [TestCategory("Slow")]
