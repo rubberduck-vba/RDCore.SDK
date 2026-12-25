@@ -344,13 +344,17 @@ public sealed class WorkspaceEditFiles(IFileSystem fileSystem, int ansiCodePage)
         {
             _sources[to] = SourceOf(from);
             _sources.Remove(from);
-            if (Texts.Remove(from, out var text))
+            // the text of a file the rename overwrites goes with it, then the moved file's, if it was edited, takes its name.
+            var edited = Texts.Remove(from, out var text);
+            Texts.Remove(to);
+            Order.RemoveAll(path => string.Equals(path, from, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(path, to, StringComparison.OrdinalIgnoreCase));
+            if (edited)
             {
                 Texts[to] = text;
-                Order[Order.IndexOf(from)] = to;
+                Order.Add(to);
             }
 
-            Texts.Remove(to, out _);
             _removed.Add(from);
             _added.Remove(from);
             _added.Add(to);
