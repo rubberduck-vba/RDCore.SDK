@@ -18,7 +18,8 @@ namespace RDCore.SDK.Extensibility.Diagnostics;
 /// <param name="ParseResult">The parsed module: the syntax tree, for where things are written.</param>
 /// <param name="Semantics">
 /// What the environment host found out about the module, or <see langword="null"/> when it has not: it is not part of the platform, or has not loaded the module.
-/// Also <see langword="null"/> for a project modules analyzer that doesn't ask for it (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>).
+/// A project modules analyzer that doesn't read semantics leaves it alone: whether it is <see langword="null"/> then depends on the platform
+/// (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>).
 /// </param>
 public sealed record class ModuleAnalysisContext(Uri Document, ModuleParseResult ParseResult, ModuleSemanticsDto? Semantics)
 {

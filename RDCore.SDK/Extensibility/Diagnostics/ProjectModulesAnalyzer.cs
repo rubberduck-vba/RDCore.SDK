@@ -13,9 +13,9 @@ namespace RDCore.SDK.Extensibility.Diagnostics;
 /// <param name="ProjectFile">The project file, the <c>.rdproj</c> of the project (<see cref="RDCore.SDK.Workspace.ProjectFile.FileName"/>).</param>
 /// <param name="Project">What the project file declares: the project's name, its references and its modules.</param>
 /// <param name="Modules">
-/// Every module of the project the language server has, each with its document, its parse, its kind, the codes that are disabled for it and, for an analyzer
-/// that asks (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>), what the environment host found out about it when it has
-/// (<see cref="ModuleAnalysisContext"/>). Each block of a file of blocks is a module of its own, addressed by its own URI.
+/// Every module of the project the language server has, each with its document, its parse, its kind, the codes that are disabled for it and what the
+/// environment host found out about it, when it has and the analyzer is given that (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>,
+/// <see cref="ModuleAnalysisContext"/>). Each block of a file of blocks is a module of its own, addressed by its own URI.
 /// </param>
 public sealed record class ProjectModulesAnalysisContext(Uri ProjectFile, RDCoreProject Project, IReadOnlyList<ModuleAnalysisContext> Modules)
 {
@@ -57,7 +57,7 @@ public sealed record class ProjectModulesAnalysisContext(Uri ProjectFile, RDCore
 /// one module, and a project analyzer (<see cref="IProjectAnalyzer"/>) the project file alone; a project modules analyzer is given every module of the project
 /// (<see cref="ProjectModulesAnalysisContext"/>), and each of its findings says which module it is in (<see cref="AnalyzerFinding.Document"/>). A finding
 /// that is about several modules is reported in one of them, and says where the others are (<see cref="AnalyzerFinding.Related"/>), or is reported in each.
-/// Each analyzer says whether it reads semantics (<see cref="ReadsSemantics"/>), and is given them only then.
+/// Each analyzer says whether it reads semantics (<see cref="ReadsSemantics"/>), so that a platform can leave them out for those that don't.
 /// </para>
 /// <para>
 /// The platform asks for the project again whenever any module of it changes, and what is found then replaces what was found before, in every module: a finding
@@ -75,8 +75,9 @@ public interface IProjectModulesAnalyzer
     IReadOnlyList<RDCoreDiagnosticCode> Codes { get; }
 
     /// <summary>
-    /// The phase in which an analyzer that reads semantics is asked (<see cref="ReadsSemantics"/>): the earliest that has everything it reads
-    /// (<see cref="AnalysisPhase"/>), as for a module analyzer (<see cref="IModuleAnalyzer.Phase"/>). Any other analyzer is asked once, with the syntax trees.
+    /// The phase in which the analyzer is asked with the semantics: the earliest that has everything it reads (<see cref="AnalysisPhase"/>), as for a module
+    /// analyzer (<see cref="IModuleAnalyzer.Phase"/>). An analyzer that doesn't read semantics can be asked with the syntax trees alone, whatever its phase
+    /// (<see cref="ReadsSemantics"/>).
     /// </summary>
     AnalysisPhase Phase => AnalysisPhase.Static;
 
@@ -89,15 +90,16 @@ public interface IProjectModulesAnalyzer
     /// Every analyzer answers: there is no default. Return <see langword="true"/> only when the analyzer reads <see cref="ModuleAnalysisContext.Semantics"/>.
     /// </para>
     /// <para>
-    /// When it is <see langword="false"/>, the analyzer is given every module's syntax tree and no semantics (<see cref="ModuleAnalysisContext.Semantics"/> is
-    /// <see langword="null"/>), and is run once for a change, whatever its <see cref="Phase"/>.
-    /// A platform built on an earlier RDCore.SDK still sends the semantics to every analyzer, in its phase.
+    /// When it is <see langword="false"/>, a platform that says whether it sends the semantics (<see cref="DiagnoseProjectModulesPayload.HasSemantics"/>)
+    /// gives the analyzer every module's syntax tree and no semantics, and runs it once for a change, whatever its <see cref="Phase"/>. A platform that
+    /// doesn't say, such as one built on an earlier RDCore.SDK, gives the semantics to every analyzer, in its phase. Don't rely on
+    /// <see cref="ModuleAnalysisContext.Semantics"/> being <see langword="null"/>.
     /// </para>
     /// <para>
     /// When it is <see langword="true"/>, the analyzer is run in its <see cref="Phase"/>, with the semantics of every module the host has. This is expensive:
     /// after an edit of any module, the host is asked about every module of the project, and the extension is sent all of their trees again, with their
     /// semantics, which are three to four times the size of the trees. The cost grows with the project. A check that needs the semantics of one module at a
-    /// time is an <see cref="IModuleAnalyzer"/>, which is sent the edited module only.
+    /// time belongs in an <see cref="IModuleAnalyzer"/>, which is sent that module alone.
     /// </para>
     /// </remarks>
     bool ReadsSemantics { get; }

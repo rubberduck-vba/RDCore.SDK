@@ -31,7 +31,7 @@ public record class DiagnoseProjectModulesParams : IRequest, IRequest<DiagnosePr
 /// <param name="Project">What the project file declares, as the language server read it.</param>
 /// <param name="Modules">
 /// Every module of the project, each as the language server sends it to a module analyzer (<see cref="DiagnoseDocumentPayload"/>): its document, the version
-/// of its text, its parse, its semantics, its kind and the codes disabled for it. The semantics are there unless <c>HasSemantics</c> is
+/// of its text, its parse, its semantics, its kind and the codes disabled for it. The semantics are left out when <c>HasSemantics</c> is
 /// <see langword="false"/>.
 /// </param>
 /// <param name="Phase">
@@ -71,8 +71,9 @@ public record class DiagnoseProjectModulesResult
 
     /// <summary>
     /// The phases the project is to be sent again in with its semantics, for the analyzers that read them
-    /// (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>); 0 for none. <see langword="null"/> when the extension doesn't say: an extension with a handler
-    /// of its own that leaves it <see langword="null"/> is sent everything, in each phase.
+    /// (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>); 0 for none. <see langword="null"/> when the extension doesn't say, as with a handler of its own
+    /// that doesn't set it: the platform then sends the project with its semantics in each phase, and leaves
+    /// <see cref="DiagnoseProjectModulesPayload.HasSemantics"/> out, so that every analyzer of the phase is run.
     /// </summary>
     public AnalysisPhase? SemanticsFor { get; init; }
 }
