@@ -1,10 +1,13 @@
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using RDCore.SDK.Client;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Server.ProtocolExtensions;
+using RDCore.SDK.Workspace;
 using RDCore.Tests.Platform;
+using System.IO.Abstractions.TestingHelpers;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace RDCore.Tests.Server;
@@ -294,5 +297,101 @@ public sealed class WorkspaceEditExtensionsTests
 
         Assert.AreEqual(takes, client.TakesFileRename());
         Assert.IsFalse(((ClientCapabilities?)null).TakesFileRename());
+    }
+
+    // ---- a rename's files renamed first ----
+
+    private const string Form = "VERSION 5.00\r\nBegin {C62A69F0} Board\r\n   OleObjectBlob   =   \"Board.frx\":0000\r\nEnd\r\nAttribute VB_Name = \"Board\"\r\n";
+
+    private static DocumentUri In(string name) => DocumentUri.From(Wire.FileUri(Path.Combine(Root, name)));
+
+    // "Board", where a line writes it, to "Panel".
+    private static TextEdit Panel(int line, int column) => new() { Range = new Range(line, column, line, column + 5), NewText = "Panel" };
+
+    private static WorkspaceEditDocumentChange Unversioned(string name, params TextEdit[] edits)
+        => new(new TextDocumentEdit { TextDocument = new OptionalVersionedTextDocumentIdentifier { Uri = In(name) }, Edits = new TextEditContainer(edits) });
+
+    private static WorkspaceEditDocumentChange Renamed(string from, string to, bool ignoreIfExists = false, ChangeAnnotationIdentifier? annotation = null)
+        => new(new RenameFile
+        {
+            OldUri = In(from),
+            NewUri = In(to),
+            Options = new RenameFileOptions { Overwrite = false, IgnoreIfExists = ignoreIfExists },
+            AnnotationId = annotation,
+        });
+
+    private static WorkspaceEdit Of(params WorkspaceEditDocumentChange[] changes) => new() { DocumentChanges = new Container<WorkspaceEditDocumentChange>(changes) };
+
+    // a form's rename: the text, the form's two files, then the text of the renamed form that names its .frx.
+    private static WorkspaceEdit FormRename() => Of(
+        Change(In("Board.frm"), 3, Panel(1, 17), Panel(4, 21)),
+        Change(In("Module1.bas"), 7, Panel(1, 4)),
+        Renamed("Board.frm", "Panel.frm"),
+        Renamed("Board.frx", "Panel.frx"),
+        Unversioned("Panel.frm", Panel(2, 24)));
+
+    private static async Task<(WorkspaceEditFilesResult Result, string[] Files)> ApplyAsync(WorkspaceEdit edit, int formVersion)
+    {
+        var files = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [Path.Combine(Root, "Board.frm")] = new(Form),
+            [Path.Combine(Root, "Board.frx")] = new(new byte[] { 1, 2, 3 }),
+            [Path.Combine(Root, "Module1.bas")] = new("Sub Go()\r\n    Board.Show\r\nEnd Sub\r\n"),
+        });
+        var result = await new WorkspaceEditFiles(files, ModuleFileText.DefaultAnsiCodePage)
+            .ApplyAsync(edit, uri => uri.Equals(In("Module1.bas")) ? 7 : formVersion, CancellationToken.None);
+        return (result, [.. files.AllFiles.Order(StringComparer.Ordinal).Select(path => $"{Path.GetFileName(path)} {Convert.ToBase64String(files.File.ReadAllBytes(path))}")]);
+    }
+
+    [TestMethod]
+    public async Task AFormsRename_RenamesItsFilesBeforeItsText_AndLeavesTheSameFiles()
+    {
+        var reordered = FormRename().WithFileRenamesFirst();
+
+        var changes = reordered.DocumentChanges!.ToList();
+        CollectionAssert.AreEqual(new[] { false, true, true, false, false }, changes.Select(change => change.IsRenameFile).ToArray());
+        Assert.AreEqual(0, changes[0].TextDocumentEdit!.Edits.Count(), "only the version is checked before the renames");
+        CollectionAssert.AreEqual(
+            new[] { ("Board.frm", (int?)3), ("Panel.frm", null), ("Module1.bas", 7) },
+            changes.Where(change => change.IsTextDocumentEdit).Select(change => change.TextDocumentEdit!.TextDocument)
+                .Select(document => (Path.GetFileName(document.Uri.GetFileSystemPath()), document.Version)).ToArray());
+
+        var asMade = await ApplyAsync(FormRename(), formVersion: 3);
+        var asReordered = await ApplyAsync(reordered, formVersion: 3);
+        Assert.IsTrue(asMade.Result.Applied, asMade.Result.FailureReason);
+        Assert.IsTrue(asReordered.Result.Applied, asReordered.Result.FailureReason);
+        CollectionAssert.AreEqual(asMade.Files, asReordered.Files);
+        Assert.IsFalse((await ApplyAsync(reordered, formVersion: 4)).Result.Applied, "a form that changed since is still refused");
+    }
+
+    [TestMethod]
+    public void ARenameThatChangesTheCaseAlone_IsReordered()
+    {
+        var edit = Of(Unversioned("board.cls", Panel(0, 0)), Renamed("board.cls", "Board.cls"));
+
+        Assert.IsTrue(edit.WithFileRenamesFirst().DocumentChanges!.First().IsRenameFile);
+    }
+
+    [TestMethod]
+    [DataRow("skipped", DisplayName = "a rename skipped over a file that exists")]
+    [DataRow("annotated", DisplayName = "a rename the user can leave out")]
+    [DataRow("deleted", DisplayName = "a deleted file")]
+    [DataRow("chain", DisplayName = "a file renamed twice")]
+    [DataRow("old name", DisplayName = "a text edited under a name its file no longer has")]
+    [DataRow("shared line", DisplayName = "a line edited before and after the rename")]
+    [DataRow("added line", DisplayName = "a line added before the rename")]
+    public void AnEditThatMightMeanSomethingElseReordered_IsLeftAsItIs(string what)
+    {
+        var before = Unversioned("Board.frm", what == "added line" ? new TextEdit { Range = new Range(1, 0, 1, 0), NewText = "\r\n" } : Panel(1, 17));
+        var rename = Renamed("Board.frm", "Panel.frm", ignoreIfExists: what == "skipped", annotation: what == "annotated" ? InAComment : null);
+        var after = Unversioned(what == "old name" ? "Board.frm" : "Panel.frm", Panel(what == "shared line" ? 1 : 2, 24));
+        var edit = what switch
+        {
+            "deleted" => Of(before, rename, after, new WorkspaceEditDocumentChange(new DeleteFile { Uri = In("Board.frx") })),
+            "chain" => Of(before, rename, after, Renamed("Panel.frm", "Other.frm")),
+            _ => Of(before, rename, after),
+        };
+
+        Assert.AreSame(edit, edit.WithFileRenamesFirst());
     }
 }

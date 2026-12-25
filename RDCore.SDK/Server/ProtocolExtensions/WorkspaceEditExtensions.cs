@@ -2,6 +2,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Platform.Protocol;
+using System.Text.RegularExpressions;
 
 namespace RDCore.SDK.Server.ProtocolExtensions;
 
@@ -312,6 +313,124 @@ public static class WorkspaceEditExtensions
                 => !change.IsRenameFile && !(change.IsTextDocumentEdit && renamedTo.Contains(change.TextDocumentEdit!.TextDocument.Uri)))),
         };
     }
+
+    /// <summary>
+    /// The edit with the files it renames renamed first, and each text then edited under its file's new name. Applied to the same files, it leaves the same
+    /// text in the same files as <paramref name="edit"/> does. It is for a client that renames files, and cannot fully undo an edit that changes a file's
+    /// text before it renames the file.
+    /// </summary>
+    /// <param name="edit">The edit.</param>
+    /// <returns>
+    /// <para>
+    /// The <c>documentChanges</c> in this order: a <c>TextDocumentEdit</c> with no edits, under its old name, for each renamed file that the edit changes at
+    /// a version before renaming it, so that a client still checks that version; the <c>RenameFile</c>s, in their order; then one <c>TextDocumentEdit</c>
+    /// for each file the edit changes. That of a renamed file names its new name and no version. A file edited twice, such as before and after its rename,
+    /// has both sets of edits in the one.
+    /// </para>
+    /// <para>
+    /// The edit itself when it has no <c>documentChanges</c> or renames no file, and when the new order is not known to mean the same: a file is created or
+    /// deleted; a rename has <c>ignoreIfExists</c> or a change annotation; two renames name the same file; a text edit names a renamed file by the name it
+    /// does not have at that point of the edit; or a file has two <c>TextDocumentEdit</c>s that edit a common line or change the number of lines.
+    /// </para>
+    /// <para>
+    /// <see cref="WithoutFileRenames"/> is for the edit as it was made: applied to this result, it leaves out the text edits of the renamed files.
+    /// </para>
+    /// </returns>
+    public static WorkspaceEdit WithFileRenamesFirst(this WorkspaceEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        if (edit.DocumentChanges is not { } documentChanges)
+        {
+            return edit;
+        }
+
+        var changes = documentChanges.ToList();
+
+        // the rename that names each file, by its old name and by its new one.
+        var renames = new Dictionary<DocumentUri, (int At, RenameFile File)>();
+        for (var at = 0; at < changes.Count; at++)
+        {
+            if (changes[at].IsTextDocumentEdit)
+            {
+                continue;
+            }
+
+            // a skipped rename leaves the text where it was, one the user can leave out has text on both sides, and a chain of renames moves names about.
+            if (changes[at].RenameFile is not { AnnotationId: null } file || file.Options?.IgnoreIfExists == true
+                || !renames.TryAdd(file.OldUri, (at, file))
+                || (!file.NewUri.Equals(file.OldUri) && !renames.TryAdd(file.NewUri, (at, file))))
+            {
+                return edit;
+            }
+        }
+
+        if (renames.Count == 0)
+        {
+            return edit;
+        }
+
+        var versions = new OrderedDictionary<DocumentUri, int?>();
+        var texts = new OrderedDictionary<DocumentUri, TextDocumentEdit>();
+        for (var at = 0; at < changes.Count; at++)
+        {
+            if (changes[at].TextDocumentEdit is not { } document)
+            {
+                continue;
+            }
+
+            var (uri, version) = (document.TextDocument.Uri, document.TextDocument.Version);
+            if (renames.TryGetValue(uri, out var rename))
+            {
+                var before = at < rename.At;
+                if (!uri.Equals(before ? rename.File.OldUri : rename.File.NewUri))
+                {
+                    return edit;
+                }
+
+                if (before && version is not null)
+                {
+                    versions.TryAdd(uri, version);
+                }
+
+                (uri, version) = (rename.File.NewUri, null);
+            }
+
+            if (!texts.TryGetValue(uri, out var earlier))
+            {
+                texts.Add(uri, document with { TextDocument = new OptionalVersionedTextDocumentIdentifier { Uri = uri, Version = version } });
+                continue;
+            }
+
+            if (!KeepApart(earlier.Edits, document.Edits))
+            {
+                return edit;
+            }
+
+            texts[uri] = earlier with
+            {
+                TextDocument = new OptionalVersionedTextDocumentIdentifier { Uri = uri, Version = earlier.TextDocument.Version ?? version },
+                Edits = new TextEditContainer(earlier.Edits.Concat(document.Edits)),
+            };
+        }
+
+        return edit with
+        {
+            DocumentChanges = new Container<WorkspaceEditDocumentChange>(versions
+                .Select(each => new WorkspaceEditDocumentChange(new TextDocumentEdit
+                {
+                    TextDocument = new OptionalVersionedTextDocumentIdentifier { Uri = each.Key, Version = each.Value },
+                    Edits = new TextEditContainer(Array.Empty<TextEdit>()),
+                }))
+                .Concat(changes.Where(change => change.IsRenameFile))
+                .Concat(texts.Values.Select(document => new WorkspaceEditDocumentChange(document)))),
+        };
+    }
+
+    // whether the edits of a document, and those then made of the text they leave, can all be ranges of the text before both: none adds or removes a line,
+    // which would move the lines below it, and no line is edited by both.
+    private static bool KeepApart(IEnumerable<TextEdit> first, IEnumerable<TextEdit> second)
+        => first.Concat(second).All(edit => Regex.Count(edit.NewText, "\r\n|\r|\n") == edit.Range.End.Line - edit.Range.Start.Line)
+            && !first.Any(one => second.Any(other => one.Range.Start.Line <= other.Range.End.Line && other.Range.Start.Line <= one.Range.End.Line));
 }
 
 /// <summary>
