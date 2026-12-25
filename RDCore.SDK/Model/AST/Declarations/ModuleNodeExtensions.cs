@@ -5,6 +5,7 @@ using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Types;
+using RDCore.SDK.Semantics.Flags;
 using RDCore.SDK.Model.Values.Intrinsic;
 using System.Collections.Immutable;
 
@@ -318,6 +319,27 @@ public static class ModuleNodeExtensions
     /// <param name="module">The module.</param>
     public static bool IsPredeclared(this ModuleNode module)
         => AttributeSaysTrue(module, Tokens.VB_PredeclaredId);
+
+    /// <summary>
+    /// Whether an object of a class module can keep a value from one call of its members to the next: the module declares a variable
+    /// (<strong>MS-VBAL §5.2.3.1</strong>), or one of its procedures declares a <c>Static</c> variable (<strong>§5.4.3.1</strong>) or is itself declared
+    /// <c>Static</c> (<strong>§5.3.1.2</strong>).
+    /// </summary>
+    /// <param name="module">The module. The controls of a form are not in its tree, and do not count.</param>
+    /// <returns><see langword="true"/> when an object of the class can hold a value of its own.</returns>
+    /// <remarks>
+    /// This is the answer the syntax tree gives, before the class is loaded; <see cref="ClassModuleSemanticFlags.Stateful"/> is the answer of its symbols.
+    /// They differ in two cases, where this one is <see langword="true"/>:
+    /// <list type="bullet">
+    /// <item><description>a <c>Static</c> procedure that has no variable at all: the flag sees implicit variables and the tree does not declare them, so
+    /// here every <c>Static</c> procedure counts;</description></item>
+    /// <item><description>a variable declared only in a branch of an <c>#If</c> block that is not compiled, unless that branch was taken out of the
+    /// tree.</description></item>
+    /// </list>
+    /// </remarks>
+    public static bool IsStateful(this ModuleNode module)
+        => module.Children.Any(declared => declared is VariableDeclarationNode)
+            || module.Descendants().Any(declared => declared is VariableDeclarationNode { IsStatic: true } or MemberDeclarationNode { IsStatic: true });
 
     /// <summary>
     /// Whether a module is an extensible module (<strong>MS-VBAL §4.2.1</strong>) - what a host's document modules are -

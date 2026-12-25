@@ -29,6 +29,34 @@ public sealed record class IndexExpressionNode(
     /// <param name="arguments">The arguments of an index expression, or of a call statement.</param>
     /// <returns><see langword="true"/> when nothing is passed: <c>F</c>, <c>F()</c>; <see langword="false"/> for <c>F(1)</c> or <c>F(, 2)</c>.</returns>
     public static bool IsEmptyArgumentList(ImmutableArray<ExpressionNode> arguments) => arguments.IsDefaultOrEmpty || arguments is [MissingArgumentNode];
+
+    /// <summary>
+    /// The expression an argument list gives a parameter: the argument with its name, or else the one at its position (<strong>MS-VBAL §5.3.1.11</strong>,
+    /// <strong>§5.6.13.1</strong>).
+    /// </summary>
+    /// <param name="arguments">The arguments of an index expression, or of a call statement.</param>
+    /// <param name="position">The position of the parameter, from 0. With a negative one, only an argument with its name is found.</param>
+    /// <param name="name">The name of the parameter, in any case.</param>
+    /// <returns>
+    /// The expression; <see langword="null"/> when the list has no argument for the parameter, or leaves it out (<c>F(, 2)</c>). For an argument written
+    /// <c>ByVal x</c>, it is <c>x</c>: the keyword is only in <paramref name="arguments"/>.
+    /// </returns>
+    /// <remarks>
+    /// The list is not checked against the parameters of the procedure. For a parameter array, the expression is that of its first element only.
+    /// </remarks>
+    public static ExpressionNode? ArgumentFor(ImmutableArray<ExpressionNode> arguments, int position, string name)
+    {
+        if (arguments.IsDefaultOrEmpty)
+        {
+            return null;
+        }
+
+        var argument = arguments.OfType<NamedArgumentNode>().FirstOrDefault(named => string.Equals(named.Name, name, StringComparison.OrdinalIgnoreCase))?.Value
+            ?? (position >= 0 && position < arguments.Length && arguments[position] is not (NamedArgumentNode or MissingArgumentNode)
+                ? arguments[position]
+                : null);
+        return argument is ByValArgumentExpressionNode byVal ? byVal.Operand : argument;
+    }
 }
 
 /// <summary>

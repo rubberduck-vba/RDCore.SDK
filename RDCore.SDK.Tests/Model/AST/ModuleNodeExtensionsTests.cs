@@ -217,4 +217,33 @@ public sealed class ModuleNodeExtensionsTests
         => new(Id(), Located(range), new SimpleNameExpressionNode(Id(), Located(expression), name), new StatementBlock([.. body]));
 
     private static SourceLocation Located(SourceRange range) => new() { Uri = Module, Range = range };
+
+    [TestMethod]
+    [DataRow("a variable of the module", true)]
+    [DataRow("a WithEvents variable", true)]
+    [DataRow("a Static local in an If block", true)]
+    [DataRow("a Static procedure", true)]
+    [DataRow("nothing that outlives a call", false)]
+    public void AClassIsStateful_WhenAVariableOfItsObjectsOutlivesACall(string declared, bool expected)
+    {
+        var module = declared switch
+        {
+            "a variable of the module" => ModuleOf(Variable()),
+            "a WithEvents variable" => ModuleOf(Variable() with { IsWithEvents = true }),
+            "a Static local in an If block" => ModuleOf(Procedure(new IfBlockStatementNode(Id(), At(2), Simple("ready"),
+                new StatementBlock([Variable() with { IsStatic = true }]), [], null))),
+            "a Static procedure" => ModuleOf(Procedure(Variable()) with { IsStatic = true }),
+            _ => ModuleOf(
+                new ConstantDeclarationNode(Id(), At(0), "Limit", ConstKind.ModuleMember, []),
+                new MemberDeclarationNode(Id(), At(1), [], "Colour", MemberKind.Enum),
+                new MemberDeclarationNode(Id(), At(2), [], "Point", MemberKind.UserDefinedType),
+                Procedure(Variable())),
+        };
+
+        Assert.AreEqual(expected, module.IsStateful());
+    }
+
+    private static VariableDeclarationNode Variable() => new(Id(), At(3), "count", []);
+
+    private static MemberDeclarationNode Procedure(params SyntaxNode[] body) => new(Id(), At(1), [.. body], "Run", MemberKind.Procedure);
 }
