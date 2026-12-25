@@ -19,7 +19,9 @@ namespace RDCore.SDK.Extensibility.Diagnostics;
 /// <list type="bullet">
 /// <item>The handler runs on a thread whose stack has room for the deepest expression a parse has (<see cref="LargeStackThread"/>), since an analyzer may
 /// walk an expression by recursion.</item>
-/// <item>The analyzers are run with <see cref="ProjectModulesAnalyzerHost"/>: those of the phase asked for, and of a code the project does not disable.</item>
+/// <item>The analyzers are run with <see cref="ProjectModulesAnalyzerHost"/>: those of the phase asked for, and of a code the project does not disable; of a
+/// request that says whether it has the semantics, those that read them or those that don't (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>).</item>
+/// <item>Every answer says in which phases the semantics are wanted (<see cref="DiagnoseProjectModulesResult.SemanticsFor"/>), 0 when in none.</item>
 /// <item>A finding's fixes are of the version of the module it was found in (<see cref="DiagnosticFixes.AtVersion"/>), so that the language server offers
 /// them for that version only, and the diagnostics of each module echo its <see cref="DiagnoseDocumentPayload.SourceVersion"/>.</item>
 /// </list>
@@ -55,6 +57,6 @@ public sealed class ProjectModulesAnalyzerDiagnosticsHandler(
 
         logger.LogInformation("📥 {method}: {uri} → {count} diagnostic(s) in {modules} module(s)", RDCoreExtensionProtocol.DiagnoseProjectModules,
             payload.ProjectFile, found.Sum(module => module.Diagnostics.Count()), found.Count);
-        return new DiagnoseProjectModulesResult { Modules = new(found) };
+        return new DiagnoseProjectModulesResult { Modules = new(found), SemanticsFor = ProjectModulesAnalyzerHost.SemanticsFor(analyzers, payload) };
     }
 }

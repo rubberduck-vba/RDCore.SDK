@@ -31,7 +31,8 @@ public record class DiagnoseProjectModulesParams : IRequest, IRequest<DiagnosePr
 /// <param name="Project">What the project file declares, as the language server read it.</param>
 /// <param name="Modules">
 /// Every module of the project, each as the language server sends it to a module analyzer (<see cref="DiagnoseDocumentPayload"/>): its document, the version
-/// of its text, its parse, its semantics, its kind and the codes disabled for it.
+/// of its text, its parse, its semantics, its kind and the codes disabled for it. The semantics are left out when <c>HasSemantics</c> is
+/// <see langword="false"/>.
 /// </param>
 /// <param name="Phase">
 /// Which phase of the analysis the provider is asked for (<see cref="AnalysisPhase"/>): what it answers is the findings of that phase only. Every phase, when
@@ -47,6 +48,14 @@ public record class DiagnoseProjectModulesPayload(
     /// drops what they report of a code that is disabled. None, unless said otherwise.
     /// </summary>
     public IReadOnlyList<RDCoreDiagnosticCode> DisabledCodes { get; init; } = [];
+
+    /// <summary>
+    /// Whether the modules were sent with their semantics, which decides the analyzers that are run
+    /// (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>). <see langword="true"/>: the syntax trees and the semantics, for the analyzers of the phase
+    /// that read semantics. <see langword="false"/>: the syntax trees alone, for the analyzers that don't, in every phase of <c>Phase</c>.
+    /// <see langword="null"/>: the platform doesn't say, and every analyzer of the phase is run.
+    /// </summary>
+    public bool? HasSemantics { get; init; }
 }
 
 /// <summary>
@@ -59,6 +68,14 @@ public record class DiagnoseProjectModulesResult
     /// The diagnostics of each module that has some; a module of the payload that is not listed has none.
     /// </summary>
     public Container<ModuleDiagnostics> Modules { get; init; } = new();
+
+    /// <summary>
+    /// The phases the project is to be sent again in with its semantics, for the analyzers that read them
+    /// (<see cref="IProjectModulesAnalyzer.ReadsSemantics"/>); 0 for none. <see langword="null"/> when the extension doesn't say, as with a handler of its own
+    /// that doesn't set it: the platform then sends the project with its semantics in each phase, and leaves
+    /// <see cref="DiagnoseProjectModulesPayload.HasSemantics"/> out, so that every analyzer of the phase is run.
+    /// </summary>
+    public AnalysisPhase? SemanticsFor { get; init; }
 }
 
 /// <summary>

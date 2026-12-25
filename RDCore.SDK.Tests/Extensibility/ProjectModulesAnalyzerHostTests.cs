@@ -25,7 +25,8 @@ public sealed class ProjectModulesAnalyzerHostTests
     private readonly RecordingLogger _logger = new();
 
     // an analyzer that reports each of its codes in each document it is told to, at a line of the code's number; what it was given, the last time it ran.
-    private sealed class Analyzer(IReadOnlyList<RDCoreDiagnosticCode> codes, IReadOnlyList<Uri?> reportIn, AnalysisPhase phase = AnalysisPhase.Static)
+    private sealed class Analyzer(
+        IReadOnlyList<RDCoreDiagnosticCode> codes, IReadOnlyList<Uri?> reportIn, AnalysisPhase phase = AnalysisPhase.Static, bool readsSemantics = false)
         : IProjectModulesAnalyzer
     {
         public ProjectModulesAnalysisContext? Given { get; private set; }
@@ -33,6 +34,8 @@ public sealed class ProjectModulesAnalyzerHostTests
         public IReadOnlyList<RDCoreDiagnosticCode> Codes => codes;
 
         public AnalysisPhase Phase => phase;
+
+        public bool ReadsSemantics => readsSemantics;
 
         public IEnumerable<AnalyzerFinding> Analyze(ProjectModulesAnalysisContext context)
         {
@@ -48,6 +51,8 @@ public sealed class ProjectModulesAnalyzerHostTests
     private sealed class Failing : IProjectModulesAnalyzer
     {
         public IReadOnlyList<RDCoreDiagnosticCode> Codes => [Other];
+
+        public bool ReadsSemantics => false;
 
         public IEnumerable<AnalyzerFinding> Analyze(ProjectModulesAnalysisContext context) => throw new InvalidOperationException("no");
     }
@@ -151,6 +156,52 @@ public sealed class ProjectModulesAnalyzerHostTests
         CollectionAssert.AreEqual(new[] { "XYZ00005 in Orders.cls" }, Placed(findings));
         Assert.HasCount(1, _logger.Warnings);
         StringAssert.Contains(_logger.Warnings[0], nameof(Failing));
+    }
+
+    private static DiagnoseProjectModulesPayload Sent(bool? hasSemantics, AnalysisPhase phase = AnalysisPhase.All)
+        => new(ProjectFile, new RDCoreProject { Name = "Billing" }, [new DiagnoseDocumentPayload(Orders, 1, new ModuleParseResult())], phase)
+        {
+            HasSemantics = hasSemantics,
+        };
+
+    [TestMethod]
+    [DataRow(AnalysisPhase.Static)]
+    [DataRow(AnalysisPhase.Runtime)]
+    [DataRow(AnalysisPhase.All)]
+    public void OfTheSyntaxTreesAlone_OnlyAnAnalyzerThatReadsNoSemanticsIsRun_WhateverItsPhase(AnalysisPhase phase)
+    {
+        var trees = new Analyzer([Duplicate], [Orders], phase);
+        var semantics = new Analyzer([Other], [Orders], phase, readsSemantics: true);
+
+        var findings = ProjectModulesAnalyzerHost.Run([trees, semantics], Sent(hasSemantics: false), _logger);
+
+        Assert.IsNull(semantics.Given);
+        CollectionAssert.AreEqual(new[] { "XYZ00005 in Orders.cls" }, Placed(findings));
+    }
+
+    [TestMethod]
+    public void OfTheSyntaxTreesAlone_AnAnalyzerOfAPhaseThatIsNotAskedForIsNotRun()
+    {
+        var late = new Analyzer([Duplicate], [Orders], AnalysisPhase.Runtime);
+
+        var findings = ProjectModulesAnalyzerHost.Run([late], Sent(hasSemantics: false, AnalysisPhase.Static), _logger);
+
+        Assert.IsNull(late.Given);
+        Assert.IsEmpty(findings);
+    }
+
+    [TestMethod]
+    public void WithTheSemantics_OnlyTheAnalyzersOfThePhaseThatReadThemAreRun()
+    {
+        var trees = new Analyzer([Duplicate], [Orders]);
+        var early = new Analyzer([Other], [Orders], AnalysisPhase.Static, readsSemantics: true);
+        var late = new Analyzer([Other], [Orders], AnalysisPhase.Runtime, readsSemantics: true);
+
+        var findings = ProjectModulesAnalyzerHost.Run([trees, early, late], Sent(hasSemantics: true, AnalysisPhase.Static), _logger);
+
+        Assert.IsNull(trees.Given);
+        Assert.IsNull(late.Given);
+        CollectionAssert.AreEqual(new[] { "XYZ00006 in Orders.cls" }, Placed(findings));
     }
 
     [TestMethod]

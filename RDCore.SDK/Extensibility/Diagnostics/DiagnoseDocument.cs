@@ -33,11 +33,9 @@ public record class DiagnoseDocumentParams : IRequest, IRequest<DiagnoseDocument
 /// The <see cref="System.Text.Json"/> payload carried in <see cref="DiagnoseDocumentParams.Json"/>.
 /// </summary>
 /// <remarks>
-/// Deliberately a record the language server grows: a <c>SemanticContext</c> field (resolver output:
-/// bound types, semantic flags) joins it once the resolver exists, so semantic and runtime analyzers
-/// receive the same envelope. <see cref="SourceVersion"/> is the workspace document version the parse
-/// was taken at; a provider echoes it back so the language server can drop a report that raced a
-/// later edit.
+/// The payload carries the module's parse and what the environment host found out about the module (<paramref name="Semantics"/>).
+/// <see cref="SourceVersion"/> is the workspace document version the parse was taken at; a provider echoes it back so the language server can drop a report
+/// that raced a later edit.
 /// </remarks>
 /// <param name="DocumentUri">The document being diagnosed.</param>
 /// <param name="SourceVersion">The workspace document version <paramref name="ParseResult"/> was produced from.</param>
