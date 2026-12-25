@@ -174,7 +174,12 @@ public abstract class RDCoreServerApp(
             StartupTimeline.Mark("server: connected");
             LogIfEnabled(LogLevel.Information, TraceMessages.LanguageServerConnected);
 
-            Server = await OmniSharpLanguageServer.From(ConfigureServer, externalServiceProvider, token);
+            var serverOptions = new LanguageServerOptions();
+            ConfigureServer(serverOptions);
+            var server = OmniSharpLanguageServer.Create(serverOptions, externalServiceProvider);
+            RequestInvokerReplacement.Replace(server, serverOptions.InputScheduler, logger);
+            await server.Initialize(token);
+            Server = server;
             StartupTimeline.Mark("server: language server running");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
