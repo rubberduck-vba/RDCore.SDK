@@ -83,15 +83,16 @@ public sealed class WorkspaceEditFilesTests
     }
 
     [TestMethod]
-    public async Task ATextEditedBeforeItsFileIsRenamedOver_IsNotWrittenOverTheRenamedFile()
+    public async Task ATextEditedInAFileThatARenameOverwrites_GoesWithIt()
     {
         var files = Files();
 
         var result = await Applier(files).ApplyAsync(
-            Of(EditOf(Utf8, null, 1, 7, 10, "Café"), Rename(Ansi, Utf8, new RenameFileOptions { Overwrite = true })), NoneOpen, CancellationToken.None);
+            Of(EditOf(Utf8, null, 1, 7, 10, "Café"), Rename(Ansi, Utf8, new RenameFileOptions { Overwrite = true }),
+                EditOf(Utf8, null, 0, 11, 15, "Thé")), NoneOpen, CancellationToken.None);
 
         Assert.IsTrue(result.Applied, result.FailureReason);
-        CollectionAssert.AreEqual(AnsiBytes, files.File.ReadAllBytes(Utf8));
+        CollectionAssert.AreEqual(Windows1252.GetBytes("Public Sub Thé()\r\nEnd Sub\r\n"), files.File.ReadAllBytes(Utf8));
     }
 
     [TestMethod]
