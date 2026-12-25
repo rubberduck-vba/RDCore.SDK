@@ -3,7 +3,6 @@ using MediatR;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Client;
 using RDCore.SDK.Server;
-using OmniSharpLanguageServer = OmniSharp.Extensions.LanguageServer.Server.LanguageServer;
 
 namespace RDCore.Tests.Server;
 
@@ -36,7 +35,7 @@ public sealed class EveryRequestAnsweredTests
 
         // a request the server runs in parallel, which goes on until the notification is sent; and a notification it runs in order, as didOpen is, which
         // arrives meanwhile - and which runs once the request is done, since one in order waits for what runs in parallel.
-        var serving = OmniSharpLanguageServer.From(server => server
+        var serving = OmniSharpParts.StartAsRDCoreAsync(server => server
             .WithInput(toServer.Reader)
             .WithOutput(toClient.Writer)
             .WithEveryRequestAnswered()

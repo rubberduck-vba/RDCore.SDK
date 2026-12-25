@@ -24,7 +24,7 @@ namespace RDCore.SDK.Server.Services;
 /// <param name="identifier">Says whether a message is handled in order or in parallel.</param>
 /// <param name="options">The timeout and the concurrency of the server or the client.</param>
 /// <param name="loggerFactory">Makes OmniSharp's own loggers.</param>
-/// <param name="scheduler">The scheduler of the input.</param>
+/// <param name="scheduler">Times what is handled, for the timeout: the default scheduler of the server or the client.</param>
 internal sealed class RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> router, IOutputHandler output, IRequestProcessIdentifier identifier,
     RequestInvokerOptions options, ILoggerFactory loggerFactory, IScheduler scheduler)
     : DefaultRequestInvoker(new Router(router), output, identifier, options, loggerFactory, scheduler)

@@ -177,7 +177,7 @@ public abstract class RDCoreServerApp(
             var serverOptions = new LanguageServerOptions();
             ConfigureServer(serverOptions);
             var server = OmniSharpLanguageServer.Create(serverOptions, externalServiceProvider);
-            RequestInvokerReplacement.Replace(server, serverOptions.InputScheduler, logger);
+            RequestInvokerReplacement.Replace(server, serverOptions.DefaultScheduler, logger);
             await server.Initialize(token);
             Server = server;
             StartupTimeline.Mark("server: language server running");

@@ -13,7 +13,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Window;
 using RDCore.SDK.Client.Progress;
 using RDCore.SDK.Server;
 using RDCore.SDK.Server.Progress;
-using OmniSharpLanguageServer = OmniSharp.Extensions.LanguageServer.Server.LanguageServer;
+using RDCore.Tests.Server;
 
 namespace RDCore.Tests.Platform;
 
@@ -214,7 +214,7 @@ public sealed class WorkProgressIntegrationTests
 
         // the work goes on until the client has seen it begin - it was worth reporting, however long that took - and then reports its next step.
         var cancelled = input.Noticed;
-        var serverTask = OmniSharpLanguageServer.From(options => options
+        var serverTask = OmniSharpParts.StartAsRDCoreAsync(options => options
             .WithInput(input)
             .WithOutput(serverToClient.Writer)
             .WithEveryRequestAnswered()

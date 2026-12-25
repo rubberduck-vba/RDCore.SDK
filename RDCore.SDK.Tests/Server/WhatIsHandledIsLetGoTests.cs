@@ -19,6 +19,7 @@ using RDCore.SDK.Server.Services.States;
 using System.Collections;
 using System.IO.Pipelines;
 using System.IO.Pipes;
+using System.Reactive.Concurrency;
 using System.Reflection;
 using System.Threading.Channels;
 using OmniSharpLanguageServer = OmniSharp.Extensions.LanguageServer.Server.LanguageServer;
@@ -150,7 +151,7 @@ public sealed class WhatIsHandledIsLetGoTests
         public int InTheTable => ((ICollection)Private(Private(Subject.GetConnection(), "_inputHandler"), "_requests")).Count;
 
         public static async Task<Peer> StartAsync(Connected kind = Connected.Server, bool abandons = false, ILogger? logger = null,
-            RequestInvokerReplacement.Library? library = null)
+            RequestInvokerReplacement.Library? library = null, TimeSpan? timeout = null, IScheduler? scheduler = null)
         {
             var (handlers, notes, toSubject, fromSubject) = (new Handlers(), new Notes(), new Pipe(), new Pipe());
             var cap = new CancellationTokenSource(SafetyCap);
@@ -189,13 +190,15 @@ public sealed class WhatIsHandledIsLetGoTests
             T Configure<T>(T options) where T : JsonRpcServerOptionsBase<T>
             {
                 options.WithInput(toSubject.Reader).WithOutput(fromSubject.Writer).WithContentModifiedSupport(abandons).WithNoRequestBudget();
+                options.MaximumRequestTimeout = timeout ?? options.MaximumRequestTimeout;
+                options.DefaultScheduler = scheduler ?? options.DefaultScheduler;
                 return handlers.AddTo(options);
             }
 
             void Replace<T>(IDisposable subject, JsonRpcServerOptionsBase<T> options) where T : IJsonRpcHandlerRegistry<T>
             {
                 peer.Subject = subject;
-                RequestInvokerReplacement.Replace((IServiceProvider)subject, options.InputScheduler, logger ?? NullLogger.Instance, library);
+                RequestInvokerReplacement.Replace((IServiceProvider)subject, options.DefaultScheduler, logger ?? NullLogger.Instance, library);
             }
         }
 
@@ -207,6 +210,8 @@ public sealed class WhatIsHandledIsLetGoTests
 
         public Task SendAsync(string id, RequestProcessType kind, string does, string name = "")
             => SendAsync($$$"""{"jsonrpc":"2.0","id":{{{id}}},"method":"test/{{{kind}}}","params":{"does":"{{{does}}}","name":"{{{name}}}"}}""");
+
+        public Task NotifyAsync() => SendAsync("""{"jsonrpc":"2.0","method":"test/note","params":{"does":"answers"}}""");
 
         public Task CancelAsync(string id) => SendAsync($$$"""{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":{{{id}}}}}""");
 
@@ -320,7 +325,7 @@ public sealed class WhatIsHandledIsLetGoTests
 
         for (var sent = 0; sent < Messages; sent++)
         {
-            await peer.SendAsync("""{"jsonrpc":"2.0","method":"test/note","params":{"does":"answers"}}""");
+            await peer.NotifyAsync();
         }
 
         _ = await peer.RequestAsync(RequestProcessType.Serial, "answers");
@@ -364,17 +369,64 @@ public sealed class WhatIsHandledIsLetGoTests
         Assert.AreEqual(0, await peer.StillHeldAsync(peer.Notes.Ids, RequestProcessType.Serial, RequestProcessType.Parallel));
     }
 
+    // a message that arrives meanwhile, as an editor's do, doesn't take the request that runs out of the table.
     [TestMethod]
-    [DataRow(RequestProcessType.Serial)]
-    [DataRow(RequestProcessType.Parallel)]
-    public async Task ARequestCancelledWhileItRuns_IsAnsweredThatItIs(RequestProcessType kind)
+    [DataRow(RequestProcessType.Serial, "nothing")]
+    [DataRow(RequestProcessType.Serial, "request")]
+    [DataRow(RequestProcessType.Serial, "notification")]
+    [DataRow(RequestProcessType.Parallel, "nothing")]
+    [DataRow(RequestProcessType.Parallel, "request")]
+    [DataRow(RequestProcessType.Parallel, "notification")]
+    public async Task ARequestCancelledWhileItRuns_IsAnsweredThatItIs(RequestProcessType kind, string meanwhile)
     {
         using var peer = await Peer.StartAsync();
 
         await peer.SendAsync("1", kind, "runs");
         var running = await peer.StartedAsync();
+        await (meanwhile switch
+        {
+            "request" => peer.SendAsync("2", RequestProcessType.Parallel, "answers"),
+            "notification" => peer.NotifyAsync(),
+            _ => Task.CompletedTask,
+        });
         await peer.CancelAsync("1");
         await peer.AllIsReadAsync();
+
+        Assert.IsTrue(running.Token.IsCancellationRequested);
+        Assert.AreEqual(-32800, (int?)(await peer.AnswerAsync("1"))["error"]?["code"]);
+    }
+
+    // the replacement has the options of the server: whether a message handled in order abandons the requests that run in parallel.
+    [TestMethod]
+    [DataRow(false, null, "result")]
+    [DataRow(true, -32801, null)]
+    public async Task ARequestThatRuns_WhenANotificationInOrderArrives_IsAbandonedOnlyIfTheOptionsSaySo(bool abandons, int? error, string? result)
+    {
+        using var peer = await Peer.StartAsync(abandons: abandons);
+
+        await peer.SendAsync("1", RequestProcessType.Parallel, "runs", "result");
+        var running = await peer.StartedAsync();
+        await peer.NotifyAsync();
+        await peer.AllIsReadAsync();
+        running.End.SetResult();
+        var answer = await peer.AnswerAsync("1");
+
+        Assert.AreEqual((error, result), ((int?)answer["error"]?["code"], (string?)answer["result"]));
+    }
+
+    // and their timeout, by the clock of their default scheduler, which only the test moves.
+    [TestMethod]
+    public async Task ARequestThatOutlivesTheTimeoutOfTheOptions_IsAnsweredThatItIsCancelled()
+    {
+        var timeout = TimeSpan.FromMinutes(1);
+        var clock = new HistoricalScheduler();
+        using var peer = await Peer.StartAsync(timeout: timeout, scheduler: clock);
+
+        await peer.SendAsync("1", RequestProcessType.Parallel, "runs");
+        var running = await peer.StartedAsync();
+        clock.AdvanceBy(timeout - TimeSpan.FromTicks(1));
+        Assert.IsFalse(running.Token.IsCancellationRequested);
+        clock.AdvanceBy(TimeSpan.FromTicks(1));
 
         Assert.IsTrue(running.Token.IsCancellationRequested);
         Assert.AreEqual(-32800, (int?)(await peer.AnswerAsync("1"))["error"]?["code"]);
@@ -601,6 +653,20 @@ public sealed class WhatIsHandledIsLetGoTests
 /// </summary>
 internal static class OmniSharpParts
 {
+    /// <summary>
+    /// A language server started as <see cref="RDCoreServerApp"/> starts one, with the invoker of an RDCore server: OmniSharp's <c>From</c> keeps its own.
+    /// </summary>
+    public static async Task<OmniSharpLanguageServer> StartAsRDCoreAsync(Action<LanguageServerOptions> configure, CancellationToken token)
+    {
+        var options = new LanguageServerOptions();
+        configure(options);
+        var server = OmniSharpLanguageServer.Create(options);
+        RequestInvokerReplacement.Replace(server, options.DefaultScheduler, NullLogger.Instance);
+        Assert.IsInstanceOfType<RDCoreRequestInvoker>(server.GetInvoker());
+        await server.Initialize(token);
+        return server;
+    }
+
     public static Connection GetConnection(this object connected) => ((IServiceProvider)connected).GetRequiredService<Connection>();
 
     /// <summary>

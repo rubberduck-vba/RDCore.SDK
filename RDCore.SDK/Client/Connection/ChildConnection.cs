@@ -479,7 +479,7 @@ public sealed class ChildConnection(
             var clientOptions = new LanguageClientOptions();
             ConfigureClientOptions(clientOptions, silence);
             var client = LanguageClient.Create(clientOptions);
-            RequestInvokerReplacement.Replace(client, clientOptions.InputScheduler, logger);
+            RequestInvokerReplacement.Replace(client, clientOptions.DefaultScheduler, logger);
             StartupTimeline.Mark($"child {_request.ExpectedComponent}: client created");
             try
             {

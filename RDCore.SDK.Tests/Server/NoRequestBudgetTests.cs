@@ -41,7 +41,7 @@ public sealed class NoRequestBudgetTests
     {
         var toServer = new Pipe();
         var toClient = new Pipe();
-        var serving = OmniSharpLanguageServer.From(server =>
+        var serving = OmniSharpParts.StartAsRDCoreAsync(server =>
         {
             server.WithInput(toServer.Reader).WithOutput(toClient.Writer)
                 .OnRequest<LongParams, int>("test/long", async (_, cancelled) =>
