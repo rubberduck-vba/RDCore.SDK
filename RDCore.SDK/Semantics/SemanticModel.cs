@@ -87,6 +87,14 @@ public sealed record class ProcedureSemanticModel(SemanticId Procedure, Immutabl
     public ImmutableArray<Flow.JumpIntoLoopFact> JumpsIntoLoops { get; init; } = [];
 
     /// <summary>
+    /// Whether the procedure has a statement that can raise an error and no <c>On Error</c> statement that handles one, <c>On Error GoTo</c> a label or a
+    /// line number, or <c>On Error Resume Next</c> (<strong>MS-VBAL §5.4.4.1</strong>): an error raised in it leaves it. <c>On Error GoTo 0</c> and
+    /// <c>On Error GoTo -1</c> handle none. It does not say that the statements before the first <c>On Error</c> statement are handled, nor what happens to
+    /// an error that leaves a procedure it calls. <see langword="false"/> also when the language core could not tell.
+    /// </summary>
+    public bool LeavesErrorsUnhandled { get; init; }
+
+    /// <summary>
     /// The arguments of the calls of the procedure's body that the pass mapped to a parameter, each with what the procedure called declares of it
     /// (<see cref="ArgumentFact"/>), in the order the pass met them. An argument that is not in the list was mapped to no parameter the pass knows.
     /// </summary>

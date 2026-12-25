@@ -68,10 +68,19 @@ public sealed class FlowFactWireTests
     }
 
     [TestMethod]
+    public void AProcedureThatLeavesErrorsUnhandled_IsReadBackAsSuch()
+    {
+        var read = RoundTrip(new ProcedureSemanticModel(new SemanticId(Procedure), []) { LeavesErrorsUnhandled = true });
+
+        Assert.IsTrue(read.LeavesErrorsUnhandled);
+    }
+
+    [TestMethod]
     public void AProcedureWhoseFlowStatesNothing_HasNoneOfThem()
     {
         var read = RoundTrip(new ProcedureSemanticModel(new SemanticId(Procedure), []));
 
+        Assert.IsFalse(read.LeavesErrorsUnhandled);
         Assert.IsNull(read.InitialValueReads);
         Assert.IsNull(read.UnreadAssignments);
         Assert.IsNull(read.JumpsIntoLoops);
