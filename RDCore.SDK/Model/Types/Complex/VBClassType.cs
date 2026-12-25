@@ -34,9 +34,9 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// </summary>
     /// <remarks>
     /// The type of a class of the workspace that an <c>As</c> clause names (<see cref="DeclaredTypes.Resolve"/>) holds no class: this property,
-    /// <see cref="Members"/>, <see cref="Supertypes"/> and <see cref="DefaultMember"/> give what the class has when they are read. When the project no
-    /// longer has the class (it was removed, or its module is no longer a class), this is a class module of its name and address with no members, the
-    /// type has no members, no default member and no supertype but <see cref="VBObjectType"/>.
+    /// <see cref="Members"/>, <see cref="Supertypes"/> and <see cref="DefaultMember"/> give what the resolver that resolved the name has for the class when
+    /// they are read. When it no longer has the class (it was removed, or its module is no longer a class), this is a class module of its name and address
+    /// with no members, the type has no members, no default member and no supertype but <see cref="VBObjectType"/>.
     /// </remarks>
     public VBClassModuleSymbol Symbol { get => _lookup is null ? _symbol : Named() ?? _symbol; init { Hold(); _symbol = value; } }
 
@@ -66,7 +66,7 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// and asks <paramref name="lookup"/> for the class whenever the class is asked for.
     /// </summary>
     /// <param name="classModule">The class module the name resolved to.</param>
-    /// <param name="lookup">What resolved the name, which has the class as it is at any time.</param>
+    /// <param name="lookup">What resolved the name, which is asked for the class at its address.</param>
     internal static VBClassType NamedBy(VBClassModuleSymbol classModule, ISymbolResolver lookup)
         => new(IdentityOf(classModule), []) { _lookup = lookup };
 
@@ -238,7 +238,7 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     /// each contribute one more, recursively (an interface's own <c>Implements</c> directives are
     /// included too: see <see cref="FromClassModule(VBClassModuleSymbol)"/>). Left at the default
     /// <c>[VBObjectType.TypeInfo]</c> for a <see cref="VBClassType"/> built any other way than through
-    /// <see cref="FromClassModule(VBClassModuleSymbol)"/>.
+    /// <see cref="FromClassModule(VBClassModuleSymbol)"/>, except the type of a class of the workspace that an <c>As</c> clause names (<see cref="Symbol"/>).
     /// Nothing prevents two classes from implementing one another, so code that follows the supertypes of a supertype keeps track of the classes it has
     /// visited.
     /// </remarks>
