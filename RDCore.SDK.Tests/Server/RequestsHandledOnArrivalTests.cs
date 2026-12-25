@@ -271,7 +271,7 @@ public sealed class RequestsHandledOnArrivalTests
     {
         var toServer = new Pipe();
         var toClient = new Pipe();
-        var serving = OmniSharpLanguageServer.From(options => options
+        var serving = OmniSharpParts.StartAsRDCoreAsync(options => options
             .WithInput(toServer.Reader)
             .WithOutput(toClient.Writer)
             .WithEveryRequestAnswered()

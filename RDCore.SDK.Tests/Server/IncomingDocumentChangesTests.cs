@@ -51,7 +51,7 @@ public sealed class IncomingDocumentChangesTests
             var wire = new Wire();
             var toServer = new Pipe();
             var toClient = new Pipe();
-            var serving = OmniSharpLanguageServer.From(server => server
+            var serving = OmniSharpParts.StartAsRDCoreAsync(server => server
                 .WithInput(PipeReader.Create(wire.Incoming.Tap(toServer.Reader.AsStream())))
                 .WithOutput(toClient.Writer)
                 .WithEveryRequestAnswered()

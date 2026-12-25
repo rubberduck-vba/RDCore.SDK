@@ -14,6 +14,7 @@ using System.Collections.Concurrent;
 using System.IO.Pipelines;
 using System.Text;
 using System.Text.Json;
+using static RDCore.Tests.Server.RawMessages;
 using OmniSharpLanguageServer = OmniSharp.Extensions.LanguageServer.Server.LanguageServer;
 
 namespace RDCore.Tests.Server;
@@ -263,27 +264,5 @@ public sealed class MessagesAsWrittenWireTests
 
             base.Dispose(disposing);
         }
-    }
-
-    private static async Task SendAsync(PipeWriter writer, string body, CancellationToken token)
-    {
-        var bytes = Encoding.UTF8.GetBytes(body);
-        _ = await writer.WriteAsync(Encoding.ASCII.GetBytes($"Content-Length: {bytes.Length}\r\n\r\n"), token);
-        _ = await writer.WriteAsync(bytes, token);
-    }
-
-    private static async Task<JObject> ReceiveAsync(Stream received, CancellationToken token)
-    {
-        var header = new StringBuilder();
-        var one = new byte[1];
-        while (!header.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
-        {
-            await received.ReadExactlyAsync(one, token);
-            header.Append((char)one[0]);
-        }
-
-        var body = new byte[int.Parse(header.ToString()["Content-Length: ".Length..].Trim(), System.Globalization.CultureInfo.InvariantCulture)];
-        await received.ReadExactlyAsync(body, token);
-        return JObject.Parse(Encoding.UTF8.GetString(body));
     }
 }

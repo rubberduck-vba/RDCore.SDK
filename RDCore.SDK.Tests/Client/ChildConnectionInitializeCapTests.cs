@@ -13,6 +13,8 @@ using RDCore.SDK.Client.Connection;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Server;
 using RDCore.SDK.Server.Configuration;
+using RDCore.SDK.Server.Services;
+using RDCore.Tests.Server;
 using System.IO.Pipelines;
 using System.IO.Pipes;
 using PipeOptions = System.IO.Pipes.PipeOptions;
@@ -60,6 +62,26 @@ public sealed class ChildConnectionInitializeCapTests
         }
         Assert.AreEqual(ConnectionStateValue.Exited, connection.State.Value);
         Assert.AreEqual(1, child.ShutdownsOf(1));
+    }
+
+    // the client of a connection lets go of what it handled, as a server does. The timeout is a cap on a hang.
+    [TestMethod]
+    [Timeout(300_000)]
+    // an in-process OmniSharp server and client per child it starts: about a second, not a wait.
+    [TestCategory("Slow")]
+    public async Task TheClientOfAConnection_OnARealPipe_LetsGoOfWhatIsHandled()
+    {
+        var started = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var child = new SpeakingChild { InitializeAs = (_, _, _) => Task.CompletedTask };
+        using var connection = child.Connection(new HeldClock());
+
+        await connection.ConnectAsync(child.Request(options => options.OnStarted((client, _) =>
+        {
+            started.TrySetResult(client);
+            return Task.CompletedTask;
+        })), CancellationToken.None);
+
+        Assert.IsInstanceOfType<RDCoreRequestInvoker>((await started.Task).GetInvoker());
     }
 
     [TestMethod]

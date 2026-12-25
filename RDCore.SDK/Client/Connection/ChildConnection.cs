@@ -8,6 +8,7 @@ using OmniSharp.Extensions.JsonRpc.Server;
 using RDCore.SDK.Logging;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Server;
+using RDCore.SDK.Server.Services;
 using System.IO.Pipelines;
 using System.IO.Pipes;
 using System.Reflection;
@@ -475,7 +476,10 @@ public sealed class ChildConnection(
         using var silence = new ChildSilence(_clock, cap);
         try
         {
-            var client = LanguageClient.Create(options => ConfigureClientOptions(options, silence));
+            var clientOptions = new LanguageClientOptions();
+            ConfigureClientOptions(clientOptions, silence);
+            var client = LanguageClient.Create(clientOptions);
+            RequestInvokerReplacement.Replace(client, clientOptions.DefaultScheduler, logger);
             StartupTimeline.Mark($"child {_request.ExpectedComponent}: client created");
             try
             {
