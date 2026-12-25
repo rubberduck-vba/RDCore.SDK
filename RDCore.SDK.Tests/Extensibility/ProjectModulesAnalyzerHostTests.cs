@@ -180,6 +180,17 @@ public sealed class ProjectModulesAnalyzerHostTests
     }
 
     [TestMethod]
+    public void OfTheSyntaxTreesAlone_AnAnalyzerOfAPhaseThatIsNotAskedForIsNotRun()
+    {
+        var late = new Analyzer([Duplicate], [Orders], AnalysisPhase.Runtime);
+
+        var findings = ProjectModulesAnalyzerHost.Run([late], Sent(hasSemantics: false, AnalysisPhase.Static), _logger);
+
+        Assert.IsNull(late.Given);
+        Assert.IsEmpty(findings);
+    }
+
+    [TestMethod]
     public void WithTheSemantics_OnlyTheAnalyzersOfThePhaseThatReadThemAreRun()
     {
         var trees = new Analyzer([Duplicate], [Orders]);

@@ -70,9 +70,11 @@ public sealed class ProjectModulesAnalyzerDiagnosticsHandlerTests
                 new DiagnosticFactory(), analyzers, NullLogger<ProjectModulesAnalyzerDiagnosticsHandler>.Instance)
             .Handle(new DiagnoseProjectModulesParams { Json = json }, TestContext.CancellationToken);
 
-    private static string TreesRequest(bool? hasSemantics, params RDCoreDiagnosticCode[] disabled)
+    private static string TreesRequest(bool? hasSemantics, params RDCoreDiagnosticCode[] disabled) => TreesRequest(AnalysisPhase.All, hasSemantics, disabled);
+
+    private static string TreesRequest(AnalysisPhase phase, bool? hasSemantics, params RDCoreDiagnosticCode[] disabled)
         => PlatformJson.Serialize(new DiagnoseProjectModulesPayload(ProjectFile, new RDCoreProject { Name = "Billing" },
-            [new DiagnoseDocumentPayload(Orders, 7, new ModuleParseResult())])
+            [new DiagnoseDocumentPayload(Orders, 7, new ModuleParseResult())], phase)
         {
             HasSemantics = hasSemantics,
             DisabledCodes = disabled,
@@ -87,6 +89,14 @@ public sealed class ProjectModulesAnalyzerDiagnosticsHandlerTests
         var result = await SendAsync(TreesRequest(hasSemantics: false), new Analyzer(), new SemanticsAnalyzer(phase));
 
         Assert.AreEqual(phase, result.SemanticsFor);
+    }
+
+    [TestMethod]
+    public async Task TheSemantics_AreAskedForInAPhaseThatTheRequestOfTheSyntaxTreesDoesNotAskFor()
+    {
+        var result = await SendAsync(TreesRequest(AnalysisPhase.Static, hasSemantics: false), new SemanticsAnalyzer(AnalysisPhase.Runtime));
+
+        Assert.AreEqual(AnalysisPhase.Runtime, result.SemanticsFor);
     }
 
     [TestMethod]

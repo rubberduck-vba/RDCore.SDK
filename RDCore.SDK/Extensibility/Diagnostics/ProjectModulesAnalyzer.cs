@@ -91,6 +91,7 @@ public interface IProjectModulesAnalyzer
     /// <para>
     /// When it is <see langword="false"/>, the analyzer is given every module's syntax tree and no semantics (<see cref="ModuleAnalysisContext.Semantics"/> is
     /// <see langword="null"/>), and is run once for a change, whatever its <see cref="Phase"/>.
+    /// A platform built on an earlier RDCore.SDK still sends the semantics to every analyzer, in its phase.
     /// </para>
     /// <para>
     /// When it is <see langword="true"/>, the analyzer is run in its <see cref="Phase"/>, with the semantics of every module the host has. This is expensive:
