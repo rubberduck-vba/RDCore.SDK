@@ -29,11 +29,18 @@ internal static class RequestInvokerReplacement
     /// <summary>
     /// A private field of OmniSharp's.
     /// </summary>
+    /// <param name="DeclaringType">The type that declares the field.</param>
+    /// <param name="Name">The name of the field.</param>
+    /// <param name="FieldType">The declared type of the field.</param>
     internal sealed record class LibraryField(Type DeclaringType, string Name, Type FieldType);
 
     /// <summary>
     /// What the replacement relies on: the file version of OmniSharp's JSON-RPC assembly, and the fields it reads or writes.
     /// </summary>
+    /// <param name="Version">The file version of the assembly.</param>
+    /// <param name="Input">The field of the connection that holds its input handler.</param>
+    /// <param name="Invoker">The field of the input handler that holds its invoker.</param>
+    /// <param name="Disposables">The field of the input handler that holds what it disposes.</param>
     internal sealed record class Library(string Version, LibraryField Input, LibraryField Invoker, LibraryField Disposables)
     {
         public static readonly Library Known = new("0.19.9.0",
@@ -94,7 +101,7 @@ internal static class RequestInvokerReplacement
             // the write is the last step that can fail: when it does, nothing was changed.
             invoker?.Dispose();
             logger.LogError(exception,
-                "❌ OmniSharp is not as RDCore knows it, and is left as it is: the requests it answers are kept in memory until the connection closes.");
+                "❌ OmniSharp is not as RDCore knows it, and is left as it is: the messages it handles can stay in memory until the connection closes.");
         }
     }
 

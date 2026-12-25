@@ -656,6 +656,8 @@ internal static class OmniSharpParts
     /// <summary>
     /// A language server started as <see cref="RDCoreServerApp"/> starts one, with the invoker of an RDCore server: OmniSharp's <c>From</c> keeps its own.
     /// </summary>
+    /// <param name="configure">Sets the options of the server.</param>
+    /// <param name="token">Cancels the start.</param>
     public static async Task<OmniSharpLanguageServer> StartAsRDCoreAsync(Action<LanguageServerOptions> configure, CancellationToken token)
     {
         var options = new LanguageServerOptions();
@@ -672,6 +674,7 @@ internal static class OmniSharpParts
     /// <summary>
     /// The invoker its input is handed to: not the one its container would give, which it does not use.
     /// </summary>
+    /// <param name="connected">The server or the client.</param>
     public static object GetInvoker(this object connected)
     {
         var input = typeof(Connection).GetField("_inputHandler", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(connected.GetConnection());

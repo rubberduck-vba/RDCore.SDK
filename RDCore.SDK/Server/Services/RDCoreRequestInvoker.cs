@@ -18,6 +18,9 @@ namespace RDCore.SDK.Server.Services;
 /// The scheduler is given a stand-in without parameters, which holds the message until it is handled. The table is given a handle without parameters, which
 /// leaves it once the request is handled, or abandoned, and the next message is scheduled.
 /// </para>
+/// <para>
+/// The scheduler still keeps the stand-ins, and what it made to schedule them, until a message of the other kind arrives.
+/// </para>
 /// </remarks>
 /// <param name="router">Hands a request or a notification to its handler.</param>
 /// <param name="output">Sends the answers.</param>
