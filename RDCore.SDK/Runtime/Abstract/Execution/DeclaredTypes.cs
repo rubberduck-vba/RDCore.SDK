@@ -33,7 +33,9 @@ public static class DeclaredTypes
     /// <param name="originProject">The root of the project of the code at <paramref name="scope"/>; <see langword="null"/> when it is not known.</param>
     /// <returns>
     /// The type, or <c>null</c> when the name resolves to no type. The type of a class of the workspace names the class and asks <paramref name="resolver"/>
-    /// for it whenever its members are asked for (<see cref="VBClassType.Symbol"/>), so it can be kept in a symbol: it holds no version of the class.
+    /// for it whenever its members are asked for (<see cref="VBClassType.Symbol"/>), so it can be kept in a symbol: it holds no version of the class. It asks with
+    /// <see cref="ISymbolResolver.ResolveType"/>, giving <see cref="ScopeKind.Instance"/> and the class's own address: a resolver that may be asked from another
+    /// thread than the one that defines symbols answers that question from the classes it has composed, without building anything.
     /// </returns>
     public static VBType? Resolve(
         ISymbolResolver resolver, string typeName, Uri scope, bool is64Bit, IProjectVisibility? visibility = null, Uri? originProject = null)

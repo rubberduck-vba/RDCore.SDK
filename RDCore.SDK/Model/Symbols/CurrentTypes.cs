@@ -38,8 +38,7 @@ public static class CurrentTypes
 
     // the type of a class an As clause names, as the caller's resolver has the class, or else the type itself, which asks its own.
     private static VBClassType OfNamed(ISymbolResolver? resolver, VBClassType declared)
-        => resolver is not null && VBProjectSymbol.ResolveClass(resolver, declared.Identity) is { } current
-            && current.Uri.AbsoluteUri == declared.Identity.Uri.AbsoluteUri
+        => resolver is not null && VBClassType.At(resolver, declared.Identity) is { } current
                 ? declared.IsHidden ? VBClassType.FromClassModule(current) with { IsHidden = true } : VBClassType.FromClassModule(current)
                 : declared;
 

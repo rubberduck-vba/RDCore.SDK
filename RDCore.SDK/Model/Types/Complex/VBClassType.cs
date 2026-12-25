@@ -62,17 +62,6 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     internal static VBClassType Declare(VBClassModuleSymbol identity) => new(identity, []);
 
     /// <summary>
-    /// Makes this the type of <paramref name="classModule"/>: it has what <see cref="FromClassModule(VBClassModuleSymbol)"/> gives the type of a class, and
-    /// is what that method returns for the class module.
-    /// </summary>
-    /// <remarks>
-    /// This is the one change ever made to what a type holds. (What the type of a class of the workspace gives changes with the class, though the type
-    /// does not: see <see cref="Symbol"/>.) The caller is the reader that declared the type (<see cref="Declare"/>), which binds it once, before it
-    /// returns a symbol that holds it; nothing else has the type until then.
-    /// </remarks>
-    /// <param name="classModule">The class module, with its members and the interfaces it implements.</param>
-    /// <returns><paramref name="classModule"/>.</returns>
-    /// <summary>
     /// The type an <c>As</c> clause holds for a class of the workspace (<see cref="DeclaredTypes.Resolve"/>): it holds the class's name and address,
     /// and asks <paramref name="lookup"/> for the class whenever the class is asked for.
     /// </summary>
@@ -88,15 +77,15 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
 
     private static readonly ConditionalWeakTable<VBClassModuleSymbol, VBClassModuleSymbol> Identities = new();
 
-    // the class as the lookup has it now, or null when it has none at the class's address. A name can find another class of it than this one (a
-    // session's own class beside a referenced project's), so what is found is taken by its address, the class's own module asked next.
-    private VBClassModuleSymbol? Named()
-    {
-        var address = _symbol.Uri.AbsoluteUri;
-        return VBProjectSymbol.ResolveClass(_lookup!, _symbol) is { } found && found.Uri.AbsoluteUri == address ? found
-            : _lookup!.ResolveType(_symbol.Name, ScopeKind.Module, _symbol.Uri).Symbol is VBClassModuleSymbol own && own.Uri.AbsoluteUri == address ? own
-            : null;
-    }
+    // the class at an address as a resolver has it, or null when it has none there. It is asked with the scope ScopeKind.Instance and the class's own
+    // address, which is how a resolver knows the question from the binding of a name (DeclaredTypes.Resolve).
+    internal static VBClassModuleSymbol? At(ISymbolResolver resolver, VBClassModuleSymbol identity)
+        => resolver.ResolveType(identity.Name, ScopeKind.Instance, identity.Uri).Symbol is VBClassModuleSymbol found
+            && found.Uri.AbsoluteUri == identity.Uri.AbsoluteUri
+                ? found
+                : null;
+
+    private VBClassModuleSymbol? Named() => At(_lookup!, _symbol);
 
     // makes the type hold what it gives now, so that one member of it can be given another value (with).
     private void Hold()
@@ -113,6 +102,17 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
 
     internal bool IsNamed => _lookup is not null;
 
+    /// <summary>
+    /// Makes this the type of <paramref name="classModule"/>: it has what <see cref="FromClassModule(VBClassModuleSymbol)"/> gives the type of a class, and
+    /// is what that method returns for the class module.
+    /// </summary>
+    /// <remarks>
+    /// This is the one change ever made to what a type holds. (What the type of a class of the workspace gives changes with the class, though the type
+    /// does not: see <see cref="Symbol"/>.) The caller is the reader that declared the type (<see cref="Declare"/>), which binds it once, before it
+    /// returns a symbol that holds it; nothing else has the type until then.
+    /// </remarks>
+    /// <param name="classModule">The class module, with its members and the interfaces it implements.</param>
+    /// <returns><paramref name="classModule"/>.</returns>
     internal VBClassModuleSymbol Bind(VBClassModuleSymbol classModule)
     {
         var read = FromClassModule(classModule, [classModule.Uri.AbsoluteUri]);

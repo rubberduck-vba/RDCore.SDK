@@ -90,7 +90,7 @@ public sealed class DeclaredClassTypeTests
         var session = new Session(own);
         var declared = session.Declare();
         session.Current = Composed("Other", new Uri("file://rdcore-other"));
-        session.Resolver.ResolveType("Widget", ScopeKind.Module, Arg.Is<Uri>(scope => scope.AbsoluteUri == own.Uri.AbsoluteUri))
+        session.Resolver.ResolveType("Widget", ScopeKind.Instance, Arg.Is<Uri>(scope => scope.AbsoluteUri == own.Uri.AbsoluteUri))
             .Returns(SymbolResolutionResult.Resolved(own));
 
         CollectionAssert.AreEqual(new[] { "Own" }, Members(declared));
