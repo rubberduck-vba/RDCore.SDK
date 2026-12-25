@@ -70,6 +70,31 @@ public sealed class WorkspaceEditFilesTests
     }
 
     [TestMethod]
+    public async Task ATextEditedBeforeAndAfterItsFileIsRenamed_HasBothEdits()
+    {
+        var files = Files();
+
+        var result = await Applier(files).ApplyAsync(
+            Of(EditOf(Ansi, null, 0, 11, 15, "Thé"), Rename(Ansi, Renamed), EditOf(Renamed, null, 1, 0, 3, "end")), NoneOpen, CancellationToken.None);
+
+        Assert.IsTrue(result.Applied, result.FailureReason);
+        CollectionAssert.AreEqual(Paths([Renamed]), Paths(result.Written));
+        CollectionAssert.AreEqual(Windows1252.GetBytes("Public Sub Thé()\r\nend Sub\r\n"), files.File.ReadAllBytes(Renamed));
+    }
+
+    [TestMethod]
+    public async Task ATextEditedBeforeItsFileIsRenamedOver_IsNotWrittenOverTheRenamedFile()
+    {
+        var files = Files();
+
+        var result = await Applier(files).ApplyAsync(
+            Of(EditOf(Utf8, null, 1, 7, 10, "Café"), Rename(Ansi, Utf8, new RenameFileOptions { Overwrite = true })), NoneOpen, CancellationToken.None);
+
+        Assert.IsTrue(result.Applied, result.FailureReason);
+        CollectionAssert.AreEqual(AnsiBytes, files.File.ReadAllBytes(Utf8));
+    }
+
+    [TestMethod]
     public async Task ADeletedFile_IsGone_AndNothingIsLeftBesideIt()
     {
         var files = Files();
