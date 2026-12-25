@@ -92,4 +92,32 @@ public sealed class RDCoreLifecycleReceiverTests
         Assert.IsTrue(renor.IsNotification);
         Assert.AreEqual("textDocument/didOpen", renor.Notification!.Method);
     }
+
+    [TestMethod]
+    public void NamedParameters_AreMovedAndNotCopied_IntoAnObjectThatWritesNoText()
+    {
+        var sut = new RDCoreLifecycleReceiver(NullLogger<RDCoreLifecycleReceiver>.Instance);
+        sut.Initialized();
+        var message = JObject.Parse("""{"jsonrpc":"2.0","id":1,"method":"test/any","params":{"items":[1,2]}}""");
+        var items = message["params"]!["items"];
+
+        var parameters = sut.GetRequests(message).results.Single().Request!.Params!;
+
+        Assert.AreEqual(string.Empty, parameters.ToString());
+        Assert.AreSame(items, parameters["items"]);
+    }
+
+    [TestMethod]
+    [DataRow("""{"jsonrpc":"2.0","method":"test/any","params":[1,"two"]}""", """[1,"two"]""", DisplayName = "positional parameters")]
+    [DataRow("""{"jsonrpc":"2.0","method":"test/any","params":null}""", "{}", DisplayName = "null parameters")]
+    [DataRow("""{"jsonrpc":"2.0","method":"test/any"}""", null, DisplayName = "no parameters")]
+    public void ParametersThatAreNotAnObject_AreAsOmniSharpMakesThem(string message, string? expected)
+    {
+        var sut = new RDCoreLifecycleReceiver(NullLogger<RDCoreLifecycleReceiver>.Instance);
+        sut.Initialized();
+
+        var parameters = sut.GetRequests(JObject.Parse(message)).results.Single().Notification!.Params;
+
+        Assert.AreEqual(expected, parameters?.ToString(Newtonsoft.Json.Formatting.None));
+    }
 }

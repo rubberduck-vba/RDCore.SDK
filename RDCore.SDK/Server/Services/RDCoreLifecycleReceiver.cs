@@ -34,6 +34,10 @@ namespace RDCore.SDK.Server.Services;
 /// <para>
 /// On an input that replaces each message by a number (<see cref="MessagesAsWritten"/>), it takes the message first: all of the above is of the message itself.
 /// </para>
+/// <para>
+/// The named parameters of a request or a notification are handed on as an object whose <c>ToString</c> is empty: OmniSharp writes them out as text for a logging
+/// scope that no logger of the platform reads. Their values are the ones received, not copies.
+/// </para>
 /// </remarks>
 /// <param name="logger">Logs each request the receiver rejects, and each notification it drops, before the server is initialized.</param>
 /// <param name="arrivals">Handles the marked requests as they arrive; <see langword="null"/> when none are, and every request is scheduled.</param>
@@ -85,6 +89,33 @@ internal sealed class RDCoreLifecycleReceiver(ILogger<RDCoreLifecycleReceiver> l
         return (allowed, hasResponse);
     }
 
+    // OmniSharp 0.19.9 makes each Request and Notification here, and its router writes their parameters as text for a logging scope.
+    protected override Renor GetRenor(JToken @object)
+    {
+        if (@object is JObject message && message["params"] is JObject parameters)
+        {
+            message["params"] = new UnloggedParameters(parameters);
+        }
+
+        return base.GetRenor(@object);
+    }
+
     private static string? LocaleOf(JToken? parameters)
         => parameters is JObject named && named["locale"] is { Type: JTokenType.String } locale ? locale.Value<string>() : null;
+
+    private sealed class UnloggedParameters : JObject
+    {
+        public UnloggedParameters(JObject parameters)
+        {
+            // moved, not copied: a property that still has a parent is cloned, with all it holds, when another object is given it.
+            var properties = parameters.Properties().ToArray();
+            parameters.RemoveAll();
+            foreach (var property in properties)
+            {
+                Add(property);
+            }
+        }
+
+        public override string ToString() => string.Empty;
+    }
 }
