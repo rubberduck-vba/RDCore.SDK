@@ -1,5 +1,6 @@
 using RDCore.SDK.Model.Errors.Abstract;
 using RDCore.SDK.Model.Source;
+using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Intrinsic;
@@ -131,6 +132,20 @@ public interface IExtensionRuntime
     /// <param name="message">What the library says of it; <see langword="null"/> for nothing.</param>
     /// <param name="callSite">The call the report is made for (<see cref="Runtime.Abstract.Execution.ExternalCallRequest.CallSite"/>).</param>
     void Report(string kind, string? message, SourceLocation callSite);
+
+    /// <summary>
+    /// The procedure that <paramref name="value"/>, made by <c>AddressOf</c> (<strong>MS-VBAL §5.6.16.8</strong>), stands for.
+    /// </summary>
+    /// <param name="value">The value of an argument, a <c>Variant</c> or not.</param>
+    /// <param name="procedure">The procedure; <see langword="null"/> when the method returns <see langword="false"/>.</param>
+    /// <returns>
+    /// <see langword="false"/> for any other value, a number that is no procedure's address included, and where the host does not say.
+    /// </returns>
+    bool TryGetProcedure(VBTypedValue value, [NotNullWhen(true)] out Symbol? procedure)
+    {
+        procedure = null;
+        return false;
+    }
 }
 
 /// <summary>
