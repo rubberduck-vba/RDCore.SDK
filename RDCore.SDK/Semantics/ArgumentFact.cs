@@ -4,6 +4,24 @@ using RDCore.SDK.Model.AST.Abstract;
 namespace RDCore.SDK.Semantics;
 
 /// <summary>
+/// What the program has for the name an argument's text writes.
+/// </summary>
+/// <param name="IsFound">Whether the program has what the text names.</param>
+public sealed record class TextNameLookup(bool IsFound)
+{
+    /// <summary>
+    /// For a name that is not found, the one name of the program near it, as the text would write it; <see langword="null"/> when none or several are.
+    /// </summary>
+    public string? Closest { get; init; }
+
+    /// <summary>
+    /// The class the argument provides, when it is known not to be the type that <see cref="RDCore.SDK.Runtime.Libraries.ParameterTextName.GivesTypeOf"/>
+    /// asks for, nor to implement it; <see langword="null"/> when it fits, and when that is not known.
+    /// </summary>
+    public string? OtherType { get; init; }
+}
+
+/// <summary>
 /// An argument of a call, and the parameter it is mapped to (<strong>MS-VBAL §5.3.1.11</strong>): what the procedure called declares of the parameter, so
 /// that what the argument is given to can be read without the procedure's declaration, which may be in another module or in a library.
 /// </summary>
@@ -78,4 +96,10 @@ public sealed record class ArgumentFact(
     /// <see langword="null"/> when not known, which is never "no".
     /// </summary>
     public bool? ParameterIsLongPtr { get; init; }
+
+    /// <summary>
+    /// What the argument's text names; <see langword="null"/> when its parameter names nothing
+    /// (<see cref="RDCore.SDK.Runtime.Libraries.ParameterDescription.TextName"/>), or when the host cannot tell, which is never "not found".
+    /// </summary>
+    public TextNameLookup? TextNameLookup { get; init; }
 }

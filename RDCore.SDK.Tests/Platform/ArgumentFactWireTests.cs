@@ -27,10 +27,12 @@ public sealed class ArgumentFactWireTests
     {
         var written = new ArgumentFact(new SyntaxNodeId("/Module1.bas", [3, 0, 1]), Parameter, ParameterKind.ExplicitByVal, "Long",
             IsOptional: true, HasDefaultValue: true, IsParamArray: false, IsExternal: true, IsLibrary: false)
-        { IsConstantOnly = true, IsConstantExpression = false, ParameterDeclaredType = "Long", ParameterIsArray = false, ParameterIsLongPtr = false };
+        { IsConstantOnly = true, IsConstantExpression = false, ParameterDeclaredType = "Long", ParameterIsArray = false, ParameterIsLongPtr = false,
+            TextNameLookup = new TextNameLookup(false) { Closest = "Factories.Clock", OtherType = "SystemClock" } };
         var array = written with { Argument = new SyntaxNodeId("/Module1.bas", [3, 0, 2]), Mechanism = ParameterKind.ImplicitByRef, ParameterType = "Variant",
             IsOptional = false, HasDefaultValue = false, IsParamArray = true, IsExternal = false, IsLibrary = true, IsConstantOnly = false,
-            IsConstantExpression = true, ParameterDeclaredType = "LongPtr", ParameterIsArray = true, ParameterIsLongPtr = true };
+            IsConstantExpression = true, ParameterDeclaredType = "LongPtr", ParameterIsArray = true, ParameterIsLongPtr = true,
+            TextNameLookup = new TextNameLookup(true) };
 
         var read = RoundTrip(written, array).Procedures.Single().Arguments;
 
@@ -50,6 +52,7 @@ public sealed class ArgumentFactWireTests
         Assert.IsNotNull(read);
         var fact = read.Value.Single();
         Assert.AreEqual(((string?)null, (bool?)null, (bool?)null), (fact.ParameterDeclaredType, fact.ParameterIsArray, fact.ParameterIsLongPtr));
+        Assert.IsNull(fact.TextNameLookup);
     }
 
     [TestMethod]
