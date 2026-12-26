@@ -833,11 +833,11 @@ public static class CompletionCandidates
 
     /// <summary>
     /// The members of a namespace (a project, a procedural module or the base class of the module that names it) as the right-hand side of a member access on
-    /// it (<strong>MS-VBAL §5.6.12</strong>): the modules of a project and the members of its procedural modules, or the members of a module, its
-    /// <c>Private</c> ones only where they are accessible.
+    /// it (<strong>MS-VBAL §5.6.12</strong>): the modules of a project and the members of its procedural modules; the members of a module, its
+    /// <c>Private</c> ones only where they are accessible; or the members of the default interface of a class (<see cref="MembersOf(VBType)"/>).
     /// </summary>
     /// <param name="tree">The scope tree of the composed workspace.</param>
-    /// <param name="owner">The project or the module.</param>
+    /// <param name="owner">The project, the module or the class.</param>
     /// <param name="origin">
     /// Where the lookup originates (<see cref="OriginAt(ScopeTree, Uri, SourcePosition, Uri)"/>), which decides what is accessible.
     /// </param>
@@ -862,6 +862,10 @@ public static class CompletionCandidates
                 }
 
                 break;
+
+            // a library's class holds its members itself, and its scope in the tree declares none: they are those of a value of the class.
+            case VBClassModuleSymbol classModule:
+                return MembersOf(VBClassType.Of(classModule));
 
             case VBModuleSymbol module:
                 var inside = tree.ScopeFor(origin).SelfAndAncestors().Any(scope => scope.Uri.AbsoluteUri == module.Uri.AbsoluteUri);

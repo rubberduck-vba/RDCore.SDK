@@ -7,6 +7,7 @@ using RDCore.SDK.Model.Symbols.Completion;
 using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Runtime.Abstract.Execution;
+using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
 using RDCore.SDK.Workspace.Forms;
 
@@ -26,19 +27,33 @@ public sealed class BaseClassNamesTests
     private static VBModuleFieldVariableMemberSymbol Field(Uri moduleUri, string name, AccessModifier access)
         => new(Root, moduleUri, name, ScopeKind.Module, VBLongType.TypeInfo, R, R, access);
 
-    // VB.UserControl has BackColor, the event Resize, and ScrollTop, a member RD-VBA adds.
+    // VB.UserControl has BackColor, the event Resize, and ScrollTop, a member RD-VBA adds. It is read from a description, as every library's class is: the
+    // members are on the class's symbol, and are no symbols of their own in the tree.
+    private static readonly LibraryDescription Library = new()
+    {
+        Name = "VB",
+        Classes =
+        [
+            new ClassDescription
+            {
+                Name = "UserControl",
+                Members =
+                [
+                    new MemberDescription { Name = "BackColor", Kind = MemberKind.PropertyGet, Type = "Long" },
+                    new MemberDescription { Name = "ScrollTop", Kind = MemberKind.PropertyGet, Type = "Single", IsAddition = true },
+                ],
+                Events = [new EventDescription { Name = "Resize" }],
+            },
+        ],
+    };
+
     private static ScopeTree Workspace(out VBClassModuleSymbol userControl1, out VBClassModuleSymbol class1, params Symbol[] others)
     {
-        var declared = new VBClassModuleSymbol(Root, Root, "UserControl");
-        var backColor = Field(declared.Uri, "BackColor", AccessModifier.Public);
-        var resize = new VBEventMemberSymbol(Root, declared.Uri, "Resize", ScopeKind.Module, R, R, AccessModifier.Public);
-        var scrollTop = (VBModuleFieldVariableMemberSymbol)Field(declared.Uri, "ScrollTop", AccessModifier.Public).With(SymbolProperties.LibraryAddition, true);
-        var library = (VBClassModuleSymbol)(declared with { DefaultInterfaceMembers = [backColor, resize, scrollTop] }).With(SymbolProperties.Library, "VB");
-
         userControl1 = new VBClassModuleSymbol(Root, Root, "UserControl1") { BaseClass = new FormControlClass("VB", "UserControl") };
         class1 = new VBClassModuleSymbol(Root, Root, "Class1");
         var caption = Field(userControl1.Uri, "Caption", AccessModifier.Private);
-        return ScopeTreeBuilder.Build([library, backColor, resize, scrollTop, userControl1, caption, class1, .. others], AccessModifierVisibility.Instance);
+        var library = new LibrarySymbolReader(Root, is64Bit: true).Read([Library]);
+        return ScopeTreeBuilder.Build([.. library, userControl1, caption, class1, .. others], AccessModifierVisibility.Instance);
     }
 
     private static string[] Labels(ScopeTree tree, Uri origin)
