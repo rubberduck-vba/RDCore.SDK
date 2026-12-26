@@ -312,6 +312,38 @@ public sealed class FormDesignerTests
         Assert.AreEqual(new FormDesignerReference(expected, 0), FormDesigner.CompanionOf(source));
     }
 
+    // VB6 writes a long text's citation with a dollar sign, and a picture's without one
+    private static readonly string VisualBasic6ModuleWithALongText = VisualBasic6Module.Replace(
+        "      Caption         =   \"Label1\"\r\n", "      Caption         =   $\"ExampleView.frx\":0000\r\n");
+
+    [TestMethod]
+    public void VisualBasic6Form_WhoseOnlyCitationIsOfALongText_HasItsFrx_WhichTravelsWithItsText()
+    {
+        byte[] frx = [3, 0, 0, 0, (byte)'a', (byte)'b', (byte)'c'];
+        var (fileSystem, modulePath) = Workspace(VisualBasic6ModuleWithALongText, new MockFileData(frx));
+
+        Assert.AreEqual(new FormDesignerReference("ExampleView.frx", 0), FormDesigner.CompanionOf(VisualBasic6ModuleWithALongText));
+        var companion = FormDesigner.ReadCompanion(fileSystem, modulePath, VisualBasic6ModuleWithALongText, out var problem);
+        Assert.IsNull(problem);
+        CollectionAssert.AreEqual(frx, companion.ToArray());
+        var form = FormDesigner.Read(VisualBasic6ModuleWithALongText, companion)!;
+        CollectionAssert.AreEqual(frx, form.State.ToArray());
+        StringAssert.Contains(form.DesignerText!,
+            "$\"ExampleView.frx\":0000");
+    }
+
+    [TestMethod]
+    [DataRow("$\"Long.frx\":0000", "\"Picture.frx\":0000", "Long.frx", DisplayName = "a long text first")]
+    [DataRow("\"Picture.frx\":0000", "$\"Long.frx\":0000", "Picture.frx", DisplayName = "a picture first")]
+    public void CompanionOf_VisualBasic6FormWithBothKindsOfCitation_IsTheFileTheFirstOneNames(string first, string second, string expected)
+    {
+        var source = VisualBasic6Module
+            .Replace("   ClientHeight    =   3195\r\n", $"   Tag             =   {first}\r\n")
+            .Replace("      Caption         =   \"Label1\"\r\n", $"      Caption         =   {second}\r\n");
+
+        Assert.AreEqual(new FormDesignerReference(expected, 0), FormDesigner.CompanionOf(source));
+    }
+
     [TestMethod]
     public void Read_VisualBasic6Form_KeepsItsDesignersTextAndItsWholeFrx_WhichTravelWithIt()
     {
