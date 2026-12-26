@@ -235,6 +235,55 @@ public sealed class ConditionalCompilationBlocksTests
         Assert.IsFalse(isDead(Line(6)), "where it was before the edit");
     }
 
+    // MS-VBAL §3.4: each ordinal is read back as where its branch is written, a nested block counted after the one that holds it.
+    [TestMethod]
+    public void TheDeadOrdinals_AreReadBackAsWhereTheirBranchesAre()
+    {
+        var blocks = Nested();
+        var ordinals = blocks.DeadOrdinals([At(6, 6), At(10, 10)]);
+
+        var locations = blocks.DeadLocations(ordinals);
+
+        CollectionAssert.AreEqual(new[] { At(10, 10), At(6, 6) }, locations.ToArray(), "the outer #Else, then the nested #Else, as the blocks are written");
+        CollectionAssert.AreEquivalent(ordinals.ToArray(), blocks.DeadOrdinals(locations).ToArray());
+    }
+
+    [TestMethod]
+    public void TheDeadBranchesOfAParse_AreWhereAnEditedParseOfTheSameShapeWritesThem()
+    {
+        var evaluated = Nested();
+        var edited = Nested(offset: 10);
+
+        var locations = edited.DeadLocations(evaluated.DeadOrdinals([At(6, 6)]));
+
+        CollectionAssert.AreEqual(new[] { At(16, 16) }, locations.ToArray());
+    }
+
+    // the outer location holds the nested branches, so they need not be among the dead.
+    [TestMethod]
+    public void TheLocationOfADeadBranch_HoldsTheBranchesNestedInIt()
+    {
+        var blocks = Nested();
+
+        Assert.AreEqual(At(2, 8), blocks.DeadLocations(blocks.DeadOrdinals([At(2, 8)])).Single());
+        CollectionAssert.AreEqual(new[] { At(2, 8), At(6, 6) }, blocks.DeadLocations(blocks.DeadOrdinals([At(2, 8), At(6, 6)])).ToArray());
+    }
+
+    // a block and a branch that hold nothing have no location, and are not counted.
+    [TestMethod]
+    public void ADeadBranchAfterAnEmptyBlockAndAnEmptyBranch_IsWhereItIsWritten()
+    {
+        var blocks = Of(Block(1, null, [], hasElse: true), Block(4, null, [], Body(7, 7)));
+
+        var locations = blocks.DeadLocations(blocks.DeadOrdinals([At(7, 7)]));
+
+        CollectionAssert.AreEqual(new[] { At(7, 7) }, locations.ToArray());
+    }
+
+    [TestMethod]
+    public void NoDeadBranch_GivesNoLocation()
+        => Assert.IsEmpty(Nested().DeadLocations([]));
+
     [TestMethod]
     public void BlocksWithAnotherBranchOrBlock_OrInAnotherFile_OrNestedElsewhere_HaveAnotherShape()
     {

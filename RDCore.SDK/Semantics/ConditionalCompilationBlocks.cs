@@ -170,7 +170,8 @@ public sealed class ConditionalCompilationBlocks
     /// <returns>Each branch once, in the order of <paramref name="dead"/>.</returns>
     /// <remarks>
     /// A branch is said by its ordinals, not where it is written, so it is the same branch in an edited parse of the module, whose positions are not the
-    /// ones evaluated, as long as the edit leaves the blocks their shape (<see cref="HasShapeOf"/>). <see cref="DeadTest"/> reads them back.
+    /// ones evaluated, as long as the edit leaves the blocks their shape (<see cref="HasShapeOf"/>). <see cref="DeadTest"/> and <see cref="DeadLocations"/> read
+    /// them back.
     /// </remarks>
     public IReadOnlyList<(int Block, int Branch)> DeadOrdinals(IEnumerable<SourceLocation> dead)
     {
@@ -221,6 +222,23 @@ public sealed class ConditionalCompilationBlocks
 
         var branches = dead.ToHashSet();
         return location => BranchesAt(location, static _ => true).Any(branches.Contains);
+    }
+
+    /// <summary>
+    /// Where the dead branches of these blocks are written (<strong>MS-VBAL §3.4</strong>: the lines of a dead branch are not part of the module), for members
+    /// that take locations rather than a test, such as <see cref="Model.AST.ModuleParseResult.WithExcludedDirectives"/> and
+    /// <see cref="Model.AST.ModuleParseResult.WithLiveHeaders"/>.
+    /// </summary>
+    /// <param name="dead">The dead branches, as <see cref="DeadOrdinals"/> gives them for a parse whose blocks have the shape of these
+    /// (<see cref="HasShapeOf"/>).</param>
+    /// <returns>The location of each of those branches in these blocks, in the file it is written in, in the order the blocks are written: none when no branch
+    /// is dead. A branch nested in a dead one is given only when it is one of the <paramref name="dead"/>, and the location of the outer one holds it
+    /// whether it is or not.</returns>
+    public IReadOnlyList<SourceLocation> DeadLocations(IReadOnlyCollection<(int Block, int Branch)> dead)
+    {
+        var ordinals = dead.ToHashSet();
+        return [.. _blocks.Where(branches => !branches.IsDefaultOrEmpty)
+            .SelectMany((branches, block) => branches.Where((_, branch) => ordinals.Contains((block, branch))))];
     }
 
     /// <summary>
