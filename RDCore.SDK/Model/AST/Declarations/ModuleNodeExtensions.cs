@@ -536,7 +536,8 @@ public static class ModuleNodeExtensions
     /// It is for code that has a parse and no resolved symbols. Where a symbol is at hand, its resolved type is the declared type.
     /// <para>
     /// The name of a clause is as it is written, without its qualifier (<see cref="AsTypeExpressionNode.QualifierName"/>): <c>String</c> for
-    /// <c>As VBA.String</c>. An array gives the type of its elements, and a fixed-length string gives <c>String</c>.
+    /// <c>As VBA.String</c>. An array gives the type of its elements, and a fixed-length string gives <c>String</c>. For a parameter,
+    /// <see cref="GetDeclaredTypeName"/> keeps the qualifier, marks an array and gives <c>Variant</c> rather than <see langword="null"/>.
     /// </para>
     /// <para>
     /// A name used without a declaration has the same implicit type as one declared without a clause: it is asked for with the type-declaration character of
@@ -563,16 +564,16 @@ public static class ModuleNodeExtensions
     /// (<strong>MS-VBAL §5.2.2</strong>), else <c>Variant</c> (<strong>MS-VBAL §5.2.3.1.5</strong>).
     /// </summary>
     /// <remarks>
-    /// It is for code that has a parse and no resolved symbols. Compare the name without regard to case. An intrinsic type is one that
-    /// <see cref="IntrinsicVBTypes.IsIntrinsic(string)"/> knows, <c>Object</c> among them. A parameter of a <c>Declare</c> can be
-    /// <c>Any</c>, which is no type of a value. Of any other name of one value, only a resolved symbol says whether it is a class, an <c>Enum</c> or a
-    /// user-defined type. <c>ByVal</c>, <c>ByRef</c> and <c>Optional</c> don't change the answer.
+    /// It is for code that has a parse and no resolved symbols. Compare the name without regard to case. For a name without <c>()</c>,
+    /// <see cref="IntrinsicVBTypes.IsIntrinsic(string)"/> says whether it is an intrinsic type, <c>Object</c> among them. A parameter of a <c>Declare</c>
+    /// can be written <c>As Any</c>, which names no type. Whether any other name is a class, an <c>Enum</c> or a user-defined type, only a resolved symbol
+    /// says. <c>ByVal</c>, <c>ByRef</c> and <c>Optional</c> don't change the answer.
     /// </remarks>
     /// <param name="module">The module the parameter is written in.</param>
     /// <param name="parameter">The parameter.</param>
     /// <returns>
-    /// The name of the type, as the <c>As</c> clause writes it and with its qualifier, followed by <c>()</c> for an array; a <c>ParamArray</c> gives
-    /// <c>Variant()</c>. Never <see langword="null"/>.
+    /// The name of the type, followed by <c>()</c> for an array; a <c>ParamArray</c> gives <c>Variant()</c>. A name from an <c>As</c> clause is as the
+    /// clause writes it, with its qualifier. Never <see langword="null"/>.
     /// </returns>
     public static string GetDeclaredTypeName(this ModuleNode module, ParameterDeclarationNode parameter)
     {
