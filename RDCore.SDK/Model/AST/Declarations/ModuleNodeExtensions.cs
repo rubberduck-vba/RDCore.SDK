@@ -595,7 +595,8 @@ public static class ModuleNodeExtensions
     /// <remarks>
     /// It is for code that has a parse and no resolved symbols. A <see langword="true"/> answer means that the name, written alone as a type in the module,
     /// is the module's own type and not a class or a type declared elsewhere. The name of a class module is not one of its declarations: ask
-    /// <see cref="GetDeclaredName"/>.
+    /// <see cref="GetDeclaredName"/>. One declared only in a branch of an <c>#If</c> block that is not compiled counts too, unless that branch
+    /// was taken out of the tree.
     /// </remarks>
     /// <param name="module">The module.</param>
     /// <param name="name">The name of the type, without a qualifier, compared without regard to case.</param>
