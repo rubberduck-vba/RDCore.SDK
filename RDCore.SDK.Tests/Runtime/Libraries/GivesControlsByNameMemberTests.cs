@@ -81,7 +81,13 @@ public sealed class GivesControlsByNameMemberTests
         var form = library.Classes.Single();
         return library with
         {
-            Classes = [form with { Members = [.. form.Members.Where(member => members.Contains(member.Name)).Select(member => member with { GivesControlsByName = false })] }],
+            Classes =
+            [
+                form with
+                {
+                    Members = [.. form.Members.Where(member => members.Contains(member.Name)).Select(member => member with { GivesControlsByName = false })],
+                },
+            ],
         };
     }
 
