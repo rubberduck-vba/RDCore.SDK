@@ -558,6 +558,35 @@ public static class ModuleNodeExtensions
             ?? TypeDefDirectiveNode.Covering(module.Children.OfType<TypeDefDirectiveNode>(), name)?.TypeName;
 
     /// <summary>
+    /// The name of a parameter's declared type (<strong>MS-VBAL §5.3.1.5</strong>): the one its <c>As</c> clause names, else that of its type-declaration
+    /// character (<strong>MS-VBAL §3.3.5.3</strong>), else that of the <c>Def&lt;Type&gt;</c> directive that covers its name
+    /// (<strong>MS-VBAL §5.2.2</strong>), else <c>Variant</c> (<strong>MS-VBAL §5.2.3.1.5</strong>).
+    /// </summary>
+    /// <remarks>
+    /// It is for code that has a parse and no resolved symbols. Compare the name without regard to case. An intrinsic type is one that
+    /// <see cref="IntrinsicVBTypes.IsIntrinsic(string)"/> knows, <c>Object</c> among them. Of any other name of one value, only a resolved symbol says
+    /// whether it is a class, an <c>Enum</c> or a user-defined type. <c>ByVal</c>, <c>ByRef</c> and <c>Optional</c> don't change the answer.
+    /// </remarks>
+    /// <param name="module">The module the parameter is written in.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns>
+    /// The name of the type, as the <c>As</c> clause writes it and with its qualifier, followed by <c>()</c> for an array; a <c>ParamArray</c> gives
+    /// <c>Variant()</c>. Never <see langword="null"/>.
+    /// </returns>
+    public static string GetDeclaredTypeName(this ModuleNode module, ParameterDeclarationNode parameter)
+    {
+        if (parameter.IsParamArray)
+        {
+            return $"{VBTypeNames.VBVariant}()";
+        }
+
+        var clause = parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault();
+        var name = module.GetWrittenTypeName(parameter.Name, parameter.TypeHint, clause) ?? VBTypeNames.VBVariant;
+        var qualified = clause?.QualifierName is { } qualifier ? $"{qualifier}.{name}" : name;
+        return parameter.IsArray ? $"{qualified}()" : qualified;
+    }
+
+    /// <summary>
     /// The interface names named by this module's own <c>Implements</c> directives
     /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written: unresolved, in source order. The name is a
     /// <c>defined-type-expression</c>, so a qualified one (<c>Implements Lib.IFoo</c>) keeps its qualifier and yields <c>Lib.IFoo</c>:
