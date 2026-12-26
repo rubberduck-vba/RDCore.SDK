@@ -357,7 +357,7 @@ public sealed record class DeclarationFact(
     /// </summary>
     /// <remarks>
     /// A parameter, a <c>Function</c> or a <c>Property Get</c> whose class is of the project itself states it in <see cref="DeclaredClasses"/>. One whose
-    /// <see cref="TypeKind"/> is <see cref="DeclaredTypeKind.Class"/> with neither has a class whose owner is not known: the host is older than this
+    /// <see cref="TypeKind"/> is <see cref="DeclaredTypeKind.Class"/> with neither has a class whose owner is not known, as from a host older than this
     /// member.
     /// </remarks>
     public string? TypeLibrary { get; init; }

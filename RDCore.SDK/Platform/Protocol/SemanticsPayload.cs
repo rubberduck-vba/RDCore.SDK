@@ -541,7 +541,7 @@ public record class ProcedureSemanticsDto(
 /// The name of the library, or of the referenced project, that declares the class of its declared type, or of its elements' type for an array
 /// (<see cref="DeclarationFact.TypeLibrary"/>); <see langword="null"/> for a class of the project itself, for a type that is not a class, for one that did
 /// not resolve, and when the host does not say. A parameter, a function or a property of a class type with neither this nor
-/// <paramref name="DeclaredClasses"/> has a class whose owner is not known: the host is older than this member.
+/// <paramref name="DeclaredClasses"/> has a class whose owner is not known, as from a host older than this member.
 /// </param>
 public record class DeclarationFactDto(
     Uri Symbol, string Name, DeclarationKind Kind, AccessModifier Access, bool IsImplicit, SourceLocation Location, DeclarationReferences? References,
