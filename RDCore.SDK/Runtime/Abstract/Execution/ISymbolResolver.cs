@@ -58,6 +58,13 @@ public interface ISymbolResolver
     /// <see cref="ResolveValue"/>. The qualifier of a qualified type name (<c>A</c> in <c>A.B</c>) is bound by
     /// <see cref="ResolveQualifier"/> instead.
     /// </summary>
+    /// <remarks>
+    /// A call with <see cref="ScopeKind.Instance"/> and a class module's own address as <paramref name="handle"/> asks for the class at that address. The type
+    /// an <c>As</c> clause holds for a class of the workspace makes this call whenever the class is read
+    /// (<see cref="RDCore.SDK.Model.Types.Complex.VBClassType.Symbol"/>). It takes only a class module at that address, as the resolver has it at the time of
+    /// the call, and reads any other answer as no class there. A resolver whose types are read on another thread than the one that defines symbols answers
+    /// this call without building anything.
+    /// </remarks>
     /// <param name="name">The name of the <see cref="Symbol"/> to resolve.</param>
     /// <param name="scope">A memory-scope hint; the compile-time resolver does not consult it.</param>
     /// <param name="handle">The <see cref="Uri"/> of the symbol the lookup originates from.</param>

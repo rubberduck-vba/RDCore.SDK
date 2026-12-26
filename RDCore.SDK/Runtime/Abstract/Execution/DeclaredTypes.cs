@@ -31,7 +31,11 @@ public static class DeclaredTypes
     /// <see langword="null"/> binds such a name only from within its module.
     /// </param>
     /// <param name="originProject">The root of the project of the code at <paramref name="scope"/>; <see langword="null"/> when it is not known.</param>
-    /// <returns>The type, or <c>null</c> when the name resolves to no type.</returns>
+    /// <returns>
+    /// The type, or <c>null</c> when the name resolves to no type. The type of a class of the workspace names the class and asks <paramref name="resolver"/>
+    /// for it whenever the class is read (<see cref="VBClassType.Symbol"/>, <see cref="ISymbolResolver.ResolveType"/>), so it can be kept in a symbol: it holds
+    /// no version of the class.
+    /// </returns>
     public static VBType? Resolve(
         ISymbolResolver resolver, string typeName, Uri scope, bool is64Bit, IProjectVisibility? visibility = null, Uri? originProject = null)
     {
@@ -47,7 +51,9 @@ public static class DeclaredTypes
                 ? qualified
                 : resolver.ResolveType(typeName, ScopeKind.Module, scope);
 
-        return resolved.IsResolved ? Of(resolved.Symbol) : null;
+        return !resolved.IsResolved ? null
+            : resolved.Symbol is VBClassModuleSymbol named && !SymbolProperties.IsOfALibraryProject(named) ? VBClassType.NamedBy(named, resolver)
+            : Of(resolved.Symbol);
     }
 
     /// <summary>
@@ -56,6 +62,8 @@ public static class DeclaredTypes
     /// <remarks>
     /// A class module is its class; an <c>Enum</c> is its enumeration, which a declaration reads as <c>Long</c> (<strong>MS-VBAL §5.2.3.4</strong>);
     /// a user-defined type is its fields, which are symbols of their own in the session once the type is defined.
+    /// The type of a class is the class as <paramref name="symbol"/> has it, members and all. A symbol of the session must not keep it, or it keeps that
+    /// version of the class after the class is defined again; <see cref="Resolve"/> gives the type a symbol keeps.
     /// </remarks>
     /// <param name="symbol">The symbol the name resolved to.</param>
     /// <returns>The type, or <c>null</c> for a symbol that declares none.</returns>
