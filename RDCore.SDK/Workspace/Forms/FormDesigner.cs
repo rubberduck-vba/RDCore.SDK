@@ -40,8 +40,8 @@ public sealed record class FormControlNameReference(string Owner, string Propert
 /// header is not documented; its layout is what the VBE writes.</item>
 /// <item>A <b>Visual Basic 6.0</b> form (<c>Begin VB.Form Form1</c>) holds its controls too, as nested <c>Begin</c> …
 /// <c>End</c> blocks, each with its properties; <c>BeginProperty</c> … <c>EndProperty</c> blocks group a property's own
-/// properties (a <c>Font</c>). Its <c>.frx</c> file holds binary property values (pictures, lists), which a property
-/// cites as <c>"Form1.frx":0000</c>, or as <c>$"Form1.frx":0000</c> for a long text. The controls' declarations do not need it; the library
+/// properties (a <c>Font</c>). Its <c>.frx</c> file holds binary property values (pictures, lists, long texts), which a property
+/// cites as <c>"Form1.frx":0000</c>, or as <c>$"Form1.frx":0000</c> for a long text. The controls' declarations do not need the file; the library
 /// that hosts the form reads it with the designer block's text (<see cref="FormDescriptor.DesignerText"/>).</item>
 /// <item>An <b>RDForms</b> form is a <c>.rdform</c> module (<see cref="ProjectModuleKinds.RDFormsModuleExtension"/>) with no designer block: its
 /// controls are in the RDForms document of the same base name beside it (<see cref="RDFormsDocumentOf"/>), which the <see cref="IFormDocumentReader"/>
