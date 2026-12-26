@@ -44,6 +44,7 @@ public static class LibraryJson
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
+    /// <item>Version 10 states the members that give controls by name (<see cref="MemberDescription.GivesControlsByName"/>).</item>
     /// <item>Version 9 states the parameters that are meant to be given a constant (<see cref="ParameterDescription.IsConstant"/>).</item>
     /// <item>Version 8 states the parameters that are given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>).</item>
     /// <item>Version 7 states the members a hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>).</item>
@@ -56,7 +57,7 @@ public static class LibraryJson
     /// <item>Version 1 states a dependency by its name alone.</item>
     /// </list>
     /// </remarks>
-    public const int CurrentFormatVersion = 9;
+    public const int CurrentFormatVersion = 10;
 
     /// <summary>
     /// The oldest version of the format this reads.
@@ -71,7 +72,8 @@ public static class LibraryJson
     /// The text is not a description this reads: it is not JSON of the format, has no name, is of a format version this does not know, or states what its
     /// format version does not have (a dependency's identity before version 2, modules before version 3, a class's type name before version 4, an addition
     /// before version 5, the classes an object of a class is as well before version 6, the members a hidden default member stands for before version 7, a
-    /// parameter given the name of a procedure before version 8, a parameter meant to be given a constant before version 9).
+    /// parameter given the name of a procedure before version 8, a parameter meant to be given a constant before version 9, a member that gives controls by
+    /// name before version 10).
     /// </exception>
     public static LibraryDescription Read(string json)
     {
@@ -127,7 +129,7 @@ public static class LibraryJson
                 + $"of a class is as well, and states '{implementing.Implements[0]}' for '{implementing.Name}'.");
         }
 
-        if (description.FormatVersion < 7 && WrittenAsOf(description).FirstOrDefault() is { } writtenAs)
+        if (description.FormatVersion < 7 && MembersStating(description, member => member.WrittenAs is not null).FirstOrDefault() is { } writtenAs)
         {
             throw new InvalidDataException(
                 $"The library description of '{description.Name}' is of format version {description.FormatVersion}, which states no members a hidden "
@@ -148,6 +150,13 @@ public static class LibraryJson
                 + $"meant to be given a constant, and states '{constant}' as one.");
         }
 
+        if (description.FormatVersion < 10 && MembersStating(description, member => member.GivesControlsByName).FirstOrDefault() is { } givesControls)
+        {
+            throw new InvalidDataException(
+                $"The library description of '{description.Name}' is of format version {description.FormatVersion}, which states no member that gives "
+                + $"controls by name, and states '{givesControls}' as one.");
+        }
+
         // a name is one type or module of the library, whatever its case: VBA names are not case sensitive, and a library that declares one twice is not one a
         // project can be checked against.
         var twice = description.Classes.Select(declared => declared.Name).Concat(description.Enums.Select(declared => declared.Name))
@@ -165,12 +174,10 @@ public static class LibraryJson
     /// <param name="description">The description.</param>
     public static string Write(LibraryDescription description) => JsonSerializer.Serialize(description, _options);
 
-    // the names of the members of a description that state what a hidden default member stands for, wherever a member can be.
-    private static IEnumerable<string> WrittenAsOf(LibraryDescription description)
-        => description.Classes.SelectMany(declared => declared.Members.Where(member => member.WrittenAs is not null)
-                .Select(member => $"{declared.Name}.{member.Name}"))
-            .Concat(description.Modules.SelectMany(declared => declared.Members.Where(member => member.WrittenAs is not null)
-                .Select(member => $"{declared.Name}.{member.Name}")));
+    // the names of the members of a description that state a fact, wherever a member can be.
+    private static IEnumerable<string> MembersStating(LibraryDescription description, Func<MemberDescription, bool> stated)
+        => description.Classes.SelectMany(declared => declared.Members.Where(stated).Select(member => $"{declared.Name}.{member.Name}"))
+            .Concat(description.Modules.SelectMany(declared => declared.Members.Where(stated).Select(member => $"{declared.Name}.{member.Name}")));
 
     // the parameters a description states are given the name of a procedure, as Member(Parameter), wherever a member can be.
     private static IEnumerable<string> ProcedureNamesOf(LibraryDescription description) => ParametersOf(description, parameter => parameter.IsProcedureName);

@@ -284,6 +284,12 @@ public static class SymbolProperties
     /// other member.
     /// </summary>
     public static readonly SymbolProperty<RDCore.SDK.Semantics.DefaultMemberNames> WrittenAs = new(nameof(WrittenAs));
+    /// <summary>
+    /// Whether a member of a library's class gives a collection that finds the controls of the member's object by their names
+    /// (<see cref="RDCore.SDK.Runtime.Libraries.MemberDescription.GivesControlsByName"/>): <c>Controls</c> of a form, so that the name in
+    /// <c>Controls("Text1")</c> is a use of the control <c>Text1</c>. Unset for any other member.
+    /// </summary>
+    public static readonly SymbolProperty<bool> GivesControlsByName = new(nameof(GivesControlsByName));
 
     /// <summary>
     /// What <c>TypeName</c> says of an object of a class of the standard library or of a referenced library, when it is not the class's name (<c>Object</c>,

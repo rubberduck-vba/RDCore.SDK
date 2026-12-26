@@ -381,6 +381,11 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
             member = member.With(SymbolProperties.WrittenAs, writtenAs);
         }
 
+        if (description.GivesControlsByName)
+        {
+            member = member.With(SymbolProperties.GivesControlsByName, true);
+        }
+
         member = Added(member, description.IsAddition);
         return (VBTypeMemberSymbol)(description.IsHidden
             ? member.With(SymbolProperties.MemberFlags, member.GetProperty(SymbolProperties.MemberFlags) | SymbolProperties.HiddenMemberFlag)

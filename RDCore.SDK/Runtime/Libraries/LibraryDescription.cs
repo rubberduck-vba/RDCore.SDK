@@ -74,7 +74,8 @@ public sealed record class LibraryDescription
 
     /// <summary>
     /// This description, with what <paramref name="replaced"/> states that a type library cannot: each member of a class or a module that is design-time only
-    /// there (<see cref="MemberDescription.IsDesignTimeOnly"/>), the members each hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>)
+    /// there (<see cref="MemberDescription.IsDesignTimeOnly"/>) or gives controls by name (<see cref="MemberDescription.GivesControlsByName"/>), the members
+    /// each hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>)
     /// and each parameter that is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>) or is meant to be given a constant
     /// (<see cref="ParameterDescription.IsConstant"/>), taken from the member of <paramref name="replaced"/> of the same class or module, name and kind (and
     /// the same name, for a parameter), ignoring case; the name an object of a
@@ -111,7 +112,7 @@ public sealed record class LibraryDescription
             {
                 var key = KeyOf(kind, owner, member);
                 earlier.TryAdd(key, member);
-                if (member.IsDesignTimeOnly || member.WrittenAs is not null)
+                if (member.IsDesignTimeOnly || member.GivesControlsByName || member.WrittenAs is not null)
                 {
                     stated.TryAdd(key, $"{owner}.{member.Name}");
                 }
@@ -140,7 +141,12 @@ public sealed record class LibraryDescription
             {
                 var key = KeyOf(kind, owner, member);
                 var carried = earlier.TryGetValue(key, out var was) && stated.ContainsKey(key) && kept.Add(key)
-                    ? member with { IsDesignTimeOnly = member.IsDesignTimeOnly || was.IsDesignTimeOnly, WrittenAs = was.WrittenAs ?? member.WrittenAs }
+                    ? member with
+                    {
+                        IsDesignTimeOnly = member.IsDesignTimeOnly || was.IsDesignTimeOnly,
+                        GivesControlsByName = member.GivesControlsByName || was.GivesControlsByName,
+                        WrittenAs = was.WrittenAs ?? member.WrittenAs,
+                    }
                     : member;
                 return carried with
                 {
@@ -575,6 +581,20 @@ public sealed record class MemberDescription
     /// <c>Control</c>, the form's <c>Controls</c> and a <c>Variant</c>: every one refuses the assignment, after the value is coerced to the property's type.
     /// </remarks>
     public bool IsDesignTimeOnly { get; init; }
+
+    /// <summary>
+    /// Whether the member gives a collection that finds the controls of the member's object by their names: <c>Controls</c> of a form or of a frame, so that
+    /// <c>Controls("Text1")</c> is the control named <c>Text1</c>. State it on each member of a class that gives such a collection, its hidden default member
+    /// included when that is how <c>Form1!Text1</c> finds the control.
+    /// </summary>
+    /// <remarks>
+    /// An editor can then read a name given to the collection, as a string or after <c>!</c>, as a use of the control: go to its declaration from there, list
+    /// it among the control's references and rename it with the control. It changes nothing in how a program runs. A type library cannot state it, so the file
+    /// states it (<c>"givesControlsByName": true</c>, written only where it is <see langword="true"/>), and a description exported again keeps it through
+    /// <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format version 10
+    /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
+    /// </remarks>
+    public bool GivesControlsByName { get; init; }
 
     /// <summary>
     /// Whether RD-VBA adds the member to the library's class: the type library the description was exported from does not declare it, and RD-VBA provides it
