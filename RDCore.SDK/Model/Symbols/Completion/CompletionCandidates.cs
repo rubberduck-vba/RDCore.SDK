@@ -968,7 +968,7 @@ public static class CompletionCandidates
     /// </summary>
     /// <remarks>
     /// The first name can also be the base class of the module the lookup originates in: <c>UserControl</c> in a UserControl's code, as RD-VBA adds to
-    /// <strong>MS-VBAL §5.6.12</strong> (<see cref="RDCore.SDK.Semantics.NamespaceExpressions"/>). A class named after a <c>.</c> is one only in a type name.
+    /// <strong>MS-VBAL §5.6.12</strong> (<see cref="RDCore.SDK.Semantics.NamespaceExpressions"/>). A class named after a <c>.</c> qualifies in a type name only.
     /// </remarks>
     /// <param name="resolver">The resolver of the composed workspace.</param>
     /// <param name="origin">Where the lookup originates (<see cref="OriginAt(ScopeTree, Uri, SourcePosition, Uri)"/>).</param>
