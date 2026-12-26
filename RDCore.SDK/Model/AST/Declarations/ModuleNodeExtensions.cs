@@ -589,6 +589,22 @@ public static class ModuleNodeExtensions
     }
 
     /// <summary>
+    /// Whether the module itself declares an <c>Enum</c> (<strong>MS-VBAL §5.2.3.4</strong>) or a user-defined type
+    /// (<strong>MS-VBAL §5.2.3.3</strong>) of that name.
+    /// </summary>
+    /// <remarks>
+    /// It is for code that has a parse and no resolved symbols. A <see langword="true"/> answer means that the name, written alone as a type in the module,
+    /// is the module's own type and not a class or a type declared elsewhere. The name of a class module is not one of its declarations: ask
+    /// <see cref="GetDeclaredName"/>. A type declared only in a branch of an <c>#If</c> block that is not compiled counts too, unless that
+    /// branch was taken out of the tree.
+    /// </remarks>
+    /// <param name="module">The module.</param>
+    /// <param name="name">The name of the type, without a qualifier, compared without regard to case.</param>
+    public static bool DeclaresType(this ModuleNode module, string name)
+        => module.Children.OfType<MemberDeclarationNode>().Any(member => member.MemberKind is MemberKind.Enum or MemberKind.UserDefinedType
+            && string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// The interface names named by this module's own <c>Implements</c> directives
     /// (<strong>MS-VBAL §5.2.4.2</strong>), exactly as written: unresolved, in source order. The name is a
     /// <c>defined-type-expression</c>, so a qualified one (<c>Implements Lib.IFoo</c>) keeps its qualifier and yields <c>Lib.IFoo</c>:
