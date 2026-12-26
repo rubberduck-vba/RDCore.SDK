@@ -76,10 +76,10 @@ public sealed class RefactoringTitlesTests
             RefactoringTitles.RenameRefusal(RenameRefusalKind.UserFormControlNotWritten, "OkButton", "the reason.", culture: CultureInfo.GetCultureInfo(language)));
 
     [TestMethod]
-    [DataRow("en", "'Text1' is a control of a form whose document, Board.xaml, cannot be read as it is now: the control is not renamed. "
-        + "Correct the document, then rename the control.")]
-    [DataRow("fr", "« Text1 » est un contrôle d'un formulaire dont le document, Board.xaml, est illisible dans son état actuel : "
-        + "le contrôle n'est pas renommé. Corrigez le document, puis renommez le contrôle.")]
+    [DataRow("en", "'Text1' is a control of a form whose file Board.xaml cannot be read as it is now: the control is not renamed. "
+        + "Correct the file, then rename the control.")]
+    [DataRow("fr", "« Text1 » est un contrôle d'un formulaire dont le fichier Board.xaml est illisible dans son état actuel : "
+        + "le contrôle n'est pas renommé. Corrigez le fichier, puis renommez le contrôle.")]
     public void AControlOfADocumentThatCannotBeRead_NamesTheControl_AndTheDocument(string language, string expected)
         => Assert.AreEqual(expected,
             RefactoringTitles.RenameRefusal(RenameRefusalKind.FormDocumentNotRead, "Text1", "Board.xaml", culture: CultureInfo.GetCultureInfo(language)));
