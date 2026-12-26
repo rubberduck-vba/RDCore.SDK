@@ -171,6 +171,19 @@ public sealed class ModuleNodeExtensionsTests
         Assert.AreEqual(expected, module.GetDeclaredTypeName(parameter));
     }
 
+    [TestMethod]
+    [DataRow(MemberKind.Enum, "configuration", true, DisplayName = "an Enum, whatever the case of its name")]
+    [DataRow(MemberKind.UserDefinedType, "Configuration", true, DisplayName = "a Type")]
+    [DataRow(MemberKind.Function, "Configuration", false, DisplayName = "not a Function")]
+    [DataRow(MemberKind.Enum, "Settings", false, DisplayName = "not an Enum of another name")]
+    public void AModuleDeclaresAType_WhenItHasAnEnumOrATypeOfThatName(MemberKind kind, string name, bool expected)
+    {
+        var module = ModuleOf(new AttributeDirectiveNode(Id(), At(0), Tokens.VB_Name, "\"Settings\""),
+            new MemberDeclarationNode(Id(), At(1), [], "Configuration", kind));
+
+        Assert.AreEqual(expected, module.DeclaresType(name));
+    }
+
     // a module with one module-level attribute, or with none when the value is null; a member-qualified one of the same name is always there and never counts.
     private static ModuleNode ModuleWithAttribute(string name, string? value)
     {
