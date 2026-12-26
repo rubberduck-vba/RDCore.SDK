@@ -660,7 +660,7 @@ public sealed record class ParameterDescription
     /// </summary>
     /// <remarks>
     /// A type library cannot state it, so the file states it (<c>"isProcedureName": true</c>, written only where it is <see langword="true"/>), and a
-    /// description exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it
+    /// description exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format
     /// version 8 (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public bool IsProcedureName { get; init; }
