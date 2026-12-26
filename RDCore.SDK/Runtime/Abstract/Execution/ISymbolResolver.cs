@@ -24,6 +24,12 @@ public interface ISymbolResolver
     /// candidates in the type binding context (<see cref="ResolveType"/>). A class module is a name here
     /// only through its predeclared instance (<strong>§5.2.4.1.2</strong>): a variable named after the class.
     /// </summary>
+    /// <remarks>
+    /// RD-VBA adds one class module, as Visual Basic 6.0 has it: from a module built on a library's class (<see cref="VBClassModuleSymbol.BaseClass"/>), the
+    /// name of that class can bind to the class itself, where nothing nearer has the name. It is a qualifier, <c>UserControl.BackColor</c>, and not a value.
+    /// A resolver returns no other class module here: the readers of the answer take a class for a qualifier
+    /// (<see cref="RDCore.SDK.Semantics.NamespaceExpressions"/>).
+    /// </remarks>
     /// <param name="name">The name of the <see cref="Symbol"/> to resolve.</param>
     /// <param name="scope">A memory-scope hint; the compile-time resolver does not consult it.</param>
     /// <param name="handle">The <see cref="Uri"/> of the symbol the lookup originates from.</param>
@@ -190,10 +196,11 @@ public interface ISymbolResolver
     /// </para>
     /// <para>
     /// 👉 A class module is not an owner here: its members are reached through an instance of it, which is a member
-    /// access on a value and not on a namespace.
+    /// access on a value and not on a namespace. The base class that <see cref="ResolveValue"/> binds is the exception: a resolver that binds its name
+    /// resolves its members here, all but its events.
     /// </para>
     /// </remarks>
-    /// <param name="owner">The project or procedural module the member belongs to.</param>
+    /// <param name="owner">The project, the procedural module or the base class the member belongs to.</param>
     /// <param name="name">The name of the member to resolve.</param>
     /// <param name="handle">The <see cref="Uri"/> of the symbol the lookup originates from, which decides what is accessible.</param>
     /// <returns>

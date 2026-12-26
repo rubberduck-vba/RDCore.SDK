@@ -40,18 +40,23 @@ public sealed class NamespaceExpressionsTests
     private static readonly VBStandardModuleSymbol OtherModule = new(LibraryRoot, StaticSymbol.GlobalUri, "Module");
     private static readonly VBStandardModuleSymbol Strings = new(LibraryRoot, StaticSymbol.GlobalUri, "Strings");
     private static readonly VBClassModuleSymbol LibraryClass = new(LibraryRoot, LibraryRoot, "Collection");
+    private static readonly VBClassModuleSymbol BaseClass = new(LibraryRoot, LibraryRoot, "UserControl");
+    private static readonly VBPredeclaredInstanceSymbol DefaultInstance = new(new VBClassModuleSymbol(Root, Root, "Widget"));
     private static readonly SourceRange Range = new(0, 0, 0, 1);
     private static readonly VBLocalVariableSymbol Variable = new(Root, Scope, "counter", ScopeKind.Local, Range, Range);
     private static readonly VBLocalVariableSymbol Count = new(LibraryRoot, Scope, "Count", ScopeKind.Local, Range, Range);
 
     // the enclosing project, a referenced project of it with a module, a module that declares a member, and a class of a library; Counter is a local
-    // variable.
+    // variable. UserControl is a library's class that a value name binds to: the base class of the module. Widget is the default instance of a class.
     private static ISymbolResolver Resolver()
     {
         var resolver = Substitute.For<ISymbolResolver>();
         resolver.ResolveValue("Enclosing", ScopeKind.Local, Scope).Returns(SymbolResolutionResult.Resolved(Enclosing));
         resolver.ResolveValue("Strings", ScopeKind.Local, Scope).Returns(SymbolResolutionResult.Resolved(Strings));
         resolver.ResolveValue("Counter", ScopeKind.Local, Scope).Returns(SymbolResolutionResult.Resolved(Variable));
+        resolver.ResolveValue("UserControl", ScopeKind.Local, Scope).Returns(SymbolResolutionResult.Resolved(BaseClass));
+        resolver.ResolveValue("Widget", ScopeKind.Local, Scope).Returns(SymbolResolutionResult.Resolved(DefaultInstance));
+        resolver.ResolveMember(BaseClass, "Count", Scope).Returns(SymbolResolutionResult.Resolved(Count));
         resolver.ResolveMember(Enclosing, "OtherProject", Scope).Returns(SymbolResolutionResult.Resolved(Other));
         resolver.ResolveMember(Enclosing, "Strings", Scope).Returns(SymbolResolutionResult.Resolved(Strings));
         resolver.ResolveMember(Enclosing, "Collection", Scope).Returns(SymbolResolutionResult.Resolved(LibraryClass));
@@ -131,6 +136,33 @@ public sealed class NamespaceExpressionsTests
     public void AClassOfALibrary_IsNoNamespace_InBothForms()
     {
         var (whole, byLevel) = Ask(Chain("Enclosing", "Collection"));
+
+        Assert.IsNull(whole);
+        Assert.IsNull(byLevel);
+    }
+
+    [TestMethod]
+    public void TheBaseClassAValueNameBindsTo_IsTheClass_InBothForms()
+    {
+        var (whole, byLevel) = Ask(Chain("UserControl"));
+
+        Assert.AreSame(BaseClass, whole);
+        Assert.AreSame(BaseClass, byLevel);
+    }
+
+    [TestMethod]
+    public void AMemberOfTheBaseClass_IsNoNamespace_InBothForms()
+    {
+        var (whole, byLevel) = Ask(Chain("UserControl", "Count"));
+
+        Assert.IsNull(whole);
+        Assert.IsNull(byLevel);
+    }
+
+    [TestMethod]
+    public void TheDefaultInstanceOfAClass_IsNoNamespace_InBothForms()
+    {
+        var (whole, byLevel) = Ask(Chain("Widget"));
 
         Assert.IsNull(whole);
         Assert.IsNull(byLevel);
