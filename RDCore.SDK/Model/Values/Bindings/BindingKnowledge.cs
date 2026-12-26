@@ -22,7 +22,12 @@ public static class BindingKnowledge
     /// </remarks>
     public static void Store(this IBindingHandle handle, IRuntimeSymbolResolver resolver, IRuntimeValue value, bool isKnown)
     {
-        if (handle is IKnowledgeBinding knowledge)
+        // an element of a param array is an IKnowledgeBinding whatever the variable it refers to is: only that variable says whether the resolver is needed.
+        if (handle is VariantReferenceBindingHandle reference)
+        {
+            reference.Store(resolver, value, isKnown);
+        }
+        else if (handle is IKnowledgeBinding knowledge)
         {
             knowledge.Store(value, isKnown);
         }

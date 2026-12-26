@@ -63,6 +63,9 @@ public sealed record class VariantReferenceBindingHandle(IBindingHandle Variable
         throw new NotSupportedException($"The variable an element of a param array refers to cannot be written without a resolver ({DeclaredType.Name}).");
     }
 
+    // BindingKnowledge.Store's write of an element: the variable is written as it is itself written by that method.
+    internal void Store(IRuntimeSymbolResolver resolver, IRuntimeValue value, bool isKnown) => Variable.Store(resolver, ValueOfTheVariable(value), isKnown);
+
     /// <inheritdoc/>
     public void Forget()
     {
