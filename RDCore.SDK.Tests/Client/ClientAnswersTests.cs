@@ -4,6 +4,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Window;
 using OmniSharp.Extensions.LanguageServer.Server;
 using RDCore.SDK.Client;
+using RDCore.SDK.Server;
 using System.IO.Pipelines;
 using OmniSharpLanguageServer = OmniSharp.Extensions.LanguageServer.Server.LanguageServer;
 
@@ -33,8 +34,10 @@ public sealed class ClientAnswersTests
         var told = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var toServer = new Pipe();
         var toClient = new Pipe();
+        // as RDCoreServerApp starts its server: the answer is read once the server listens for answers.
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var serving = OmniSharpLanguageServer.From(server => server
-            .WithInput(toServer.Reader).WithOutput(toClient.Writer)
+            .WithInput(new ServerInput(toServer.Reader, opened.Task)).WithOutput(toClient.Writer)
             .OnInitialize(async (languageServer, _, token) =>
             {
                 try
@@ -47,6 +50,7 @@ public sealed class ClientAnswersTests
                     told.TrySetResult(exception);
                 }
             }), cap.Token);
+        opened.SetResult();
         var connecting = LanguageClient.From(client =>
         {
             client.WithInput(toClient.Reader).WithOutput(toServer.Writer).WithErrorAnswersDuringInitialize();

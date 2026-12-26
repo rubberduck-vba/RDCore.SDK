@@ -94,8 +94,12 @@ public sealed class ChildConnectionInitializeCapTests
         var userAnswers = new TaskCompletionSource<MessageActionItem>(TaskCreationOptions.RunContinuationsAsynchronously);
         var child = new SpeakingChild
         {
-            InitializeAs = (server, _, token) =>
-                server.Window.ShowMessageRequest(new ShowMessageRequestParams { Type = MessageType.Info, Message = "?" }, token),
+            // it asks once its silence is timed: a silence that starts while the client answers makes its timer for no time at all.
+            InitializeAs = async (server, _, token) =>
+            {
+                await clock.TimerMadeForAsync(Cap, 1);
+                await server.Window.ShowMessageRequest(new ShowMessageRequestParams { Type = MessageType.Info, Message = "?" }, token);
+            },
         };
         using var connection = child.Connection(clock);
         var states = Record(connection);
@@ -320,8 +324,10 @@ public sealed class ChildConnectionInitializeCapTests
         private async Task ServeAsync(NamedPipeServerStream pipe, int incarnation)
         {
             await pipe.WaitForConnectionAsync();
-            var made = await OmniSharpLanguageServer.From(server => server
-                .WithInput(PipeReader.Create(pipe))
+            // as RDCoreServerApp starts its server: the answer to what it asks as it handles initialize is read once it listens for answers.
+            var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var serving = OmniSharpLanguageServer.From(server => server
+                .WithInput(new ServerInput(PipeReader.Create(pipe), opened.Task))
                 .WithOutput(new ConnectionOutput(PipeWriter.Create(pipe)))
                 .OnInitialize((languageServer, _, token) =>
                 {
@@ -330,6 +336,8 @@ public sealed class ChildConnectionInitializeCapTests
                 })
                 .OnJsonRequest(RDCorePlatformProtocol.PlatformInitialize, (JToken _, CancellationToken _) =>
                     Task.FromResult<JToken>(JObject.FromObject(new { component = (int)CoreServerComponent.ParsingServer, provided = Array.Empty<string>() }))));
+            opened.SetResult();
+            var made = await serving;
 
             bool down;
             lock (_gate)

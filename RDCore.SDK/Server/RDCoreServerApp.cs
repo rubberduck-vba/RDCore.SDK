@@ -175,10 +175,15 @@ public abstract class RDCoreServerApp(
             LogIfEnabled(LogLevel.Information, TraceMessages.LanguageServerConnected);
 
             var serverOptions = new LanguageServerOptions();
-            ConfigureServer(serverOptions);
+            var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            ConfigureServer(serverOptions, opened.Task);
             var server = OmniSharpLanguageServer.Create(serverOptions, externalServiceProvider);
             RequestInvokerReplacement.Replace(server, serverOptions.DefaultScheduler, logger);
-            await server.Initialize(token);
+
+            // the connection is open once Initialize returns its task, which waits for the client: what the client sent is read from here on.
+            var initializing = server.Initialize(token);
+            opened.SetResult();
+            await initializing;
             Server = server;
             StartupTimeline.Mark("server: language server running");
         }
@@ -320,14 +325,14 @@ public abstract class RDCoreServerApp(
         GC.SuppressFinalize(this);
     }
 
-    private void ConfigureServer(LanguageServerOptions serverOptions)
+    private void ConfigureServer(LanguageServerOptions serverOptions, Task opened)
     {
         StartupTimeline.Mark("server: configuring language server");
         serverOptions
             // OmniSharp completes both as it handles exit, under the loops that read and write them: the input then ends, and a message still being
             // written is no longer cancelled through the writer that was completed. Neither disposes the pipe, which this app does as it is disposed.
             // The strings of what is read are the client's own, and the receiver that comes with that input is this server's (RDCoreLifecycleReceiver).
-            .WithInputAsWritten(_incomingChanges.Tap(_namedPipe))
+            .WithInputAsWritten(_incomingChanges.Tap(_namedPipe), opened)
             .WithOutput(ConnectionOutput.Over(_namedPipe))
             // basic server app information:
             .WithServerInfo(GetServerInfo())

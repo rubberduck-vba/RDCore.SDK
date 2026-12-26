@@ -270,12 +270,13 @@ internal static class MessagesAsWrittenOptions
     /// </remarks>
     /// <param name="options">The server's options.</param>
     /// <param name="input">The stream the client's messages arrive on.</param>
+    /// <param name="opened">Completes once the server's connection is open (<see cref="ServerInput(PipeReader, Task?)"/>).</param>
     /// <returns>The same options.</returns>
-    public static LanguageServerOptions WithInputAsWritten(this LanguageServerOptions options, Stream input)
+    public static LanguageServerOptions WithInputAsWritten(this LanguageServerOptions options, Stream input, Task? opened = null)
     {
         var messages = new MessagesAsWritten();
         options.Services.AddSingleton(messages);
-        return options.WithLifecycleReceiver().WithInput(new ServerInput(PipeReader.Create(messages.Read(input))));
+        return options.WithLifecycleReceiver().WithInput(new ServerInput(PipeReader.Create(messages.Read(input)), opened));
     }
 
     /// <summary>
