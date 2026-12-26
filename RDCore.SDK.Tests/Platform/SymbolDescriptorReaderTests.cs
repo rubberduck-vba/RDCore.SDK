@@ -63,6 +63,17 @@ public sealed class SymbolDescriptorReaderTests
             symbols.Where(symbol => symbol.GetProperty(SymbolProperties.LibraryAddition)).Select(symbol => symbol.Name).ToArray());
     }
 
+    [TestMethod]
+    public void AMemberThatGivesControlsByName_IsMarkedSo_AndNoOther()
+    {
+        var symbols = Read(
+            new SymbolDescriptor { Name = "Controls", Kind = SymbolDescriptorKind.PropertyGet, GivesControlsByName = true },
+            new SymbolDescriptor { Name = "Count", Kind = SymbolDescriptorKind.PropertyGet });
+
+        CollectionAssert.AreEqual(new[] { "Controls" },
+            symbols.Where(symbol => symbol.GetProperty(SymbolProperties.GivesControlsByName)).Select(symbol => symbol.Name).ToArray());
+    }
+
     // the name a type read from a descriptor travels with is the one the descriptor states, which each host binds for its own bitness (MS-VBAL §2.2).
     [TestMethod]
     [DataRow(true)]

@@ -108,7 +108,9 @@ public static class SymbolDescriptorReader
                 // what a descriptor declares is written in its document, the members of a member with it.
                 var symbol = read.InDocument(descriptor.DocumentUri);
                 yield return isPrimary
-                    ? WithLibraryAddition(WithExternalTarget(WithUserMemId(WithDefinitions(symbol, descriptor), descriptor), descriptor), descriptor)
+                    ? WithGivesControlsByName(
+                        WithLibraryAddition(WithExternalTarget(WithUserMemId(WithDefinitions(symbol, descriptor), descriptor), descriptor), descriptor),
+                        descriptor)
                     : symbol;
                 isPrimary = false;
             }
@@ -126,6 +128,10 @@ public static class SymbolDescriptorReader
     // a member RD-VBA adds to the class of a form's designer: alone, its name is the project's own when the project declares it.
     private static Symbol WithLibraryAddition(Symbol symbol, SymbolDescriptor descriptor)
         => descriptor.IsLibraryAddition ? symbol.With(SymbolProperties.LibraryAddition, true) : symbol;
+
+    // a member of a form's class that gives the form's controls by name: a name given to it is a control's.
+    private static Symbol WithGivesControlsByName(Symbol symbol, SymbolDescriptor descriptor)
+        => descriptor.GivesControlsByName ? symbol.With(SymbolProperties.GivesControlsByName, true) : symbol;
 
     // a member declared in more than one conditional-compilation branch arrives as one descriptor
     // carrying every site; rebuild them onto the reconstructed symbol. Range/SelectionRange stay the

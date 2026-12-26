@@ -159,6 +159,16 @@ public record class SymbolDescriptor
     public bool IsLibraryAddition { get; init; }
 
     /// <summary>
+    /// Whether a member of a form's class gives a collection that finds the form's controls by their names (<see cref="SymbolProperties.GivesControlsByName"/>),
+    /// as <c>Controls</c> does.
+    /// </summary>
+    /// <remarks>
+    /// The host analyzes the code against its own symbols, so it needs the mark: the key of <c>f!Text1</c> names a control only when the default member of
+    /// <c>f</c>'s class gives its controls by name.
+    /// </remarks>
+    public bool GivesControlsByName { get; init; }
+
+    /// <summary>
     /// The member's <c>VB_UserMemId</c>, or a variable's <c>VB_VarUserMemId</c> (<strong>MS-VBAL §5.2.1</strong>), when its module says one: <c>0</c> marks the default
     /// member of a class, <c>-4</c> its enumeration member (<c>_NewEnum</c>). <see langword="null"/> for a member with none.
     /// </summary>
