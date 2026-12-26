@@ -46,6 +46,9 @@
   <data name="Rename_FileChangeNotUndoable" xml:space="preserve">
     <value>Renommer « {0} » remplace le fichier .frx de son formulaire, et cet éditeur ne peut annuler un changement de fichier si le renommage échoue : le contrôle n'est pas renommé.</value>
   </data>
+  <data name="Rename_FormDocumentNotRead" xml:space="preserve">
+    <value>« {0} » est un contrôle d'un formulaire dont le document, {1}, est illisible dans son état actuel : le contrôle n'est pas renommé. Corrigez le document, puis renommez le contrôle.</value>
+  </data>
   <data name="Rename_SplitBlock" xml:space="preserve">
     <value>« {0} » n'est pas modifié : un bloc d'un module qu'il lit ou modifie est scindé par une branche #If, que l'éditeur ne lit pas encore comme le fait le programme.</value>
   </data>

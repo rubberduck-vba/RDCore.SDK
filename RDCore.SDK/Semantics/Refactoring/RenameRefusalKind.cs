@@ -112,4 +112,10 @@ public enum RenameRefusalKind
     /// the editor reads every branch as one text, so the names the refactoring finds in that module could be the wrong ones.
     /// </summary>
     SplitBlock,
+
+    /// <summary>
+    /// The name is a control's of a form whose document cannot be read as it is now, so where the document names the control cannot be found. The
+    /// document's file name is the refusal's other name, as <c>Board.xaml</c>.
+    /// </summary>
+    FormDocumentNotRead,
 }

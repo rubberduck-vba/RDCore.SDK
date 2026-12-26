@@ -166,8 +166,8 @@ public static class RefactoringTitles
     /// <see cref="RenameRefusalKind.Conflict"/>, <see cref="RenameRefusalKind.ModuleNameTooLong"/>).</param>
     /// <param name="other">What else the refusal names: the interface of a <see cref="RenameRefusalKind.InterfaceMember"/>, what the new name already means for
     /// a <see cref="RenameRefusalKind.Conflict"/>, the most characters a module's name has for a <see cref="RenameRefusalKind.ModuleNameTooLong"/>, the
-    /// property that holds the name for a <see cref="RenameRefusalKind.ControlNamedByProperty"/> (<c>UpDown1.BuddyControl</c>). Unused by the other
-    /// kinds.</param>
+    /// property that holds the name for a <see cref="RenameRefusalKind.ControlNamedByProperty"/> (<c>UpDown1.BuddyControl</c>), the document's file name
+    /// for a <see cref="RenameRefusalKind.FormDocumentNotRead"/> (<c>Board.xaml</c>). Unused by the other kinds.</param>
     /// <param name="where">Where the refusal is, as the client names a position: the conflict of a <see cref="RenameRefusalKind.Conflict"/>, the name of an
     /// <see cref="RenameRefusalKind.Unresolved"/>. Unused by the other kinds.</param>
     /// <param name="culture">The language of the reader; the current UI culture by default.</param>
