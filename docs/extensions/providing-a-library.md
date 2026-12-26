@@ -161,6 +161,8 @@ See [ProvidesLibraryAttribute&lt;TFactory&gt;](xref:RDCore.SDK.Extensibility.Lib
 
 The platform offers a library only when its `SdkVersion` is compatible with the `RDCore.SDK` the platform runs ([PlatformVersion](xref:RDCore.SDK.Platform.PlatformVersion), `IsCompatibleWith`). Before 1.0, the major and minor versions must match: a provider built against 0.2.8 runs on 0.2.x, and not on 0.3.0. When the entry has no `SdkVersion`, the extension's own `SdkVersion` decides.
 
+The 0.6 platforms are an exception to that rule for patch versions: build the provider against the platform's own `RDCore.SDK` patch or an older one of 0.6, because the library of a provider built against a newer patch does not work there.
+
 A library that is not compatible is refused with a warning that names both versions, and neither its symbols nor its calls are offered.
 
 ## The load context
