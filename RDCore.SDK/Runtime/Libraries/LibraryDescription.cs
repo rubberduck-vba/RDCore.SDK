@@ -75,14 +75,14 @@ public sealed record class LibraryDescription
     /// <summary>
     /// This description, with what <paramref name="replaced"/> states that a type library cannot: each member of a class or a module that is design-time only
     /// there (<see cref="MemberDescription.IsDesignTimeOnly"/>) or gives controls by name (<see cref="MemberDescription.GivesControlsByName"/>), the members
-    /// each hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>)
-    /// and each parameter that is given the name of a procedure (<see cref="ParameterDescription.IsProcedureName"/>) or is meant to be given a constant
-    /// (<see cref="ParameterDescription.IsConstant"/>), taken from the member of <paramref name="replaced"/> of the same class or module, name and kind (and
-    /// the same name, for a parameter), ignoring case; the name an object of a
-    /// class reports (<see cref="ClassDescription.TypeName"/>) and the classes it is as well (<see cref="ClassDescription.Implements"/>), taken from the class
-    /// of the same name; and what RD-VBA adds to the library (<see cref="MemberDescription.IsAddition"/>): a class, an enumeration, an enumeration member, a
-    /// class or module member, an event or a constant that <paramref name="replaced"/> states is added and this description does not declare, and, of a module
-    /// it does not declare, a module of the name with the members and constants that are added.
+    /// each hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>) and each parameter that is given the name of a procedure
+    /// (<see cref="ParameterDescription.IsProcedureName"/>), that is meant to be given a constant (<see cref="ParameterDescription.IsConstant"/>) or whose
+    /// text names something of the program (<see cref="ParameterDescription.TextName"/>), taken from the member of <paramref name="replaced"/> of the same class or
+    /// module, name and kind (and the same name, for a parameter), ignoring case; the name an object of a class reports
+    /// (<see cref="ClassDescription.TypeName"/>) and the classes it is as well (<see cref="ClassDescription.Implements"/>), taken from the class of the same
+    /// name; and what RD-VBA adds to the library (<see cref="MemberDescription.IsAddition"/>): a class, an enumeration, an enumeration member, a class or
+    /// module member, an event or a constant that <paramref name="replaced"/> states is added and this description does not declare, and, of a module it does
+    /// not declare, a module of the name with the members and constants that are added.
     /// </summary>
     /// <remarks>
     /// Call it on a description exported from a type library that replaces the file of an earlier export. The type library declares a property that is
@@ -116,7 +116,8 @@ public sealed record class LibraryDescription
                 {
                     stated.TryAdd(key, $"{owner}.{member.Name}");
                 }
-                foreach (var parameter in member.Parameters.Where(parameter => parameter.IsProcedureName || parameter.IsConstant))
+                foreach (var parameter in member.Parameters.Where(parameter =>
+                    parameter.IsProcedureName || parameter.IsConstant || parameter.TextName is not null))
                 {
                     var parameterKey = $"{key}({parameter.Name})";
                     earlierParameters.TryAdd(parameterKey, parameter);
@@ -159,6 +160,7 @@ public sealed record class LibraryDescription
                                 {
                                     IsProcedureName = parameter.IsProcedureName || wasParameter.IsProcedureName,
                                     IsConstant = parameter.IsConstant || wasParameter.IsConstant,
+                                    TextName = wasParameter.TextName ?? parameter.TextName,
                                 }
                                 : parameter),
                     ],
@@ -624,6 +626,55 @@ public sealed record class MemberDescription
 }
 
 /// <summary>
+/// What a text given to a parameter of a library's member can name, of the program that calls it.
+/// </summary>
+public enum TextNameKind
+{
+    /// <summary>
+    /// Nothing: the text is only text.
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// A class module, by its name: <c>"SystemClock"</c>. Before a dot, the name of its project: <c>"Shop.IPrices"</c>.
+    /// </summary>
+    Class,
+
+    /// <summary>
+    /// A public <c>Function</c> of a standard module, as exactly its module and its name: <c>"Factories.Clock"</c>.
+    /// </summary>
+    Function,
+
+    /// <summary>
+    /// Either: a text with a dot is a <see cref="Function"/>, and one without is a <see cref="Class"/>.
+    /// </summary>
+    ClassOrFunction,
+}
+
+/// <summary>
+/// What the text given to a parameter names, and what it is for.
+/// </summary>
+/// <remarks>
+/// For a parameter whose text is exactly one name of the calling program, which the library looks up as written. An editor treats it as a use of what it
+/// names: a rename edits it without a question. A parameter by which a host may find a procedure in other ways states
+/// <see cref="ParameterDescription.IsProcedureName"/> instead. Where a parameter states both, this one is read.
+/// </remarks>
+public sealed record class ParameterTextName
+{
+    /// <summary>
+    /// What the text can name.
+    /// </summary>
+    public TextNameKind Names { get; init; }
+
+    /// <summary>
+    /// The parameter of the same member whose text names the type this one provides: <c>"Name"</c> for a factory. The class named here, or the type the
+    /// function named here returns, is that class or implements it. <see langword="null"/> when it provides none. Where it names no parameter of the
+    /// member, whether the type fits is not known, and nothing is said of it.
+    /// </summary>
+    public string? GivesTypeOf { get; init; }
+}
+
+/// <summary>
 /// A parameter of a member or of an event.
 /// </summary>
 public sealed record class ParameterDescription
@@ -677,6 +728,16 @@ public sealed record class ParameterDescription
     /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public bool IsConstant { get; init; }
+
+    /// <summary>
+    /// What the text given to the parameter names, of the calling program; <see langword="null"/> when it is only text.
+    /// </summary>
+    /// <remarks>
+    /// A type library cannot state it, so the file states it (<c>"textName": { "names": "classOrFunction", "givesTypeOf": "Name" }</c>), and a description
+    /// exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format version 11
+    /// (<see cref="LibraryJson.CurrentFormatVersion"/>). It is ignored on a <c>ParamArray</c>.
+    /// </remarks>
+    public ParameterTextName? TextName { get; init; }
 }
 
 /// <summary>

@@ -259,6 +259,15 @@ public static class SymbolProperties
     /// declares.
     /// </remarks>
     public static readonly SymbolProperty<bool> ConstantOnly = new(nameof(ConstantOnly));
+
+    /// <summary>
+    /// What the text given to a library's parameter names (<see cref="RDCore.SDK.Runtime.Libraries.ParameterDescription.TextName"/>). Unset for any other
+    /// parameter.
+    /// </summary>
+    /// <remarks>
+    /// Set by the library's reader.
+    /// </remarks>
+    public static readonly SymbolProperty<RDCore.SDK.Runtime.Libraries.ParameterTextName> TextName = new(nameof(TextName));
     /// <summary>
     /// The value of a member of an enumeration that something other than the workspace's source declares: the library that stated it, or the standard library.
     /// </summary>

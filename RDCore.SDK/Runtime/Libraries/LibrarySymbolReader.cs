@@ -565,6 +565,12 @@ public sealed class LibrarySymbolReader(Uri workspaceRoot, bool is64Bit)
                 parameter = (VBParameterSymbol)parameter.With(SymbolProperties.ConstantOnly, true);
             }
 
+            // a parameter whose text names something of the program: an editor reads the text as a use of it.
+            if (description.TextName is { } textName)
+            {
+                parameter = (VBParameterSymbol)parameter.With(SymbolProperties.TextName, textName);
+            }
+
             builder.Add(parameter);
         }
 

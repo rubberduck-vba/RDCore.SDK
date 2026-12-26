@@ -39,6 +39,8 @@ The description is a JSON file in the format of the platform's own `Symbols` fol
 }
 ```
 
+A parameter whose text names a class or a function of the calling program states it with `textName`, from format version 11 ([ParameterTextName](xref:RDCore.SDK.Runtime.Libraries.ParameterTextName)): `"textName": { "names": "classOrFunction", "givesTypeOf": "Name" }`.
+
 The file ships in the extension's folder, at `Symbols/<Name>.json` unless the attribute names another path:
 
 ```xml
@@ -111,6 +113,7 @@ The factory receives an [IExtensionRuntime](xref:RDCore.SDK.Extensibility.Librar
 | `Compare.Is(left, right)` | `left Is right` ([**MS-VBAL §5.6.9.7**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/4730e541-8747-4259-ae76-128c7024b3b8)). | 424 Object required, for an operand that is not an object |
 | `LetCoerce(value, type)` | Coerces a value to a declared type, as an assignment does ([**MS-VBAL §5.5.1.2**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/3e5fb49f-eb20-4562-a6bd-4a26dc5fa733)). | 6 Overflow, 13 Type mismatch |
 | `Report(kind, message, callSite)` | Reports an outcome to the runner of the run session, in the answer of the run (`HostRunSessionExecuteResult.Reports`). A report made outside a run session is dropped. | None |
+| `TryGetProcedure(value, out procedure)` | The procedure that a value made by `AddressOf` stands for. `False` for any other value, and where the host does not say. | None |
 | `Error(number, location, verbose)` | The run-time error `number`, with RD-VBA's description of it. | The error itself |
 | `Error(number, description, source, location, verbose)` | An error of the library's own: `Err.Description` and `Err.Source` are the ones given, or RD-VBA's description and the project's name where they are `null`. | The error itself |
 | `Json.ToJson(value, typedLeaves, site, out json)` | The JSON value of an RD-VBA value, as `JsonValue.Serialize` reads it. With `typedLeaves`, a leaf is a .NET value of the value's type (a `Date` as a `DateTime`). | 13 Type mismatch, or the error a member it reads raised |
