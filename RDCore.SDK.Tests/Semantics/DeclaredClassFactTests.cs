@@ -8,6 +8,7 @@ using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Semantics;
+using System.Text.Json.Nodes;
 
 namespace RDCore.Tests.Semantics;
 
@@ -263,6 +264,36 @@ public sealed class DeclaredClassFactTests
         Assert.AreEqual(PersonModule.Uri.AbsoluteUri, lead.TypeClass?.AbsoluteUri);
         Assert.AreEqual("Scripting", MemberOf(read.Value[0], "Lookup").TypeLibrary);
         Assert.AreEqual(ExpressionClassification.Function, MemberOf(read.Value[1], "Score").Classification);
+    }
+
+    private static DeclarationFactDto FactOfAParameter(string? library)
+    {
+        var module = new UriBuilder(Root) { Fragment = "Program" }.Uri;
+        var declaration = new DeclarationFact(new SemanticId(new UriBuilder(Root) { Fragment = "Program.Post.body" }.Uri), "body", DeclarationKind.Parameter,
+            AccessModifier.Implicit, false, new SourceLocation(module, SourceRange.Empty), null)
+        {
+            TypeLibrary = library,
+        };
+        return ModuleSemanticsDto.From(new ModuleSemanticModel(module, [], []) { Declarations = [declaration] }).Declarations.Single();
+    }
+
+    [TestMethod]
+    [DataRow("Common", DisplayName = "a class of another project")]
+    [DataRow(null, DisplayName = "none stated")]
+    public void TheTypeLibraryOfADeclaration_IsReadBackAsItWasWritten(string? library)
+        => Assert.AreEqual(library,
+            PlatformJson.Deserialize<DeclarationFactDto>(PlatformJson.Serialize(FactOfAParameter(library))).TypeLibrary);
+
+    [TestMethod]
+    public void ADeclarationFromAHostWithoutTypeLibrary_IsReadWithNone()
+    {
+        var written = FactOfAParameter(null) with { TypeLibrary = "Common" };
+        var json = JsonNode.Parse(PlatformJson.Serialize(written))!.AsObject();
+        Assert.IsTrue(json.Remove(json.Single(property => property.Key.Equals("TypeLibrary", StringComparison.OrdinalIgnoreCase)).Key));
+
+        var read = PlatformJson.Deserialize<DeclarationFactDto>(json.ToJsonString());
+
+        Assert.AreEqual(("body", (string?)null), (read.Name, read.TypeLibrary));
     }
 
     [TestMethod]

@@ -351,6 +351,18 @@ public sealed record class DeclarationFact(
     public string? DeclaredType { get; init; }
 
     /// <summary>
+    /// The name of the library, or of the referenced project, that declares the class it is declared as, or for an array the class of its elements
+    /// (<see cref="DeclaredTypeKinds.LibraryOf"/>); for a function or a property, the class of what it returns. <see langword="null"/> for a class of the
+    /// project itself, for a type that is not a class, for one that did not resolve, and when the host does not say.
+    /// </summary>
+    /// <remarks>
+    /// A parameter, a <c>Function</c> or a <c>Property Get</c> whose class is of the project itself states it in <see cref="DeclaredClasses"/>. One whose
+    /// <see cref="TypeKind"/> is <see cref="DeclaredTypeKind.Class"/> with neither has a class whose owner is not known: the host is older than this
+    /// member.
+    /// </remarks>
+    public string? TypeLibrary { get; init; }
+
+    /// <summary>
     /// Whether the type it is declared as, or for an array its elements' type, is <c>LongPtr</c> (<see cref="DeclaredTypeKinds.IsLongPtr"/>):
     /// for a function or a property, the type it returns. <see langword="null"/> when not known, which is never "no".
     /// </summary>

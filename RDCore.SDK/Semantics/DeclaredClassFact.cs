@@ -124,9 +124,7 @@ public sealed record class DeclaredClassFact(Uri Class, string Name, ImmutableAr
             yield return (new ClassMemberFact(first.Name, classification, accessors, parameters, typeKind, isArray, typeKind is null ? null : element!.Name)
             {
                 TypeClass = WorkspaceClassOf(type, classModuleOf)?.Uri,
-                TypeLibrary = element is VBClassType { Symbol: var typeModule } && typeModule.GetProperty(SymbolProperties.Library) is { Length: > 0 } library
-                    ? library
-                    : null,
+                TypeLibrary = DeclaredTypeKinds.LibraryOf(type),
                 IsLongPtr = DeclaredTypeKinds.IsLongPtr(type),
             }, type);
         }

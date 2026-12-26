@@ -94,6 +94,29 @@ public sealed class DeclaredTypeKindsTests
     public void TheNameOfADeclaredType_IsThatOfItsElementsForAnArray(VBType? type, string? name)
         => Assert.AreEqual(name, DeclaredTypeKinds.NameOf(type));
 
+    private static VBClassType ClassOf(string library, string name, bool ofSourceProject = false)
+        => new((VBClassModuleSymbol)new VBClassModuleSymbol(Root, Root, name)
+            .With(SymbolProperties.Library, library)
+            .With(SymbolProperties.OfSourceProject, ofSourceProject), []);
+
+    public static IEnumerable<object?[]> Libraries() =>
+    [
+        [ClassOf("Scripting", "Dictionary"), "Scripting"],
+        [ClassOf("Common", "Configuration", ofSourceProject: true), "Common"],
+        [new VBResizableArrayType(ClassOf("Common", "Configuration", ofSourceProject: true)), "Common"],
+        [Widget(), null],
+        [Colour(), null],
+        [Point(), null],
+        [VBLongType.TypeInfo, null],
+        [VBUnknownType.TypeInfo, null],
+        [null, null],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(Libraries))]
+    public void TheLibraryOfADeclaredType_IsThatOfItsClass(VBType? type, string? library)
+        => Assert.AreEqual(library, DeclaredTypeKinds.LibraryOf(type));
+
     [TestMethod]
     [DataRow("Long", false, "Long", DisplayName = "a Long")]
     [DataRow("Widget", true, "Widget()", DisplayName = "an array of a class")]

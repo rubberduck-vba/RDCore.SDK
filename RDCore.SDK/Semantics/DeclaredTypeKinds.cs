@@ -1,3 +1,4 @@
+using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
@@ -65,6 +66,20 @@ public static class DeclaredTypeKinds
     /// <param name="type">The declared type of a declaration or of an expression.</param>
     /// <returns>The name of the type, or of its elements' type for an array; <see langword="null"/> for no type.</returns>
     public static string? NameOf(VBType? type) => (type is VBArrayType array ? array.ItemType : type)?.Name;
+
+    /// <summary>
+    /// The library that declares the class a declared type names, or its elements' type for an array: <c>Scripting</c> for a <c>Dictionary</c>. For a
+    /// class of a referenced project, the name of that project.
+    /// </summary>
+    /// <param name="type">The declared type of a declaration or of an expression.</param>
+    /// <returns>
+    /// The name of the library or of the referenced project; <see langword="null"/> for a class of the project itself, for a type that is not a class, for
+    /// one that did not resolve, and for no type.
+    /// </returns>
+    public static string? LibraryOf(VBType? type)
+        => type is VBArrayType array ? LibraryOf(array.ItemType)
+            : type is VBClassType { Symbol: var classModule } && classModule.GetProperty(SymbolProperties.Library) is { Length: > 0 } library ? library
+            : null;
 
     /// <summary>
     /// A declared type that travels as a name and whether it is an array, written as the <c>As</c> clause of a function's result writes it: <c>Long()</c>
