@@ -537,6 +537,12 @@ public record class ProcedureSemanticsDto(
 /// Whether its declared type, or its elements' type for an array, is <c>LongPtr</c> (<see cref="DeclarationFact.IsLongPtr"/>,
 /// <see cref="DeclaredTypeKinds.IsLongPtr"/>); <see langword="null"/> when not known, which is never "no".
 /// </param>
+/// <param name="TypeLibrary">
+/// The name of the library, or of the referenced project, that declares the class of its declared type, or of its elements' type for an array
+/// (<see cref="DeclarationFact.TypeLibrary"/>); <see langword="null"/> for a class of the project itself, for a type that is not a class, for one that did
+/// not resolve, and when the host does not say. A parameter, a function or a property of a class type with neither this nor
+/// <paramref name="DeclaredClasses"/> has a class whose owner is not known, as from a host older than this member.
+/// </param>
 public record class DeclarationFactDto(
     Uri Symbol, string Name, DeclarationKind Kind, AccessModifier Access, bool IsImplicit, SourceLocation Location, DeclarationReferences? References,
     DeclarationRole Role = DeclarationRole.None, LocalDeclarationKind? DeclaredBy = null, HiddenDeclaration? Hides = null,
@@ -544,7 +550,7 @@ public record class DeclarationFactDto(
     CompiledPlatforms? CompiledOn = null, ImmutableArray<CompiledPlatforms>? StatementsCompiledOn = null, DeclarationBindingDto? Binding = null,
     bool IsUsedByReferencingProjects = false, bool? IsReferredToByABoundMember = null, bool? IsWrittenByABoundMember = null,
     ImmutableArray<DeclaredClassFact>? DeclaredClasses = null, VariantSubtypes? AssignedSubtypes = null,
-    bool IsFixedSize = false, string? DeclaredType = null, bool? IsLongPtr = null);
+    bool IsFixedSize = false, string? DeclaredType = null, bool? IsLongPtr = null, string? TypeLibrary = null);
 
 /// <summary>
 /// A <see cref="DeclarationBinding"/>, as it travels: the member it binds is the declaration it is the binding of, and its role is the declaration's
@@ -664,7 +670,7 @@ public record class ModuleSemanticsDto(
                 : null,
             declaration.IsUsedByReferencingProjects, declaration.IsReferredToByABoundMember, declaration.IsWrittenByABoundMember,
             declaration.DeclaredClasses.IsDefaultOrEmpty ? null : declaration.DeclaredClasses, declaration.AssignedSubtypes,
-            declaration.IsFixedSize, declaration.DeclaredType, declaration.IsLongPtr))],
+            declaration.IsFixedSize, declaration.DeclaredType, declaration.IsLongPtr, declaration.TypeLibrary))],
         model.Language,
         model.Class,
         model.Document,

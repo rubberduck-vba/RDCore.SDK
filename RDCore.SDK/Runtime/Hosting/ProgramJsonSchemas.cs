@@ -53,9 +53,13 @@ public sealed class ProgramJsonSchemas(
                 {
                     TypeKind = typeKind,
                     IsArray = isArray,
+                    TypeLibrary = DeclaredTypeKinds.LibraryOf(parameter.ResolvedType),
                 };
             });
-        return new ProcedureJsonSchema([.. parameters], symbol is VBProcedureMemberSymbol ? null : _schemas.SchemaOf(symbol.ResolvedType));
+        return new ProcedureJsonSchema([.. parameters], symbol is VBProcedureMemberSymbol ? null : _schemas.SchemaOf(symbol.ResolvedType))
+        {
+            ValueTypeLibrary = DeclaredTypeKinds.LibraryOf(symbol.ResolvedType),
+        };
     }
 }
 
@@ -67,7 +71,15 @@ public sealed class ProgramJsonSchemas(
 /// The schema of the value a <c>Function</c> or a <c>Property Get</c> returns; <see langword="null"/> for a <c>Sub</c>, and for a type no JSON value
 /// converts to.
 /// </param>
-public sealed record class ProcedureJsonSchema(IReadOnlyList<ParameterJsonSchema> Parameters, JsonObject? Value);
+public sealed record class ProcedureJsonSchema(IReadOnlyList<ParameterJsonSchema> Parameters, JsonObject? Value)
+{
+    /// <summary>
+    /// The name of the library, or of the referenced project, that declares the class a <c>Function</c> or a <c>Property Get</c> returns, or the class of
+    /// the elements of the array it returns (<see cref="DeclaredTypeKinds.LibraryOf"/>). <see langword="null"/> for a class of the project itself, for a
+    /// type that is not a class, for one that did not resolve, and for a <c>Sub</c>.
+    /// </summary>
+    public string? ValueTypeLibrary { get; init; }
+}
 
 /// <summary>
 /// The JSON Schema of the argument a parameter is given (<see cref="ProcedureJsonSchema.Parameters"/>).
@@ -90,4 +102,11 @@ public sealed record class ParameterJsonSchema(string Name, JsonObject? Schema, 
     /// array of a type that did not resolve, too.
     /// </summary>
     public bool IsArray { get; init; }
+
+    /// <summary>
+    /// The name of the library, or of the referenced project, that declares the class of the parameter's declared type, or of its elements' type for an
+    /// array (<see cref="DeclaredTypeKinds.LibraryOf"/>). <see langword="null"/> for a class of the project itself, for a type that is not a class, and
+    /// for one that did not resolve.
+    /// </summary>
+    public string? TypeLibrary { get; init; }
 }

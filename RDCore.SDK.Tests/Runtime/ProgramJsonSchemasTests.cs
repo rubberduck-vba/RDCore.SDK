@@ -139,4 +139,28 @@ public sealed class ProgramJsonSchemasTests
 
         Assert.AreEqual((kind, isArray), (parameter.TypeKind, parameter.IsArray), declared);
     }
+
+    public static IEnumerable<object?[]> Owners() =>
+    [
+        ["a library's class given, another project's returned", ClassNamed("Dictionary", "Scripting"), ClassNamed("Result", "Common"), "Scripting", "Common"],
+        ["another project's class given, a library's returned", ClassNamed("Result", "Common"), ClassNamed("Dictionary", "Scripting"), "Common", "Scripting"],
+        ["arrays of another project's class", new VBResizableArrayType(ClassNamed("Result", "Common")),
+            new VBResizableArrayType(ClassNamed("Result", "Common")), "Common", "Common"],
+        ["the project's own class", VBClassType.FromClassModule(OrderModule), VBClassType.FromClassModule(OrderModule), null, null],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(Owners))]
+    public void ASignature_StatesTheLibraryOfEachClass(string owners, VBType given, VBType returned, string? givenLibrary, string? returnedLibrary)
+    {
+        var take = new VBFunctionMemberSymbol(Root, Module, "Take", ScopeKind.Module, SymbolKindExt.Function, returned, Line(5), Line(5),
+            AccessModifier.Public)
+        {
+            Parameters = [Parameter("value", given)],
+        };
+
+        var signature = new ProgramJsonSchemas((_, _) => take, ClassModuleOf, "#/components/schemas/").SignatureOf("Orders", "Take")!;
+
+        Assert.AreEqual((givenLibrary, returnedLibrary), (signature.Parameters[0].TypeLibrary, signature.ValueTypeLibrary), owners);
+    }
 }
