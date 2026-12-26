@@ -588,11 +588,10 @@ public sealed record class MemberDescription
     /// included when that is how <c>Form1!Text1</c> finds the control.
     /// </summary>
     /// <remarks>
-    /// An editor can then read a name given to the collection, as a string or after <c>!</c>, as a use of the control: go to its declaration from there, list
-    /// it among the control's references and rename it with the control. It changes nothing in how a program runs. A type library cannot state it, so the file
-    /// states it (<c>"givesControlsByName": true</c>, written only where it is <see langword="true"/>), and a description exported again keeps it through
-    /// <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format version 10
-    /// (<see cref="LibraryJson.CurrentFormatVersion"/>).
+    /// It tells an editor that a name given to the collection, as a string or after <c>!</c>, is a use of the control of that name. It changes nothing in how a
+    /// program runs. A type library cannot state it, so the file states it (<c>"givesControlsByName": true</c>, written only where it is <see langword="true"/>),
+    /// and a description exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format
+    /// version 10 (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public bool GivesControlsByName { get; init; }
 
