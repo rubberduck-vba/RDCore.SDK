@@ -536,7 +536,8 @@ public static class ModuleNodeExtensions
     /// It is for code that has a parse and no resolved symbols. Where a symbol is at hand, its resolved type is the declared type.
     /// <para>
     /// The name of a clause is as it is written, without its qualifier (<see cref="AsTypeExpressionNode.QualifierName"/>): <c>String</c> for
-    /// <c>As VBA.String</c>. An array gives the type of its elements, and a fixed-length string gives <c>String</c>.
+    /// <c>As VBA.String</c>. An array gives the type of its elements, and a fixed-length string gives <c>String</c>. For a parameter,
+    /// <see cref="GetDeclaredTypeName"/> keeps the qualifier, marks an array and gives <c>Variant</c> rather than <see langword="null"/>.
     /// </para>
     /// <para>
     /// A name used without a declaration has the same implicit type as one declared without a clause: it is asked for with the type-declaration character of
@@ -556,6 +557,36 @@ public static class ModuleNodeExtensions
         => clause?.TypeName
             ?? (typeHint is not null && IntrinsicVBTypes.TryResolveTypeHint(typeHint, out var hinted) ? hinted.Name : null)
             ?? TypeDefDirectiveNode.Covering(module.Children.OfType<TypeDefDirectiveNode>(), name)?.TypeName;
+
+    /// <summary>
+    /// The name of a parameter's declared type (<strong>MS-VBAL §5.3.1.5</strong>): the one its <c>As</c> clause names, else that of its type-declaration
+    /// character (<strong>MS-VBAL §3.3.5.3</strong>), else that of the <c>Def&lt;Type&gt;</c> directive that covers its name
+    /// (<strong>MS-VBAL §5.2.2</strong>), else <c>Variant</c> (<strong>MS-VBAL §5.2.3.1.5</strong>).
+    /// </summary>
+    /// <remarks>
+    /// It is for code that has a parse and no resolved symbols. Compare the name without regard to case. For a name without <c>()</c>,
+    /// <see cref="IntrinsicVBTypes.IsIntrinsic(string)"/> says whether it is an intrinsic type, <c>Object</c> among them. A parameter of a <c>Declare</c>
+    /// can be written <c>As Any</c>, which names no type. Whether any other name is a class, an <c>Enum</c> or a user-defined type, only a resolved symbol
+    /// says. <c>ByVal</c>, <c>ByRef</c> and <c>Optional</c> don't change the answer.
+    /// </remarks>
+    /// <param name="module">The module the parameter is written in.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns>
+    /// The name of the type, followed by <c>()</c> for an array; a <c>ParamArray</c> gives <c>Variant()</c>. A name from an <c>As</c> clause is as the
+    /// clause writes it, with its qualifier. Never <see langword="null"/>.
+    /// </returns>
+    public static string GetDeclaredTypeName(this ModuleNode module, ParameterDeclarationNode parameter)
+    {
+        if (parameter.IsParamArray)
+        {
+            return $"{VBTypeNames.VBVariant}()";
+        }
+
+        var clause = parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault();
+        var name = module.GetWrittenTypeName(parameter.Name, parameter.TypeHint, clause) ?? VBTypeNames.VBVariant;
+        var qualified = clause?.QualifierName is { } qualifier ? $"{qualifier}.{name}" : name;
+        return parameter.IsArray ? $"{qualified}()" : qualified;
+    }
 
     /// <summary>
     /// The interface names named by this module's own <c>Implements</c> directives

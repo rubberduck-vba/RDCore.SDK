@@ -152,6 +152,25 @@ public sealed class ModuleNodeExtensionsTests
         Assert.AreEqual(expected, module.GetWrittenTypeName(name, hint, clause is null ? null : new AsTypeExpressionNode(Id(), At(1), clause)));
     }
 
+    [TestMethod]
+    [DataRow("x", null, "Long", null, false, false, "Long", DisplayName = "the As clause, of an Optional ByVal parameter")]
+    [DataRow("x", "&", null, null, false, false, "Long", DisplayName = "the type-declaration character")]
+    [DataRow("c", null, null, null, false, false, "Long", DisplayName = "the directive that covers the name")]
+    [DataRow("x", null, null, null, false, false, "Variant", DisplayName = "Variant, when nothing says a type")]
+    [DataRow("c", null, "String", null, true, false, "String()", DisplayName = "an array, before the directive")]
+    [DataRow("c", null, null, null, true, true, "Variant()", DisplayName = "a ParamArray, whatever the directive says")]
+    [DataRow("x", null, "Collection", "VBA", false, false, "VBA.Collection", DisplayName = "a qualified name")]
+    public void AParametersDeclaredType_IsNamed_AsItIsWritten(
+        string name, string? hint, string? clause, string? qualifier, bool isArray, bool isParamArray, string expected)
+    {
+        var module = ModuleOf(new TypeDefDirectiveNode(Id(), At(0), Tokens.DefLng, [new DefTypePrefixMapping('C')]));
+        var parameter = new ParameterDeclarationNode(Id(), At(1), name,
+            isArray ? ParameterKind.ImplicitByRef : ParameterKind.ExplicitByVal, IsOptional: !isArray, IsParamArray: isParamArray,
+            Children: clause is null ? [] : [new AsTypeExpressionNode(Id(), At(1), clause, qualifier)], IsArray: isArray, TypeHint: hint);
+
+        Assert.AreEqual(expected, module.GetDeclaredTypeName(parameter));
+    }
+
     // a module with one module-level attribute, or with none when the value is null; a member-qualified one of the same name is always there and never counts.
     private static ModuleNode ModuleWithAttribute(string name, string? value)
     {
