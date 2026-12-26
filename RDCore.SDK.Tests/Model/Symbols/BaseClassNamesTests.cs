@@ -7,13 +7,15 @@ using RDCore.SDK.Model.Symbols.Completion;
 using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Runtime.Abstract.Execution;
+using RDCore.SDK.Runtime.Shared;
 using RDCore.SDK.Workspace.Forms;
 
 namespace RDCore.Tests.Model.Symbols;
 
 /// <summary>
 /// In the code of a class module built on a library's class (a Visual Basic 6.0 UserControl's, on <c>VB.UserControl</c>), the base class's members are names,
-/// after the module's own; its events are not, and a class module with no base class has none of them.
+/// after the module's own; its events are not, and a class module with no base class has none of them. The class's own name qualifies its members there
+/// (<c>UserControl.BackColor</c>), where the resolver binds it.
 /// </summary>
 [TestClass]
 public sealed class BaseClassNamesTests
@@ -103,5 +105,99 @@ public sealed class BaseClassNamesTests
         var tree = Workspace(out _, out var class1);
 
         CollectionAssert.DoesNotContain(Labels(tree, class1.Uri), "BackColor");
+    }
+
+    private static VBClassModuleSymbol UserControlOf(ScopeTree tree)
+        => tree.Global.DeclaredAs("UserControl").OfType<VBClassModuleSymbol>().Single();
+
+    // a resolver that binds the name to the symbol, from anywhere.
+    private static ISymbolResolver Binding(string name, Symbol symbol)
+    {
+        var resolver = Substitute.For<ISymbolResolver>();
+        resolver.ResolveValue(name, Arg.Any<ScopeKind>(), Arg.Any<Uri>()).Returns(SymbolResolutionResult.Resolved(symbol));
+        return resolver;
+    }
+
+    [TestMethod]
+    public void TheNameOfTheBaseClass_IsOffered_WhereTheResolverBindsItToTheClass()
+    {
+        var tree = Workspace(out var userControl1, out _);
+        var userControl = UserControlOf(tree);
+
+        var names = CompletionCandidates.Names(tree, Binding("UserControl", userControl), userControl1.Uri);
+
+        Assert.AreSame(userControl, Assert.ContainsSingle(names.Where(candidate => candidate.Label == "UserControl")).Symbol);
+    }
+
+    [TestMethod]
+    public void TheNameOfTheBaseClass_IsNotOffered_WhereTheResolverBindsNothing()
+    {
+        var tree = Workspace(out var userControl1, out _);
+
+        CollectionAssert.DoesNotContain(Labels(tree, userControl1.Uri), "UserControl");
+    }
+
+    // the project's Shared has a public variable named UserControl, which the resolver binds: it is offered as that variable, once.
+    [TestMethod]
+    public void TheNameOfTheBaseClass_IsOfferedAsWhatTheResolverBindsItTo()
+    {
+        var shared = new VBStandardModuleSymbol(Root, Root, "Shared");
+        var variable = Field(shared.Uri, "UserControl", AccessModifier.Public);
+        var tree = Workspace(out var userControl1, out _, shared, variable);
+
+        var names = CompletionCandidates.Names(tree, Binding("UserControl", variable), userControl1.Uri);
+
+        Assert.AreSame(variable, Assert.ContainsSingle(names.Where(candidate => candidate.Label == "UserControl")).Symbol);
+    }
+
+    [TestMethod]
+    public void TheNameOfABaseClass_IsNotOffered_InAClassModuleWithNone()
+    {
+        var tree = Workspace(out _, out var class1);
+
+        var names = CompletionCandidates.Names(tree, Binding("UserControl", UserControlOf(tree)), class1.Uri);
+
+        Assert.IsFalse(names.Any(candidate => candidate.Label == "UserControl"));
+    }
+
+    [TestMethod]
+    public void TheBaseClass_QualifiesItsMembers_ButNotItsEvents()
+    {
+        var tree = Workspace(out var userControl1, out _);
+        var userControl = UserControlOf(tree);
+
+        var qualifier = CompletionCandidates.NamespaceOf(Binding("UserControl", userControl), userControl1.Uri, "UserControl", typeContext: false);
+
+        Assert.AreSame(userControl, qualifier);
+        var labels = CompletionCandidates.MembersOf(tree, userControl, userControl1.Uri).Select(candidate => candidate.Label).ToArray();
+        CollectionAssert.Contains(labels, "BackColor");
+        CollectionAssert.DoesNotContain(labels, "Resize");
+    }
+
+    // VB.UserControl: a class is a namespace after a dot in a type name (VB.UserControl.SomeEnum), and in no member access.
+    [TestMethod]
+    [DataRow(true, DisplayName = "in a type name")]
+    [DataRow(false, DisplayName = "in a member access")]
+    public void AClassNamedAfterADot_IsANamespaceInATypeNameOnly(bool typeContext)
+    {
+        var tree = Workspace(out var userControl1, out _);
+        var userControl = UserControlOf(tree);
+        var library = new VBProjectSymbol(Root, "VB");
+        var resolver = Binding("VB", library);
+        resolver.ResolveQualifier("VB", Arg.Any<ScopeKind>(), Arg.Any<Uri>()).Returns(SymbolResolutionResult.Resolved(library));
+        resolver.ResolveMember(library, "UserControl", Arg.Any<Uri>()).Returns(SymbolResolutionResult.Resolved(userControl));
+
+        var found = CompletionCandidates.NamespaceOf(resolver, userControl1.Uri, "VB.UserControl", typeContext);
+
+        Assert.AreSame(typeContext ? userControl : null, found);
+    }
+
+    [TestMethod]
+    public void TheDefaultInstanceOfAClass_IsNoNamespace()
+    {
+        var tree = Workspace(out var userControl1, out var class1);
+        var resolver = Binding("Class1", new VBPredeclaredInstanceSymbol(class1));
+
+        Assert.IsNull(CompletionCandidates.NamespaceOf(resolver, userControl1.Uri, "Class1", typeContext: false));
     }
 }

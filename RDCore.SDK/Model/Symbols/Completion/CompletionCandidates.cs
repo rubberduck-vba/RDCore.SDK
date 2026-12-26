@@ -633,10 +633,14 @@ public static class CompletionCandidates
     /// The names that can be written as a simple name expression where <paramref name="origin"/> is: what the procedure, the module, the project, the projects
     /// it references, the libraries and the language declare, nearest first. A class module's names are followed by the members of the library's class it
     /// names as its own: a document module's host class (<see cref="VBClassModuleSymbol.HostClass"/>), and the base class a designed root's class is built on
-    /// (<see cref="VBClassModuleSymbol.BaseClass"/>). The keywords are not names; which of them can be written where is <see cref="CompletionRules"/>' to say.
+    /// (<see cref="VBClassModuleSymbol.BaseClass"/>). The name of the base class is one too, a qualifier of its members (<c>UserControl.BackColor</c>, RD-VBA's
+    /// addition to <strong>MS-VBAL §5.6.12</strong>), when <paramref name="resolver"/> binds it to a class. The keywords are not names; which of them can be
+    /// written where is <see cref="CompletionRules"/>' to say.
     /// </summary>
     /// <param name="tree">The scope tree of the composed workspace.</param>
-    /// <param name="resolver">What a name binds to from <paramref name="origin"/>: which names of the projects it references it sees.</param>
+    /// <param name="resolver">
+    /// What a name binds to from <paramref name="origin"/>: which names of the projects it references it sees, and whether it sees its base class's.
+    /// </param>
     /// <param name="origin">Where the lookup originates (<see cref="OriginAt(ScopeTree, Uri, SourcePosition, Uri)"/>).</param>
     public static IReadOnlyList<CompletionCandidate> Names(ScopeTree tree, ISymbolResolver resolver, Uri origin)
     {
@@ -661,6 +665,13 @@ public static class CompletionCandidates
                 }
 
                 candidates.Add(Describe(symbol), rank);
+            }
+
+            // offered only where the resolver binds it: a nearer declaration of the name hides it, and a resolver that binds no class would refuse it.
+            if (scope.Kind == LexicalScopeKind.Module && ClassModuleOf(scopes, scope)?.BaseClass?.Name is { } baseClass
+                && resolver.ResolveValue(baseClass, ScopeKind.Global, origin).Symbol is VBClassModuleSymbol named)
+            {
+                candidates.Add(Describe(named), rank);
             }
         }
 
@@ -689,12 +700,16 @@ public static class CompletionCandidates
             .Where(symbol => offered(symbol)
                 && resolve(symbol.Name) is { IsResolved: true, Symbol: { } bound } && bound.Uri.AbsoluteUri == symbol.Uri.AbsoluteUri);
 
+    // the class module a module scope is of; null for a procedural module's.
+    private static VBClassModuleSymbol? ClassModuleOf(IReadOnlyList<LexicalScope> scopes, LexicalScope moduleScope)
+        => scopes.SelectMany(scope => scope.DeclaredAs(SymbolUri.ModuleNameOf(moduleScope.Uri))).OfType<VBClassModuleSymbol>()
+            .FirstOrDefault(candidate => candidate.Uri.AbsoluteUri == moduleScope.Uri.AbsoluteUri);
+
     // the members of the library classes a class module names as its own (its host class, its base class), found among the classes the scopes declare by
     // their library's name and their own; events are left out, as an event names no value.
     private static IEnumerable<VBTypeMemberSymbol> LibraryClassMembersOf(IReadOnlyList<LexicalScope> scopes, LexicalScope moduleScope)
     {
-        var module = scopes.SelectMany(scope => scope.DeclaredAs(SymbolUri.ModuleNameOf(moduleScope.Uri))).OfType<VBClassModuleSymbol>()
-            .FirstOrDefault(candidate => candidate.Uri.AbsoluteUri == moduleScope.Uri.AbsoluteUri);
+        var module = ClassModuleOf(scopes, moduleScope);
         (string? Library, string? Name)[] named = module is null
             ? []
             : [(module.HostClass?.Library, module.HostClass?.ClassName), (module.BaseClass?.Library, module.BaseClass?.Name)];
@@ -817,8 +832,9 @@ public static class CompletionCandidates
     }
 
     /// <summary>
-    /// The members of a namespace - a project or a procedural module - as the right-hand side of a member access on it (<strong>MS-VBAL §5.6.12</strong>): the
-    /// modules of a project and the members of its procedural modules, or the members of a module, its <c>Private</c> ones only where they are accessible.
+    /// The members of a namespace (a project, a procedural module or the base class of the module that names it) as the right-hand side of a member access on
+    /// it (<strong>MS-VBAL §5.6.12</strong>): the modules of a project and the members of its procedural modules, or the members of a module, its
+    /// <c>Private</c> ones only where they are accessible.
     /// </summary>
     /// <param name="tree">The scope tree of the composed workspace.</param>
     /// <param name="owner">The project or the module.</param>
@@ -946,6 +962,10 @@ public static class CompletionCandidates
     /// The project or the module a qualifier names, when it names one: <c>VBA</c>, <c>VBA.Strings</c>, <c>Module1</c> - what a member access is written on that
     /// is a namespace and not a value, and whose members are its declarations (<see cref="MembersOf(ScopeTree, Symbol, Uri)"/>).
     /// </summary>
+    /// <remarks>
+    /// The first name can also be the base class of the module the lookup originates in: <c>UserControl</c> in a UserControl's code, as RD-VBA adds to
+    /// <strong>MS-VBAL §5.6.12</strong> (<see cref="RDCore.SDK.Semantics.NamespaceExpressions"/>). A class named after a <c>.</c> is one only in a type name.
+    /// </remarks>
     /// <param name="resolver">The resolver of the composed workspace.</param>
     /// <param name="origin">Where the lookup originates (<see cref="OriginAt(ScopeTree, Uri, SourcePosition, Uri)"/>).</param>
     /// <param name="qualifier">The qualifier, as it is written: names separated by <c>.</c>.</param>
@@ -953,7 +973,7 @@ public static class CompletionCandidates
     /// Whether the qualifier is the one of a qualified type name, which is bound in the type binding context (<see cref="ISymbolResolver.ResolveQualifier"/>);
     /// otherwise it is bound as a simple name expression is.
     /// </param>
-    /// <returns>The project or the module; <see langword="null"/> when the qualifier names anything else, or nothing.</returns>
+    /// <returns>The project, the module or the base class; <see langword="null"/> when the qualifier names anything else, or nothing.</returns>
     public static Symbol? NamespaceOf(ISymbolResolver resolver, Uri origin, string qualifier, bool typeContext)
     {
         var parts = qualifier.Split('.');
@@ -965,17 +985,21 @@ public static class CompletionCandidates
         var found = (typeContext
             ? resolver.ResolveQualifier(parts[0], ScopeKind.Global, origin)
             : resolver.ResolveValue(parts[0], ScopeKind.Global, origin)).Symbol;
+
+        // a class the first name binds to as a value is the base class of the module (ISymbolResolver.ResolveValue).
+        var qualifies = IsNamespace(found, typeContext) || found is VBClassModuleSymbol;
         foreach (var part in parts.Skip(1))
         {
-            if (!IsNamespace(found, typeContext))
+            if (!qualifies)
             {
                 return null;
             }
 
             found = resolver.ResolveMember(found!, part, origin).Symbol;
+            qualifies = IsNamespace(found, typeContext);
         }
 
-        return IsNamespace(found, typeContext) ? found : null;
+        return qualifies ? found : null;
     }
 
     // a class module qualifies a type name (MS-VBAL §5.6.4), and is no namespace for a member access: its members belong to an instance of it.

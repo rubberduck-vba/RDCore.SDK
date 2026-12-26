@@ -13,8 +13,9 @@ namespace RDCore.SDK.Model.Symbols;
 /// the way <c>UserForm1.Show</c> names a form's default instance.
 /// </summary>
 /// <remarks>
-/// A class module never binds as a name in the default binding context: its predeclared instance does
-/// (<c>ISymbolResolver.ResolveValue</c>). The class itself is still what an <c>As</c> clause or the
+/// A class module does not bind as a name in the default binding context: its predeclared instance does
+/// (<c>ISymbolResolver.ResolveValue</c>, whose one exception is the base class of the module that names it).
+/// The class itself is still what an <c>As</c> clause or the
 /// operand of <c>New</c> names, in the type binding context. The variable is global rather than local to
 /// its class module: <strong>RD-VBAL §3.1.1.6</strong> calls it a <em>global auto-object</em>.
 /// <para>
