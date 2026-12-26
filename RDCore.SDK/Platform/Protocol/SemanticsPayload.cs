@@ -4,6 +4,7 @@ using RDCore.SDK.Client;
 using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST.Abstract;
+using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.Errors;
 using RDCore.SDK.Model.Errors.Abstract;
 using RDCore.SDK.Model.Source;
@@ -676,6 +677,24 @@ public record class ModuleSemanticsDto(
         model.Directives,
         model.TrustedDeclaresKeptExternal.IsDefaultOrEmpty ? null : model.TrustedDeclaresKeptExternal,
         model.Is64Bit);
+
+    /// <summary>
+    /// What the host knows of the parameter of a procedure that has a name: the fact of <see cref="Declarations"/> of kind
+    /// <see cref="DeclarationKind.Parameter"/> with that name that is declared within the procedure's range.
+    /// </summary>
+    /// <param name="procedure">A procedure of this module, as its source declares it.</param>
+    /// <param name="name">
+    /// The name of the parameter, without a type-declaration character, in any case: names that differ only in case are the same name
+    /// (<strong>MS-VBAL §3.3.5</strong>).
+    /// </param>
+    /// <returns>
+    /// The fact of the parameter; <see langword="null"/> when there is none. The implicit <c>Me</c> of a class member is not declared by the source, and has
+    /// no fact.
+    /// </returns>
+    public DeclarationFactDto? ParameterOf(MemberDeclarationNode procedure, string name)
+        => Declarations.FirstOrDefault(declaration => declaration.Kind is DeclarationKind.Parameter
+            && string.Equals(declaration.Name, name, StringComparison.OrdinalIgnoreCase)
+            && procedure.SourceLocation.Range.Contains(declaration.Location.Range.Start));
 
     private static CompileErrorDto ErrorOf(VBCompileErrorInfo error) => CompileErrorDto.From(error);
 }
