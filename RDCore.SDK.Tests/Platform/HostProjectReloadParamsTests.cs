@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using OmniSharp.Extensions.LanguageServer.Protocol.Serialization;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Platform.Components;
 using RDCore.SDK.Workspace;
@@ -30,15 +31,17 @@ public sealed class HostProjectReloadParamsTests
         var known = new Dictionary<string, IReadOnlyList<DeclaredModule>>
         {
             ["Foo.cls"] = [new DeclaredModule("Foo", ModuleType.ClassModule, IsBlock: false)],
+            ["Forms/Board.rdform"] = [new DeclaredModule("Panel", ModuleType.ClassModule, IsBlock: false)],
             ["Blocks.bas"] =
             [
                 new DeclaredModule("Blocks", ModuleType.StdModule, IsBlock: false),
                 new DeclaredModule("Bar", ModuleType.ClassModule, IsBlock: true) { IsPartial = true, IsCreatable = true },
             ],
         };
-        var onTheWire = JToken.FromObject(new HostProjectReloadParams { WorkspaceRoot = Root, KnownModules = known });
+        // the serializer of the connection, which writes the keys of a dictionary in camel case when nothing says otherwise.
+        var onTheWire = LspSerializer.Instance.SerializeObject(new HostProjectReloadParams { WorkspaceRoot = Root, KnownModules = known });
 
-        var read = onTheWire.ToObject<HostProjectReloadParams>()!.KnownModules;
+        var read = LspSerializer.Instance.DeserializeObject<HostProjectReloadParams>(onTheWire).KnownModules;
 
         Assert.IsNotNull(read);
         CollectionAssert.AreEquivalent(known.Keys.ToList(), read.Keys.ToList());
