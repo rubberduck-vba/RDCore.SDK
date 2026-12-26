@@ -156,7 +156,8 @@ public enum DeclaredTypeKind
 /// <param name="PassedAsArguments">
 /// How many expressions pass it by reference to a call that may assign it: a procedure that assigns the parameter, or passes it on by reference to one that
 /// does, or a procedure the host does not follow, such as one of a library or one called through an object
-/// (<see cref="Flags.ValueExpressionSemanticFlags.PassedAsArgument"/>).
+/// (<see cref="Flags.ValueExpressionSemanticFlags.PassedAsArgument"/>). A fixed-length <c>String</c> that a <c>Declare</c> may write in, though it is given it
+/// by value, is counted here too (<strong>RD-VBAL §5.2.3.5</strong>), and does not have that flag.
 /// </param>
 public readonly record struct DeclarationReferences(int Reads, int Writes, int PassedAsArguments)
 {
