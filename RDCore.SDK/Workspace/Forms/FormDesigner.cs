@@ -41,8 +41,8 @@ public sealed record class FormControlNameReference(string Owner, string Propert
 /// <item>A <b>Visual Basic 6.0</b> form (<c>Begin VB.Form Form1</c>) holds its controls too, as nested <c>Begin</c> …
 /// <c>End</c> blocks, each with its properties; <c>BeginProperty</c> … <c>EndProperty</c> blocks group a property's own
 /// properties (a <c>Font</c>). Its <c>.frx</c> file holds binary property values (pictures, lists), which a property
-/// cites as <c>"Form1.frx":0000</c>. The controls' declarations do not need it; the library that hosts the form reads it
-/// with the designer block's text (<see cref="FormDescriptor.DesignerText"/>).</item>
+/// cites as <c>"Form1.frx":0000</c>, or as <c>$"Form1.frx":0000</c> for a long text. The controls' declarations do not need it; the library
+/// that hosts the form reads it with the designer block's text (<see cref="FormDescriptor.DesignerText"/>).</item>
 /// <item>An <b>RDForms</b> form is a <c>.rdform</c> module (<see cref="ProjectModuleKinds.RDFormsModuleExtension"/>) with no designer block: its
 /// controls are in the RDForms document of the same base name beside it (<see cref="RDFormsDocumentOf"/>), which the <see cref="IFormDocumentReader"/>
 /// registered for its extension reads (<see cref="Register"/>).</item>
@@ -124,7 +124,7 @@ public static partial class FormDesigner
     /// <remarks>
     /// A VBA UserForm's is at its <c>OleObjectBlob</c> property's offset. A Visual Basic 6.0 form's is the whole file that the first
     /// property citing one names, in the form's block or in any of its controls', grouped properties included
-    /// (<c>Picture = "Form1.frx":0000</c>), at offset <c>0</c>.
+    /// (<c>Picture = "Form1.frx":0000</c>, or <c>Text = $"Form1.frx":0000</c> for a long text), at offset <c>0</c>.
     /// </remarks>
     /// <param name="source">The form module's source.</param>
     /// <exception cref="FormDesignerFormatException">The designer block is not terminated.</exception>
@@ -718,6 +718,7 @@ public static partial class FormDesigner
     [GeneratedRegex(@"^""(?<value>(?:[^""]|"""")*)""$", RegexOptions.CultureInvariant)]
     private static partial Regex StringLiteral();
 
-    [GeneratedRegex(@"^""(?<file>(?:[^""]|"""")*)"":(?<offset>[0-9A-Fa-f]+)$", RegexOptions.CultureInvariant)]
+    // a property's citation of a companion file: "Form1.frx":0000, and $"Form1.frx":0000 as VB6 writes a long text's.
+    [GeneratedRegex(@"^\$?""(?<file>(?:[^""]|"""")*)"":(?<offset>[0-9A-Fa-f]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex FileReference();
 }
