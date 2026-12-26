@@ -163,8 +163,8 @@ public record class SymbolDescriptor
     /// as <c>Controls</c> does.
     /// </summary>
     /// <remarks>
-    /// The environment host analyzes the code against its own symbols, so the mark travels with the member: on the default member of a form's class, it says that
-    /// the key in <c>f!Text1</c> is the name of a control of <c>f</c>.
+    /// The environment host analyzes the code against its own symbols, so the mark travels with the member: on the default member of a form's class, it says
+    /// that the key in <c>f!Text1</c> is the name of a control of <c>f</c>.
     /// </remarks>
     public bool GivesControlsByName { get; init; }
 

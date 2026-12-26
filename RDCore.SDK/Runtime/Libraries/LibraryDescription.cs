@@ -589,9 +589,9 @@ public sealed record class MemberDescription
     /// </summary>
     /// <remarks>
     /// It tells an editor that a name given to the collection, as a string or after <c>!</c>, is a use of the control of that name. It changes nothing in how a
-    /// program runs. A type library cannot state it, so the file states it (<c>"givesControlsByName": true</c>, written only where it is <see langword="true"/>),
-    /// and a description exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format
-    /// version 10 (<see cref="LibraryJson.CurrentFormatVersion"/>).
+    /// program runs. A type library cannot state it, so the file states it (<c>"givesControlsByName": true</c>, written only where it is
+    /// <see langword="true"/>), and a description exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it
+    /// from format version 10 (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public bool GivesControlsByName { get; init; }
 
@@ -660,7 +660,7 @@ public sealed record class ParameterDescription
     /// </summary>
     /// <remarks>
     /// A type library cannot state it, so the file states it (<c>"isProcedureName": true</c>, written only where it is <see langword="true"/>), and a
-    /// description exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format
+    /// description exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it
     /// version 8 (<see cref="LibraryJson.CurrentFormatVersion"/>).
     /// </remarks>
     public bool IsProcedureName { get; init; }
