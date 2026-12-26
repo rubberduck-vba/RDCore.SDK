@@ -39,6 +39,8 @@ La description est un fichier JSON au format du dossier `Symbols` de la platefor
 }
 ```
 
+Un paramètre dont le texte nomme une classe ou une fonction du programme appelant l'indique avec `textName`, à partir de la version 11 du format ([ParameterTextName](xref:RDCore.SDK.Runtime.Libraries.ParameterTextName)) : `"textName": { "names": "classOrFunction", "givesTypeOf": "Name" }`.
+
 Le fichier est livré dans le dossier de l'extension, à `Symbols/<Name>.json`, sauf si l'attribut nomme un autre chemin :
 
 ```xml
@@ -111,6 +113,7 @@ La fabrique reçoit un [IExtensionRuntime](xref:RDCore.SDK.Extensibility.Librari
 | `Compare.Is(left, right)` | `left Is right` ([**MS-VBAL §5.6.9.7**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/4730e541-8747-4259-ae76-128c7024b3b8)). | 424 Object required, pour un opérande qui n'est pas un objet |
 | `LetCoerce(value, type)` | Convertit une valeur vers un type déclaré, comme le fait une affectation ([**MS-VBAL §5.5.1.2**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/3e5fb49f-eb20-4562-a6bd-4a26dc5fa733)). | 6 Overflow, 13 Type mismatch |
 | `Report(kind, message, callSite)` | Rapporte un résultat à l'exécutant de la session d'exécution, dans la réponse de l'exécution (`HostRunSessionExecuteResult.Reports`). Un rapport fait hors d'une session d'exécution est ignoré. | Aucune |
+| `TryGetProcedure(value, out procedure)` | La procédure que désigne une valeur faite par `AddressOf`. `False` pour toute autre valeur, et là où l'hôte ne le dit pas. | Aucune |
 | `Error(number, location, verbose)` | L'erreur d'exécution `number`, avec la description que RD-VBA lui donne. | L'erreur elle-même |
 | `Error(number, description, source, location, verbose)` | Une erreur propre à la bibliothèque : `Err.Description` et `Err.Source` sont ceux donnés, ou la description de RD-VBA et le nom du projet là où ils sont `null`. | L'erreur elle-même |
 | `Json.ToJson(value, typedLeaves, site, out json)` | La valeur JSON d'une valeur RD-VBA, comme `JsonValue.Serialize` la lit. Avec `typedLeaves`, une feuille est une valeur .NET du type de la valeur (un `Date` en `DateTime`). | 13 Type mismatch, ou l'erreur levée par un membre qu'elle lit |

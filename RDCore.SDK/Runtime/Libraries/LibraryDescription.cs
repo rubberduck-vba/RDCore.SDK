@@ -76,8 +76,8 @@ public sealed record class LibraryDescription
     /// This description, with what <paramref name="replaced"/> states that a type library cannot: each member of a class or a module that is design-time only
     /// there (<see cref="MemberDescription.IsDesignTimeOnly"/>) or gives controls by name (<see cref="MemberDescription.GivesControlsByName"/>), the members
     /// each hidden default member stands for (<see cref="MemberDescription.WrittenAs"/>) and each parameter that is given the name of a procedure
-    /// (<see cref="ParameterDescription.IsProcedureName"/>), is meant to be given a constant (<see cref="ParameterDescription.IsConstant"/>) or whose text
-    /// names something of the program (<see cref="ParameterDescription.TextName"/>), taken from the member of <paramref name="replaced"/> of the same class or
+    /// (<see cref="ParameterDescription.IsProcedureName"/>), that is meant to be given a constant (<see cref="ParameterDescription.IsConstant"/>) or whose
+    /// text names something of the program (<see cref="ParameterDescription.TextName"/>), taken from the member of <paramref name="replaced"/> of the same class or
     /// module, name and kind (and the same name, for a parameter), ignoring case; the name an object of a class reports
     /// (<see cref="ClassDescription.TypeName"/>) and the classes it is as well (<see cref="ClassDescription.Implements"/>), taken from the class of the same
     /// name; and what RD-VBA adds to the library (<see cref="MemberDescription.IsAddition"/>): a class, an enumeration, an enumeration member, a class or
@@ -735,7 +735,7 @@ public sealed record class ParameterDescription
     /// <remarks>
     /// A type library cannot state it, so the file states it (<c>"textName": { "names": "classOrFunction", "givesTypeOf": "Name" }</c>), and a description
     /// exported again keeps it through <see cref="LibraryDescription.KeepingWhatTypeLibrariesCannotState"/>. A file states it from format version 11
-    /// (<see cref="LibraryJson.CurrentFormatVersion"/>). It is not read of a <c>ParamArray</c>.
+    /// (<see cref="LibraryJson.CurrentFormatVersion"/>). It is ignored on a <c>ParamArray</c>.
     /// </remarks>
     public ParameterTextName? TextName { get; init; }
 }
