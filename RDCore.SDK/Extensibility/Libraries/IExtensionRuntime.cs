@@ -139,7 +139,7 @@ public interface IExtensionRuntime
     /// <param name="value">The value of an argument, a <c>Variant</c> or not.</param>
     /// <param name="procedure">The procedure; <see langword="null"/> when the method returns <see langword="false"/>.</param>
     /// <returns>
-    /// <see langword="false"/> for any other value, a number that is no procedure's address included, and where the host does not say.
+    /// <see langword="false"/> for any other value, a number that is not a procedure's address included, and where the host does not say.
     /// </returns>
     bool TryGetProcedure(VBTypedValue value, [NotNullWhen(true)] out Symbol? procedure)
     {
