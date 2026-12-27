@@ -401,6 +401,62 @@ public sealed class FormDesignerTests
             Tree(form.Controls));
     }
 
+    // names with accents, of the form, a container, a control in it, a control's library and a control's own property, and one with a symbol
+    private const string AccentedModule =
+        "VERSION 5.00\r\n" +
+        "Begin VB.Form Étang \r\n" +
+        "   Begin VB.Frame fraDonnées \r\n" +
+        "      Begin VB.CommandButton cmdÉtat \r\n" +
+        "         TabIndex        =   1\r\n" +
+        "      End\r\n" +
+        "   End\r\n" +
+        "   Begin Étude.Côté côté1 \r\n" +
+        "      Légende         =   \"cmdÉtat\"\r\n" +
+        "      Icône           =   \"Étang.frx\":0000\r\n" +
+        "   End\r\n" +
+        "   Begin VB.Label lblN° \r\n" +
+        "   End\r\n" +
+        "End\r\n" +
+        "Attribute VB_Name = \"Étang\"\r\n";
+
+    [TestMethod]
+    public void Read_VisualBasic6Form_NamedWithAccents_HasEachControl_AndItsWholeTextAndFrx()
+    {
+        byte[] frx = [1, 2, 3];
+        var form = FormDesigner.Read(AccentedModule, frx)!;
+
+        Assert.AreEqual("Étang", form.Name);
+        Assert.AreEqual(
+            "fraDonnées : VB.Frame []\n" +
+            "  cmdÉtat : VB.CommandButton [1]\n" +
+            "côté1 : Étude.Côté []\n" +
+            "lblN° : VB.Label []\n",
+            Tree(form.Controls));
+        Assert.AreEqual(AccentedModule[..AccentedModule.IndexOf("Attribute", StringComparison.Ordinal)], form.DesignerText);
+        Assert.AreEqual(new FormDesignerReference("Étang.frx", 0), FormDesigner.CompanionOf(AccentedModule));
+        CollectionAssert.AreEqual(frx, form.State.ToArray());
+    }
+
+    [TestMethod]
+    public void ANameWithAnAccent_IsFoundWhateverItsCase()
+    {
+        Assert.AreEqual("3:29-36", NameRanges(AccentedModule, "CMDéTAT"));
+        var naming = FormDesigner.PropertiesNaming(AccentedModule, "cmdétat").Single();
+        Assert.AreEqual(("côté1", "Légende"), (naming.Owner, naming.Property));
+    }
+
+    [TestMethod]
+    public void Read_UserForm_NamedWithAccents_ReadsItsControlsFromItsFrx()
+    {
+        var source = Text("ExampleView.frm").Replace("} ExampleView", "} Étang", StringComparison.Ordinal);
+        var frx = MSFormsWriter.RenameControl(Fixture("ExampleView.frx"), "OkButton", "cmdÉtat");
+
+        var form = FormDesigner.Read(source, frx)!;
+
+        Assert.AreEqual(("Étang", FormDesignerKind.MSForms), (form.Name, form.Kind));
+        CollectionAssert.Contains(form.Controls.Select(control => control.Name).ToArray(), "cmdÉtat");
+    }
+
     // the name on each line the control is named on, as "line:start-end", zero-based
     private static string NameRanges(string? source, string name)
         => string.Join(", ", FormDesigner.ControlNameRangesOf(source, name).Select(range => $"{range.Start.Line}:{range.Start.Character}-{range.End.Character}"));

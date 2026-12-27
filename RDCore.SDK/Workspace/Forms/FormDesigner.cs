@@ -705,14 +705,15 @@ public static partial class FormDesigner
             : value;
     }
 
-    [GeneratedRegex(@"^[ \t]*Begin[ \t]+(?<class>\{[0-9A-Fa-f-]+\}|[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)[ \t]+(?<name>[A-Za-z_][A-Za-z0-9_]*)[ \t]*\r?$",
+    [GeneratedRegex(@"^[ \t]*Begin[ \t]+(?<class>\{[0-9A-Fa-f-]+\}|" + ModuleHeader.NamePattern + @"(?:\." + ModuleHeader.NamePattern + @")?)[ \t]+(?<name>"
+        + ModuleHeader.NamePattern + @")[ \t]*\r?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BeginLine();
 
     [GeneratedRegex(@"^End$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EndLine();
 
-    [GeneratedRegex(@"^(?<name>[A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*(?<value>.*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<name>" + ModuleHeader.NamePattern + @")[ \t]*=[ \t]*(?<value>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex PropertyLine();
 
     [GeneratedRegex(@"^""(?<value>(?:[^""]|"""")*)""$", RegexOptions.CultureInvariant)]
