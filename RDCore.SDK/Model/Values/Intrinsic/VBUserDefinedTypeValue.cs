@@ -631,6 +631,13 @@ public record class VBUserDefinedTypeValue : VBTypedValue
     {
         from.Block.Bytes.AsSpan(from.Offset, shape.ByteSize).CopyTo(to.Block.Bytes.AsSpan(to.Offset, shape.ByteSize));
         to.Block.Written();
+
+        // a record with no reference field, its nested records' included, is its bytes, when neither block holds a field that is not known.
+        if (shape.SlotCount == 0 && to.Block.IsAllKnown && from.Block.IsAllKnown)
+        {
+            return;
+        }
+
         CopyKnowledgeAndSlots(shape, to.Block, to.Slot, to.Place, from.Block, from.Slot, from.Place);
     }
 

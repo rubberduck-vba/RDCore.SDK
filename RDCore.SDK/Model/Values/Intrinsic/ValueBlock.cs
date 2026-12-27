@@ -230,6 +230,9 @@ public sealed class ValueBlock
     /// <returns><see langword="false"/> when the value is not known.</returns>
     public bool IsKnown(int place) => _forgotten is null || !_forgotten[place];
 
+    // whether every field or element is known, as those of a program that runs nearly always are: said without asking each.
+    internal bool IsAllKnown => _forgotten is null;
+
     internal void Know(int place, bool isKnown)
     {
         if (!isKnown)
