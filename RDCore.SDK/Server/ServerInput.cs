@@ -22,12 +22,18 @@ namespace RDCore.SDK.Server;
 /// <para>
 /// A read that the loop cancels, as OmniSharp stops the loop when the server is disposed, is answered with the end of the input as well.
 /// </para>
+/// <para>
+/// OmniSharp 0.19.9 starts the loop as it opens the connection, and listens for the client's answers only after that. An answer the loop reads in between
+/// is dropped, and a server that asks its client something as it handles <c>initialize</c>, and is answered at once, would wait for that answer for good.
+/// A reader that is told when the connection is open gives the loop nothing to read until then.
+/// </para>
 /// </remarks>
 internal sealed class ServerInput : PipeReader
 {
     private static readonly ReadResult End = new(ReadOnlySequence<byte>.Empty, isCanceled: false, isCompleted: true);
 
     private readonly PipeReader _inner;
+    private readonly Task _opened;
 
     // the loop reads a message whole before it consumes any of it: the pipe never waits for it to consume, however long the message. A pipe that paused its
     // writer at the default threshold (64 KB) would wait forever on the loop, which waits for the rest of a message longer than that.
@@ -45,9 +51,14 @@ internal sealed class ServerInput : PipeReader
     /// Creates the reader of a language server's input, and starts reading the reader it wraps.
     /// </summary>
     /// <param name="inner">The reader of the stream the client's messages arrive on.</param>
-    public ServerInput(PipeReader inner)
+    /// <param name="opened">
+    /// Completes once the server's connection is open, which it is when the server's <c>Initialize</c> returns its task: no read is answered before.
+    /// <see langword="null"/> when reads don't wait for it.
+    /// </param>
+    public ServerInput(PipeReader inner, Task? opened = null)
     {
         _inner = inner;
+        _opened = opened ?? Task.CompletedTask;
         _receiving = Task.Run(ReceiveAsync);
     }
 
@@ -61,6 +72,7 @@ internal sealed class ServerInput : PipeReader
 
         try
         {
+            await _opened.WaitAsync(cancellationToken);
             return Finish(await _received.Reader.ReadAsync(cancellationToken));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

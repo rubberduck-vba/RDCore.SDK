@@ -1,14 +1,26 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Newtonsoft.Json.Linq;
+using NSubstitute;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Client;
+using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using OmniSharp.Extensions.LanguageServer.Protocol.Server;
+using OmniSharp.Extensions.LanguageServer.Protocol.Window;
 using OmniSharp.Extensions.LanguageServer.Server;
+using RDCore.SDK.Client;
 using RDCore.SDK.Server;
+using RDCore.SDK.Server.Configuration;
 using RDCore.SDK.Server.Logging;
+using RDCore.SDK.Server.Services;
+using RDCore.SDK.Server.Services.States;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.IO.Pipelines;
+using System.Text;
+using System.Threading.Channels;
 using OmniSharpLanguageServer = OmniSharp.Extensions.LanguageServer.Server.LanguageServer;
 
 namespace RDCore.Tests.Server;
@@ -114,6 +126,96 @@ public sealed class ServerConnectionTests
         var failure = await loop.LoopEnded.WaitAsync(Hung);
         Assert.IsNull(failure, failure?.ToString());
         Assert.IsFalse(reported.Task.IsCompleted, reported.Task.IsCompleted ? (await reported.Task).ToString() : null);
+    }
+
+    // initialize is there to be read as the connection opens: OmniSharp then handles it on the thread that opens the connection. A handler that runs while the
+    // connection still opens holds that thread until the answer is read, which is before OmniSharp listens for one.
+    [TestMethod]
+    [TestCategory("Slow")]
+    public async Task AServerThatAsksAsItHandlesInitialize_AndIsAnsweredAtOnce_AnswersInitialize()
+    {
+        using var timeout = new CancellationTokenSource(Hung);
+        using var toServer = new ArrivingStream();
+        var toClient = new Pipe();
+        using var received = toClient.Reader.AsStream();
+        toServer.Arrive("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{"workspace":{}}}}""");
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CountedReader? loop = null;
+        var answering = AnswerWhatItAsksAsync();
+        var serving = OmniSharpLanguageServer.From(options =>
+        {
+            options
+                .WithInputAsWritten(toServer, opened.Task)
+                .WithOutput(toClient.Writer)
+                .OnInitialize((server, _, token) =>
+                {
+                    var answered = server.Window.ShowMessageRequest(new ShowMessageRequestParams { Type = MessageType.Info, Message = "?" }, token);
+                    if (!opened.Task.IsCompleted)
+                    {
+                        loop!.ThirdRead.Wait(timeout.Token);
+                    }
+
+                    return answered;
+                });
+            options.Input = loop = new CountedReader(options.Input!);
+            toServer.WaitUntilRead(timeout.Token);
+        }, timeout.Token);
+        opened.SetResult();
+
+        var initialized = await answering;
+
+        Assert.AreEqual(1, (int?)initialized["id"], initialized.ToString());
+        Assert.IsNotNull(initialized["result"], initialized.ToString());
+        toServer.Arrive("""{"jsonrpc":"2.0","method":"initialized","params":{}}""");
+        using var server = await serving.WaitAsync(timeout.Token);
+
+        // the client: it answers the server's question, and what the server sends next is its answer to initialize.
+        async Task<JObject> AnswerWhatItAsksAsync()
+        {
+            var asked = await RawMessages.ReceiveAsync(received, timeout.Token);
+            toServer.Arrive($$$"""{"jsonrpc":"2.0","id":{{{asked["id"]}}},"result":{"title":"OK"}}""");
+            return await RawMessages.ReceiveAsync(received, timeout.Token);
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("Slow")]
+    public async Task AnApp_ThatAsksAsItHandlesInitialize_IsAnswered_AndStarts()
+    {
+        using var timeout = new CancellationTokenSource(Hung);
+        var name = "rdc-asks-" + Guid.NewGuid().ToString("N")[..12];
+        using var serverPipe = new System.IO.Pipes.NamedPipeServerStream(name, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+        using var clientPipe = new System.IO.Pipes.NamedPipeClientStream(".", name, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+        var transport = Substitute.For<ILanguageServerProtocolTransportLayer>();
+        transport.ConfigureServer().Returns(serverPipe);
+        using var state = new ServerStateProvider(Options.Create(new SdkServerOptions()));
+        using var app = new AskingApp(state, transport);
+        using var services = new ServiceCollection().AddLogging().AddSingleton<IServerStateProvider>(state).BuildServiceProvider();
+
+        var running = app.RunAsync(services, []);
+        await clientPipe.ConnectAsync(timeout.Token);
+        using var client = await LanguageClient.From(options => options
+            .WithInput(clientPipe)
+            .WithOutput(clientPipe)
+            .OnShowMessageRequest((ShowMessageRequestParams _, CancellationToken _) => Task.FromResult(new MessageActionItem { Title = "OK" })), timeout.Token);
+
+        Assert.AreEqual("OK", app.Answer);
+        await client.Shutdown();
+        await running.WaitAsync(timeout.Token);
+    }
+
+    private sealed class AskingApp(IServerStateProvider state, ILanguageServerProtocolTransportLayer transport) : RDCoreServerApp(
+        Options.Create(new SdkAppOptions()), state, Substitute.For<IHealthCheckService<RDCoreServerApp>>(), transport, Substitute.For<ILogger<RDCoreServerApp>>())
+    {
+        public string? Answer { get; private set; }
+
+        public override CoreServerComponent PlatformComponent => CoreServerComponent.LanguageServer;
+
+        protected override void ConfigureHandlers(IRDCoreLSPHandlerConfigurationBuilder builder) { }
+        protected override void RegisterServerCapabilities(ILanguageServer server, ClientCapabilities clientCapabilities) { }
+
+        protected override async Task OnLanguageServerInitializeAsync(ILanguageServer server, InitializeParams request, CancellationToken cancellationToken)
+            => Answer = (await server.Window.ShowMessageRequest(new ShowMessageRequestParams { Type = MessageType.Info, Message = "?" }, cancellationToken))?.Title;
     }
 
     // OmniSharp completes the server's output before its input as it handles exit: a stream disposed with the output fails the read that waits on it.
@@ -292,6 +394,74 @@ public sealed class ServerConnectionTests
         public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         public override void Flush() { }
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    // a reader read as the one it wraps, which says when its loop has handled two messages, each there whole, and comes back for a third.
+    private sealed class CountedReader(PipeReader inner) : PipeReader
+    {
+        private readonly TaskCompletionSource _thirdRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _reads;
+
+        public Task ThirdRead => _thirdRead.Task;
+
+        public override ValueTask<ReadResult> ReadAsync(CancellationToken cancellationToken = default)
+        {
+            if (++_reads == 3)
+            {
+                _thirdRead.SetResult();
+            }
+
+            return inner.ReadAsync(cancellationToken);
+        }
+
+        public override bool TryRead(out ReadResult result) => inner.TryRead(out result);
+        public override void AdvanceTo(SequencePosition consumed) => inner.AdvanceTo(consumed);
+        public override void AdvanceTo(SequencePosition consumed, SequencePosition examined) => inner.AdvanceTo(consumed, examined);
+        public override void CancelPendingRead() => inner.CancelPendingRead();
+        public override void Complete(Exception? exception = null) => inner.Complete(exception);
+        public override ValueTask CompleteAsync(Exception? exception = null) => inner.CompleteAsync(exception);
+    }
+
+    // a stream of the messages that arrive, one to a read, which says when they are all read: its reader comes back for more once it has passed on
+    // what it read.
+    private sealed class ArrivingStream : Stream
+    {
+        private readonly Channel<byte[]> _arrived = Channel.CreateUnbounded<byte[]>();
+        private readonly SemaphoreSlim _allRead = new(0);
+        private bool _read;
+
+        public void Arrive(string message)
+        {
+            var body = Encoding.UTF8.GetBytes(message);
+            _arrived.Writer.TryWrite([.. Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n"), .. body]);
+        }
+
+        // once for each message.
+        public void WaitUntilRead(CancellationToken token) => _allRead.Wait(token);
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_read)
+            {
+                _allRead.Release();
+            }
+
+            var message = await _arrived.Reader.ReadAsync(cancellationToken);
+            message.CopyTo(buffer);
+            _read = true;
+            return message.Length;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Flush() => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
