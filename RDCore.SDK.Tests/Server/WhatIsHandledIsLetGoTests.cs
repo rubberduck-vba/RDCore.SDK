@@ -50,7 +50,7 @@ public sealed class WhatIsHandledIsLetGoTests
 
     public enum Connected { Server, LanguageServer, LanguageClient }
 
-    // notes the parameters and the id of what is received, and holds neither.
+    // notes the parameters of what is received, and the id of a request or the method of a notification. It holds none of them.
     private sealed class Notes : Receiver
     {
         public List<WeakReference> Parameters { get; } = [];

@@ -23,8 +23,8 @@ namespace RDCore.SDK.Server.Services;
 /// <see cref="KeptAtMost"/> messages handled in order and none is being handled, it is given an empty one handled in parallel before the next.
 /// </para>
 /// <para>
-/// Messages handled in parallel are never followed by an empty one, and their stand-ins stay: the next message could then start later than what is read
-/// after it, such as the answer to a request of ours.
+/// Messages handled in parallel are never followed by an empty one, and their stand-ins stay until one handled in order arrives: the next
+/// message could then start later than what is read after it, such as the answer to a request of ours.
 /// </para>
 /// </remarks>
 internal sealed class RDCoreRequestInvoker : DefaultRequestInvoker
