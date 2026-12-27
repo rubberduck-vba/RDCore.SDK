@@ -425,7 +425,8 @@ public sealed class ServerConnectionTests
         public override ValueTask CompleteAsync(Exception? exception = null) => inner.CompleteAsync(exception);
     }
 
-    // a stream of the messages that arrive, one to a read, which says when they are all read: its reader comes back for more once it has passed on what it read.
+    // a stream of the messages that arrive, one to a read, which says when they are all read: its reader comes back for more once it has passed on
+    // what it read.
     private sealed class ArrivingStream : Stream
     {
         private readonly Channel<byte[]> _arrived = Channel.CreateUnbounded<byte[]>();
