@@ -169,16 +169,18 @@ public sealed class ExcludedDirectivesTests
     }
 
     [TestMethod]
-    public void WhatStartsInADeadBranch_BothItsEndsIncluded_IsInOne()
+    public void WhatStartsInADeadBranch_BothItsEndsIncluded_IsOfThatBranch()
     {
-        var parse = ModuleParseResult.Success(ModuleOf()).WithExcludedDirectives([new SourceLocation(Module, new SourceRange(2, 4, 4, 2))]);
+        SourceLocation first = new(Module, new SourceRange(2, 4, 4, 2)), second = new(Module, new SourceRange(6, 0, 7, 3));
+        var parse = ModuleParseResult.Success(ModuleOf()).WithExcludedDirectives([first, second]);
         SourceLocation Starting(int line, int character, Uri? file = null) => new(file ?? Module, new SourceRange(line, character, 9, 0));
 
-        Assert.IsTrue(parse.IsInDeadBranch(Starting(2, 4)));
-        Assert.IsTrue(parse.IsInDeadBranch(Starting(4, 2)));
-        Assert.IsFalse(parse.IsInDeadBranch(Starting(2, 3)));
-        Assert.IsFalse(parse.IsInDeadBranch(Starting(4, 3)));
-        Assert.IsFalse(parse.IsInDeadBranch(Starting(3, 0, Other)));
+        Assert.AreEqual(first, parse.DeadBranchAt(Starting(2, 4)));
+        Assert.AreEqual(first, parse.DeadBranchAt(Starting(4, 2)));
+        Assert.AreEqual(second, parse.DeadBranchAt(Starting(6, 5)));
+        Assert.IsNull(parse.DeadBranchAt(Starting(2, 3)));
+        Assert.IsNull(parse.DeadBranchAt(Starting(4, 3)));
+        Assert.IsNull(parse.DeadBranchAt(Starting(3, 0, Other)));
     }
 
     // the environment host evaluates the directives itself: what it is sent does not say what the sender was told.

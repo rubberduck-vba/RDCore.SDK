@@ -100,7 +100,7 @@ public record class ModuleParseResult
     /// </summary>
     /// <remarks>
     /// The parser reads every branch and never sets it: whoever chooses a module's parse does, once it knows the dead branches
-    /// (<see cref="WithExcludedDirectives"/>), so that whoever reads the module's declarations can tell the live ones (<see cref="IsInDeadBranch"/>). The two
+    /// (<see cref="WithExcludedDirectives"/>), so that whoever reads the module's declarations can tell the live ones (<see cref="DeadBranchAt"/>). The two
     /// meanings of an empty list need not be told apart to choose among the declarations of a name that is written in two branches of a block: at most one of
     /// the branches is live, so another is in the list once the branches are known.
     /// <para>
@@ -136,21 +136,23 @@ public record class ModuleParseResult
     }
 
     /// <summary>
-    /// Whether what is written at a location is in one of the <see cref="DeadBranches"/>, and so is not part of the module (<strong>MS-VBAL §3.4</strong>).
+    /// The one of the <see cref="DeadBranches"/> that holds what is written at a location, which is then not part of the module
+    /// (<strong>MS-VBAL §3.4</strong>).
     /// </summary>
     /// <param name="location">Where it is written: its file, and the start of its range. Both ends of a branch are in it.</param>
-    /// <returns><see langword="false"/> for every location when <see cref="DeadBranches"/> is empty.</returns>
-    public bool IsInDeadBranch(Source.SourceLocation location)
+    /// <returns>The branch, the first of the list when several hold the location; <see langword="null"/> when none does, which is everywhere when the list is
+    /// empty.</returns>
+    public Source.SourceLocation? DeadBranchAt(Source.SourceLocation location)
     {
         foreach (var branch in DeadBranches)
         {
             if (ModuleNodeExtensions.Holds(branch, location))
             {
-                return true;
+                return branch;
             }
         }
 
-        return false;
+        return null;
     }
 
     // whether a file is the one this is the parse of: the trees of its blocks are in it too, and are all there is when its own could not be read.
