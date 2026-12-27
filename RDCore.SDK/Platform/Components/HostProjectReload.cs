@@ -3,6 +3,7 @@ using OmniSharp.Extensions.JsonRpc;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Workspace;
+using NewtonsoftConverter = Newtonsoft.Json.JsonConverterAttribute;
 
 namespace RDCore.SDK.Platform.Components;
 
@@ -54,6 +55,8 @@ public record class HostProjectReloadParams : IRequest, IRequest<HostProjectRelo
     /// is an empty file until it is saved. The component takes the modules of each file this lists from here, and reads every other file the project lists
     /// from disk. A sender that has no buffers, or one built on an SDK without this member, leaves it out, and every file is read from disk.
     /// </remarks>
+    // through System.Text.Json: OmniSharp's serializer writes the keys of a dictionary in camel case, and Board.cls is not board.cls to the component.
+    [NewtonsoftConverter(typeof(SystemTextJsonBridge<IReadOnlyDictionary<string, IReadOnlyList<DeclaredModule>>>))]
     public IReadOnlyDictionary<string, IReadOnlyList<DeclaredModule>>? KnownModules { get; init; }
 }
 
