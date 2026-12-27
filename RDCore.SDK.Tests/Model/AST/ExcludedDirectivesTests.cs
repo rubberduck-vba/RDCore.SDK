@@ -6,6 +6,7 @@ using RDCore.SDK.Model.AST.Directives;
 using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
+using RDCore.SDK.Platform.Protocol;
 using System.Text.Json;
 
 namespace RDCore.Tests.Model.AST;
@@ -112,7 +113,8 @@ public sealed class ExcludedDirectivesTests
         var marked = parse.WithExcludedDirectives([Branch(1)]);
 
         Assert.AreSame(written, written.WithExcludedDirectives([]));
-        Assert.AreSame(parse, parse.WithExcludedDirectives([Branch(9)]));
+        Assert.AreSame(parse, parse.WithExcludedDirectives([]));
+        Assert.AreSame(parse, parse.WithExcludedDirectives([Branch(1, Other)]));
         Assert.AreSame(marked, marked.WithExcludedDirectives([Branch(1)]));
     }
 
@@ -133,6 +135,64 @@ public sealed class ExcludedDirectivesTests
         var marked = parse.WithExcludedDirectives([Branch(2)]);
 
         Assert.AreEqual(0, marked.BlockModules.Single().SyntaxTree.GetOptionBase());
+    }
+
+    // a branch that holds no directive is kept too: what it declares is not part of the module either.
+    [TestMethod]
+    public void TheParse_KeepsTheDeadBranchesOfItsFile_AndTheTreeWhenNoDirectiveChanges()
+    {
+        var written = ModuleOf(Option(ModuleOptions.OptionBase1, 1));
+        var parse = ModuleParseResult.Success(written);
+
+        var marked = parse.WithExcludedDirectives([Branch(8), Branch(8, Other), Branch(5)]);
+
+        CollectionAssert.AreEqual(new[] { Branch(8), Branch(5) }, marked.DeadBranches.ToArray());
+        Assert.AreSame(written, marked.SyntaxTree);
+        Assert.IsEmpty(parse.DeadBranches);
+    }
+
+    [TestMethod]
+    public void MarkingAgain_ReplacesTheDeadBranches()
+    {
+        var marked = ModuleParseResult.Success(ModuleOf()).WithExcludedDirectives([Branch(1)]);
+
+        CollectionAssert.AreEqual(new[] { Branch(2) }, marked.WithExcludedDirectives([Branch(2)]).DeadBranches.ToArray());
+        Assert.IsEmpty(marked.WithExcludedDirectives([]).DeadBranches);
+    }
+
+    [TestMethod]
+    public void TheDeadBranchesOfAFileWhoseOwnModuleCouldNotBeRead_AreThoseOfItsBlocks()
+    {
+        var parse = new ModuleParseResult { BlockModules = [new BlockModule("Class1", ModuleType.ClassModule, Module, new SourceRange(1, 0, 3, 9), ModuleOf())] };
+
+        CollectionAssert.AreEqual(new[] { Branch(2) }, parse.WithExcludedDirectives([Branch(2), Branch(2, Other)]).DeadBranches.ToArray());
+    }
+
+    [TestMethod]
+    public void WhatStartsInADeadBranch_BothItsEndsIncluded_IsOfThatBranch()
+    {
+        SourceLocation first = new(Module, new SourceRange(2, 4, 4, 2)), second = new(Module, new SourceRange(6, 0, 7, 3));
+        var parse = ModuleParseResult.Success(ModuleOf()).WithExcludedDirectives([first, second]);
+        SourceLocation Starting(int line, int character, Uri? file = null) => new(file ?? Module, new SourceRange(line, character, 9, 0));
+
+        Assert.AreEqual(first, parse.DeadBranchAt(Starting(2, 4)));
+        Assert.AreEqual(first, parse.DeadBranchAt(Starting(4, 2)));
+        Assert.AreEqual(second, parse.DeadBranchAt(Starting(6, 5)));
+        Assert.IsNull(parse.DeadBranchAt(Starting(2, 3)));
+        Assert.IsNull(parse.DeadBranchAt(Starting(4, 3)));
+        Assert.IsNull(parse.DeadBranchAt(Starting(3, 0, Other)));
+    }
+
+    // the environment host evaluates the directives itself: what it is sent does not say what the sender was told.
+    [TestMethod]
+    public void TheDeadBranches_AreNotWrittenWithTheParse()
+    {
+        var marked = ModuleParseResult.Success(ModuleOf()).WithExcludedDirectives([Branch(1)]);
+
+        var json = PlatformJson.Serialize(marked);
+
+        Assert.IsFalse(json.Contains(nameof(ModuleParseResult.DeadBranches), StringComparison.OrdinalIgnoreCase), json);
+        Assert.IsEmpty(PlatformJson.Deserialize<ModuleParseResult>(json).DeadBranches);
     }
 
     // the parse goes to the environment host as JSON.
