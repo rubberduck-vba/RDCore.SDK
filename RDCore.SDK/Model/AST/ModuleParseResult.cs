@@ -3,6 +3,7 @@ using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.Errors;
 using RDCore.SDK.Workspace.Forms;
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Model.AST;
 
@@ -93,16 +94,68 @@ public record class ModuleParseResult
     /// </remarks>
     public ModuleParseResult? First { get; init; }
 
+    /// <summary>
+    /// The branches of the module's <c>#If</c> blocks that are not live, each where it is in the file it is written in (<strong>MS-VBAL §3.4</strong>): what
+    /// they declare is in <see cref="SyntaxTree"/>, and is not part of the module. Empty when every branch is live, and when nobody has said which are.
+    /// </summary>
+    /// <remarks>
+    /// The parser reads every branch and never sets it: whoever chooses a module's parse does, once it knows the dead branches
+    /// (<see cref="WithExcludedDirectives"/>), so that whoever reads the module's declarations can tell the live ones (<see cref="IsInDeadBranch"/>). The two
+    /// meanings of an empty list need not be told apart to choose among the declarations of a name that is written in two branches of a block: at most one of
+    /// the branches is live, so another is in the list once the branches are known.
+    /// <para>
+    /// The parse of a block's module (<see cref="BlockRange"/>) has the dead branches of its whole file, as positions in its tree are the file's.
+    /// </para>
+    /// <para>
+    /// It is not written when the parse is serialized: the environment host evaluates the directives itself.
+    /// </para>
+    /// </remarks>
+    [JsonIgnore]
+    public ImmutableArray<Source.SourceLocation> DeadBranches { get; init; } = [];
+
     public bool IsSuccess => SyntaxTree is not null && SyntaxErrors.Length == 0;
 
     /// <summary>
     /// The parse with the directives of <see cref="SyntaxTree"/> and of each of <see cref="BlockModules"/> marked as
-    /// <see cref="ModuleNodeExtensions.WithExcludedDirectives"/> marks them (<strong>MS-VBAL §3.4</strong>). <see cref="First"/> is left as it is.
+    /// <see cref="ModuleNodeExtensions.WithExcludedDirectives"/> marks them (<strong>MS-VBAL §3.4</strong>), and with <paramref name="dead"/> as its
+    /// <see cref="DeadBranches"/>. <see cref="First"/> is left as it is.
     /// </summary>
-    /// <param name="dead">Where the branches that are not live are, each in the file it is written in. Empty when every branch is live.</param>
-    /// <returns>A copy of the parse with the directives marked; this instance when every directive already says what <paramref name="dead"/> says.</returns>
+    /// <param name="dead">Where the branches that are not live are, each in the file it is written in. One of a file that this is not the parse of is left
+    /// out. Empty when every branch is live.</param>
+    /// <returns>A copy of the parse with the directives marked and the dead branches it is given; this instance when every directive and
+    /// <see cref="DeadBranches"/> already say what <paramref name="dead"/> says.</returns>
+    /// <remarks>
+    /// The locations are positions of this parse. For a parse of the module as edited, whose positions are not those the branches were evaluated at, they are
+    /// what <c>ConditionalCompilationBlocks.DeadLocations</c> gives of the edited parse's own blocks: the parse takes them, and keeps them.
+    /// </remarks>
     public ModuleParseResult WithExcludedDirectives(IReadOnlyCollection<Source.SourceLocation> dead)
-        => WithEachTree(ModuleNodeExtensions.WithExcludedDirectives, dead);
+    {
+        var marked = WithEachTree(ModuleNodeExtensions.WithExcludedDirectives, dead);
+        ImmutableArray<Source.SourceLocation> own = dead.Count == 0 ? [] : [.. dead.Where(branch => IsOfFile(branch.Uri))];
+        return own.AsSpan().SequenceEqual(DeadBranches.AsSpan()) ? marked : marked with { DeadBranches = own };
+    }
+
+    /// <summary>
+    /// Whether what is written at a location is in one of the <see cref="DeadBranches"/>, and so is not part of the module (<strong>MS-VBAL §3.4</strong>).
+    /// </summary>
+    /// <param name="location">Where it is written: its file, and the start of its range. Both ends of a branch are in it.</param>
+    /// <returns><see langword="false"/> for every location when <see cref="DeadBranches"/> is empty.</returns>
+    public bool IsInDeadBranch(Source.SourceLocation location)
+    {
+        foreach (var branch in DeadBranches)
+        {
+            if (ModuleNodeExtensions.Holds(branch, location))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // whether a file is the one this is the parse of: the trees of its blocks are in it too, and are all there is when its own could not be read.
+    private bool IsOfFile(Uri file)
+        => SyntaxTree?.SourceLocation.Uri == file || BlockModules.Any(block => block.SyntaxTree.SourceLocation.Uri == file);
 
     /// <summary>
     /// The parse with the procedures of <see cref="SyntaxTree"/> and of each of <see cref="BlockModules"/> given their live headers, as

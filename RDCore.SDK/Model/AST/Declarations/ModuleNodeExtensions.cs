@@ -224,7 +224,7 @@ public static class ModuleNodeExtensions
     private static bool IsDead(IReadOnlyCollection<SourceLocation> dead, SourceLocation location) => dead.Any(branch => Holds(branch, location));
 
     // whether the branch holds where something starts: the range of a branch is inclusive of both its ends, and one of another file holds nothing.
-    private static bool Holds(SourceLocation branch, SourceLocation location)
+    internal static bool Holds(SourceLocation branch, SourceLocation location)
         => branch.Uri == location.Uri && location.Range.Start >= branch.Range.Start && location.Range.Start <= branch.Range.End;
 
     // the module's Option directives that are part of it: not those of a dead branch (MS-VBAL §3.4).

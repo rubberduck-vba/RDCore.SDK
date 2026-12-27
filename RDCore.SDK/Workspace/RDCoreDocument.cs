@@ -53,8 +53,8 @@ public sealed record class RDCoreDocument(Uri File, ModuleParseResult Parse)
     /// The header and the end lines of a block (<see cref="BlockBoundaryTriviaNode"/>) are the file's, and no module's: a comment on either is the file's own
     /// module's. Positions are the file's, as in the file's parse.
     /// <para>
-    /// A block's module has the file's <see cref="ModuleParseResult.LineEnding"/>, and no <see cref="ModuleParseResult.Designer"/>; the file's own module has
-    /// the file's line ending and designer. Neither has <see cref="ModuleParseResult.BlockModules"/>. The module's <see cref="ModuleParseResult.First"/> is
+    /// A block's module has the file's <see cref="ModuleParseResult.LineEnding"/> and <see cref="ModuleParseResult.DeadBranches"/>, and no
+    /// <see cref="ModuleParseResult.Designer"/>; the file's own module has the file's line ending, dead branches and designer. Neither has <see cref="ModuleParseResult.BlockModules"/>. The module's <see cref="ModuleParseResult.First"/> is
     /// the file's, cut by the same rule: the module's part of the parse of the text as written. A block's module has its block's range
     /// (<see cref="ModuleParseResult.BlockRange"/>), and the file's own module none. A file with no block has the file's parse as its own module's.
     /// </para>
@@ -90,6 +90,7 @@ public sealed record class RDCoreDocument(Uri File, ModuleParseResult Parse)
             PrecompilerTrivia = [.. Parse.PrecompilerTrivia.Where(node => Holds(node.SourceLocation.Range.Start))],
             SyntaxErrors = [.. Parse.SyntaxErrors.Where(error => Holds(error.Location.Range.Start))],
             LineEnding = Parse.LineEnding,
+            DeadBranches = Parse.DeadBranches,
             Designer = block is null ? Parse.Designer : null,
             BlockRange = block?.Range,
             BlockLines = block is null

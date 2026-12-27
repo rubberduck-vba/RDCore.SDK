@@ -104,6 +104,20 @@ public sealed class RDCoreDocumentTests
         Assert.AreEqual(("\n", 0), (ofTheBlock.LineEnding, ofTheBlock.BlockModules.Length));
     }
 
+    // positions in a block's tree are the file's, so each module is asked of the branches where the file has them.
+    [TestMethod]
+    public void EachModulesParse_HasTheDeadBranchesOfItsFile()
+    {
+        var logger = RDCoreDocument.BlockUri(File, "Logger");
+        var block = new BlockModule("Logger", ModuleType.ClassModule, logger, new SourceRange(2, 0, 5, 9), Module(logger, File, 3, 4));
+        SourceLocation[] dead = [new(File, new SourceRange(1, 0, 1, 0)), new(File, new SourceRange(4, 0, 4, 0))];
+        var document = new RDCoreDocument(File,
+            (ModuleParseResult.Success(Module(File, File, 0, 9)) with { BlockModules = [block] }).WithExcludedDirectives(dead));
+
+        CollectionAssert.AreEqual(dead, document.ParseOf(File)!.DeadBranches.ToArray());
+        CollectionAssert.AreEqual(dead, document.ParseOf(logger)!.DeadBranches.ToArray());
+    }
+
     [TestMethod]
     public void TheCommentLinesDirectlyAboveABlocksHeader_AreThatBlocksModules_AndEveryOtherCommentOutsideTheBlocksIsTheFilesOwn()
     {
