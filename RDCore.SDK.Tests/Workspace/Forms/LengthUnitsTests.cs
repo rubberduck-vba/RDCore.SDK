@@ -19,7 +19,7 @@ public sealed class LengthUnitsTests
         Assert.AreEqual(72d, LengthUnits.PixelsToPoints(96));
         Assert.AreEqual(192d, LengthUnits.InchesToPixels(2));
         Assert.AreEqual(2d, LengthUnits.PixelsToInches(192));
-        Assert.AreEqual(0.5, LengthUnits.PixelsToTwips(1d / 30));
+        Assert.AreEqual(7.5, LengthUnits.PixelsToTwips(0.5));
     }
 
     [TestMethod]
