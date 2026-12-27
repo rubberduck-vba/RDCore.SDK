@@ -146,6 +146,26 @@ public sealed class VBArrayValueRecordLetTests
         Assert.IsTrue(lines.TryGetRecordField(index, Price, RecordFieldEncoding.Double, out _), "a known field let over it is known again");
     }
 
+    // the same for a field of the record inside the record, the outer record's own fields all known.
+    [TestMethod]
+    public void AFieldNotKnownOfANestedRecord_IsCopiedNotKnown()
+    {
+        var lines = Lines();
+        var line = NewLine(7, 0.25, 3, 1.5);
+        Assert.IsTrue(((VBUserDefinedTypeValue)line.FieldAt(2)!).TryLetFieldAt(0, new VBLongValue(4).AsIndeterminate()));
+
+        Assert.IsTrue(lines.TryLetRecordAt(1, line));
+
+        Assert.IsFalse(lines.TryGetRecordField(1, X, RecordFieldEncoding.Int32, out _), "At.X is not known: not read in place");
+        Assert.IsTrue(lines.TryGetRecordField(1, Y, RecordFieldEncoding.Double, out _), "At.Y is");
+        var back = NewLine(1, 1, 1, 1);
+        Assert.IsTrue(back.TryLetFromElement(lines, 1));
+        Assert.IsTrue(((VBUserDefinedTypeValue)back.FieldAt(2)!).FieldAt(0)!.IsIndeterminate);
+
+        Assert.IsTrue(lines.TryLetRecordAt(1, NewLine(2, 2, 2, 2)));
+        Assert.IsTrue(lines.TryGetRecordField(1, X, RecordFieldEncoding.Int32, out _), "a known field let over it is known again");
+    }
+
     // an element let from an element at another index of another array takes the knowledge of each field of its source, as a record let field by field
     // from the same record does, and its neighbours keep theirs.
     [TestMethod]
