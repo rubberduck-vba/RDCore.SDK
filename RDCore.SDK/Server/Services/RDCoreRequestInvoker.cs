@@ -19,27 +19,53 @@ namespace RDCore.SDK.Server.Services;
 /// leaves it once the request is handled, or abandoned, and the next message is scheduled.
 /// </para>
 /// <para>
-/// The scheduler still keeps the stand-ins, and what it made to schedule them, until a message of the other kind arrives.
+/// The scheduler keeps the stand-ins, and what it made to schedule them, until a message of the other kind arrives. So once it was given
+/// <see cref="KeptAtMost"/> messages handled in order and none is being handled, it is given an empty one handled in parallel before the next.
+/// </para>
+/// <para>
+/// Messages handled in parallel are never followed by an empty one, and their stand-ins stay until one handled in order arrives: the next
+/// message could then start later than what is read after it, such as the answer to a request of ours.
 /// </para>
 /// </remarks>
-/// <param name="router">Hands a request or a notification to its handler.</param>
-/// <param name="output">Sends the answers.</param>
-/// <param name="identifier">Says whether a message is handled in order or in parallel.</param>
-/// <param name="options">The timeout and the concurrency of the server or the client.</param>
-/// <param name="loggerFactory">Makes OmniSharp's own loggers.</param>
-/// <param name="scheduler">Times what is handled, for the timeout: the default scheduler of the server or the client.</param>
-internal sealed class RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> router, IOutputHandler output, IRequestProcessIdentifier identifier,
-    RequestInvokerOptions options, ILoggerFactory loggerFactory, IScheduler scheduler)
-    : DefaultRequestInvoker(new Router(router), output, identifier, options, loggerFactory, scheduler)
+internal sealed class RDCoreRequestInvoker : DefaultRequestInvoker
 {
+    // how many messages handled in order the scheduler is given before it is made to let go of them.
+    private const int KeptAtMost = 64;
+
+    private readonly Queue _queue;
+
+    /// <summary>
+    /// Takes what OmniSharp gives its own invoker.
+    /// </summary>
+    /// <param name="router">Hands a request or a notification to its handler.</param>
+    /// <param name="output">Sends the answers.</param>
+    /// <param name="identifier">Says whether a message is handled in order or in parallel.</param>
+    /// <param name="options">The timeout and the concurrency of the server or the client.</param>
+    /// <param name="loggerFactory">Makes OmniSharp's own loggers.</param>
+    /// <param name="scheduler">Times what is handled, for the timeout: the default scheduler of the server or the client.</param>
+    public RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> router, IOutputHandler output, IRequestProcessIdentifier identifier,
+        RequestInvokerOptions options, ILoggerFactory loggerFactory, IScheduler scheduler)
+        : this(router, output, new Queue(identifier), options, loggerFactory, scheduler)
+    {
+    }
+
+    // the base class asks the same object what kind a message is.
+    private RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> router, IOutputHandler output, Queue queue,
+        RequestInvokerOptions options, ILoggerFactory loggerFactory, IScheduler scheduler)
+        : base(new Router(router, queue), output, queue, options, loggerFactory, scheduler)
+    {
+        _queue = queue;
+    }
+
     // the last request scheduled. OmniSharp's one reader adds its handle to the table after InvokeRequest returns, and before it reads another message.
     private Handle? _last;
 
     public override RequestInvocationHandle InvokeRequest(IRequestDescriptor<IHandlerDescriptor?> descriptor, Request request)
     {
         LastIsInTheTable();
+        TurnIfIdle(descriptor);
         var handle = new Handle(request);
-        var standIn = new RequestStandIn(request, handle);
+        var standIn = new RequestStandIn(request, handle, _queue);
         var scheduled = base.InvokeRequest(descriptor, standIn);
 
         // a request abandoned while it waits its turn (ContentModified) is never routed. That takes a later message, so it is not missed here.
@@ -54,7 +80,28 @@ internal sealed class RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> r
     public override void InvokeNotification(IRequestDescriptor<IHandlerDescriptor?> descriptor, Notification notification)
     {
         LastIsInTheTable();
+        TurnIfIdle(descriptor);
         base.InvokeNotification(descriptor, new NotificationStandIn(notification));
+    }
+
+    // schedules an empty message handled in parallel, so that the scheduler lets go of those handled in order. The one arriving then replaces it.
+    private void TurnIfIdle(IRequestDescriptor<IHandlerDescriptor?> descriptor)
+    {
+        if (!_queue.IsDue(descriptor.Default!))
+        {
+            return;
+        }
+
+        _queue.Turning = true;
+        try
+        {
+            // the descriptor is only there because the base class asks for one: the empty message goes to no handler.
+            base.InvokeNotification(descriptor, new Turn());
+        }
+        finally
+        {
+            _queue.Turning = false;
+        }
     }
 
     private void LastIsInTheTable()
@@ -77,7 +124,45 @@ internal sealed class RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> r
         }
     }
 
-    private sealed class RequestStandIn(Request request, Handle handle) : Request(request.Id, request.Method, null)
+    // says what kind the scheduler's messages are, and counts them. All but Ended is called by OmniSharp's one reader.
+    private sealed class Queue(IRequestProcessIdentifier identifier) : IRequestProcessIdentifier
+    {
+        // of the messages the scheduler was last given: it starts with those handled in order.
+        private RequestProcessType _kind = RequestProcessType.Serial;
+        private int _given;
+        private int _unhandled;
+
+        // the empty message is being scheduled.
+        public bool Turning { get; set; }
+
+        public RequestProcessType Identify(IHandlerDescriptor descriptor)
+        {
+            var kind = Turning ? RequestProcessType.Parallel : identifier.Identify(descriptor);
+            if (kind != _kind)
+            {
+                (_kind, _given) = (kind, 0);
+            }
+
+            _given++;
+            if (!Turning)
+            {
+                _ = Interlocked.Increment(ref _unhandled);
+            }
+
+            return kind;
+        }
+
+        public void Ended() => Interlocked.Decrement(ref _unhandled);
+
+        public bool IsDue(IHandlerDescriptor arriving)
+            => _kind == RequestProcessType.Serial && _given >= KeptAtMost && Volatile.Read(ref _unhandled) == 0
+                // one handled in parallel replaces them itself.
+                && identifier.Identify(arriving) == RequestProcessType.Serial;
+    }
+
+    private sealed class Turn() : Notification("rdcore/turn", null);
+
+    private sealed class RequestStandIn(Request request, Handle handle, Queue queue) : Request(request.Id, request.Method, null)
     {
         private Request? _received = request;
         private int _ended;
@@ -90,6 +175,7 @@ internal sealed class RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> r
             _received = null;
             if (Interlocked.Exchange(ref _ended, 1) == 0)
             {
+                queue.Ended();
                 handle.Release();
             }
         }
@@ -102,8 +188,8 @@ internal sealed class RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> r
         public Notification Take() => Interlocked.Exchange(ref _received, null)!;
     }
 
-    // what the scheduler routes is always a stand-in, once: the handler is given the message received.
-    private sealed class Router(IRequestRouter<IHandlerDescriptor?> router) : IRequestRouter<IHandlerDescriptor?>
+    // what the scheduler routes is a stand-in or an empty message, once: the handler is given the message received.
+    private sealed class Router(IRequestRouter<IHandlerDescriptor?> router, Queue queue) : IRequestRouter<IHandlerDescriptor?>
     {
         public async Task<ErrorResponse> RouteRequest(IRequestDescriptor<IHandlerDescriptor?> descriptors, Request request, CancellationToken token)
         {
@@ -118,8 +204,22 @@ internal sealed class RDCoreRequestInvoker(IRequestRouter<IHandlerDescriptor?> r
             }
         }
 
-        public Task RouteNotification(IRequestDescriptor<IHandlerDescriptor?> descriptors, Notification notification, CancellationToken token)
-            => router.RouteNotification(descriptors, ((NotificationStandIn)notification).Take(), token);
+        public async Task RouteNotification(IRequestDescriptor<IHandlerDescriptor?> descriptors, Notification notification, CancellationToken token)
+        {
+            if (notification is Turn)
+            {
+                return;
+            }
+
+            try
+            {
+                await router.RouteNotification(descriptors, ((NotificationStandIn)notification).Take(), token).ConfigureAwait(false);
+            }
+            finally
+            {
+                queue.Ended();
+            }
+        }
 
         public IRequestDescriptor<IHandlerDescriptor?> GetDescriptors(Notification notification) => router.GetDescriptors(notification);
 
