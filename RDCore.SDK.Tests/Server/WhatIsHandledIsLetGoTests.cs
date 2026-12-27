@@ -44,6 +44,10 @@ public sealed class WhatIsHandledIsLetGoTests
 
     private const int Messages = 5;
 
+    // what RDCoreRequestInvoker.KeptAtMost says, and three times as many.
+    private const int KeptAtMost = 64;
+    private const int ManyMessages = 3 * KeptAtMost;
+
     public enum Connected { Server, LanguageServer, LanguageClient }
 
     // notes the parameters and the id of what is received, and holds neither.
@@ -52,6 +56,8 @@ public sealed class WhatIsHandledIsLetGoTests
         public List<WeakReference> Parameters { get; } = [];
 
         public List<WeakReference> Ids { get; } = [];
+
+        public List<WeakReference> Methods { get; } = [];
 
         public bool Noting { get; set; } = true;
 
@@ -64,6 +70,10 @@ public sealed class WhatIsHandledIsLetGoTests
                 if (renor.Request is { } request)
                 {
                     Ids.Add(new WeakReference(request.Id));
+                }
+                else
+                {
+                    Methods.Add(new WeakReference(renor.Notification?.Method));
                 }
             }
 
@@ -333,6 +343,82 @@ public sealed class WhatIsHandledIsLetGoTests
         Assert.AreEqual(0, await peer.StillHeldAsync(peer.Notes.Parameters, RequestProcessType.Serial));
     }
 
+    // the scheduler is made to let go of the stand-ins: nothing but messages handled in order arrives.
+    [TestMethod]
+    public async Task HandledRequestsInOrder_AreKeptUpToABound()
+    {
+        using var peer = await Peer.StartAsync();
+
+        for (var sent = 0; sent < ManyMessages; sent++)
+        {
+            Assert.IsNull((await peer.RequestAsync(RequestProcessType.Serial, "answers"))["error"]);
+        }
+
+        Assert.HasCount(ManyMessages, peer.Notes.Ids);
+        Assert.IsLessThanOrEqualTo(KeptAtMost, Peer.Held(peer.Notes.Ids));
+    }
+
+    [TestMethod]
+    public async Task HandledNotificationsInOrder_AreKeptUpToABound()
+    {
+        using var peer = await Peer.StartAsync();
+
+        for (var sent = 0; sent < ManyMessages; sent++)
+        {
+            await peer.NotifyAsync();
+        }
+
+        _ = await peer.RequestAsync(RequestProcessType.Serial, "answers");
+
+        Assert.HasCount(ManyMessages, peer.Notes.Methods);
+        Assert.IsLessThanOrEqualTo(KeptAtMost, Peer.Held(peer.Notes.Methods));
+    }
+
+    // an empty message would hold up the next one until the earlier ones are done with: all their stand-ins are still there.
+    [TestMethod]
+    public async Task MessagesInParallel_AreNeverFollowedByAnEmptyOne()
+    {
+        const int Sent = 2 * KeptAtMost;
+        using var peer = await Peer.StartAsync();
+
+        for (var sent = 0; sent < Sent; sent++)
+        {
+            Assert.IsNull((await peer.RequestAsync(RequestProcessType.Parallel, "answers"))["error"]);
+        }
+
+        Assert.AreEqual(Sent, Peer.Held(peer.Notes.Ids));
+    }
+
+    [TestMethod]
+    public async Task RequestsInOrder_AfterTheSchedulerLetGo_RunOneAtATime_AsTheyWereSent()
+    {
+        using var peer = await Peer.StartAsync();
+        for (var sent = 0; sent < KeptAtMost; sent++)
+        {
+            _ = await peer.RequestAsync(RequestProcessType.Serial, "answers");
+        }
+
+        await AssertRunOneAtATimeAsync(peer);
+    }
+
+    [TestMethod]
+    public async Task ARequestCancelledAfterTheSchedulerLetGo_IsAnsweredThatItIs()
+    {
+        using var peer = await Peer.StartAsync();
+        for (var sent = 0; sent < KeptAtMost; sent++)
+        {
+            _ = await peer.RequestAsync(RequestProcessType.Serial, "answers");
+        }
+
+        await peer.SendAsync("1", RequestProcessType.Serial, "runs");
+        var running = await peer.StartedAsync();
+        await peer.CancelAsync("1");
+        await peer.AllIsReadAsync();
+
+        Assert.IsTrue(running.Token.IsCancellationRequested);
+        Assert.AreEqual(-32800, (int?)(await peer.AnswerAsync("1"))["error"]?["code"]);
+    }
+
     // the table: messages of both kinds arrive, so the scheduler keeps none, and the id of a request is held by its entry alone.
     [TestMethod]
     [DataRow("answers", DisplayName = "a handler that answers at once")]
@@ -482,6 +568,11 @@ public sealed class WhatIsHandledIsLetGoTests
     public async Task RequestsHandledInOrder_RunOneAtATime_AsTheyWereSent()
     {
         using var peer = await Peer.StartAsync();
+        await AssertRunOneAtATimeAsync(peer);
+    }
+
+    private static async Task AssertRunOneAtATimeAsync(Peer peer)
+    {
         string[] ids = ["1", "2", "3"];
         foreach (var id in ids)
         {
