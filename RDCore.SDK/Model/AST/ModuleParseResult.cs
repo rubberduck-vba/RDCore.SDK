@@ -99,15 +99,13 @@ public record class ModuleParseResult
     /// they declare is in <see cref="SyntaxTree"/>, and is not part of the module. Empty when every branch is live, and when nobody has said which are.
     /// </summary>
     /// <remarks>
-    /// The parser reads every branch and never sets it: whoever chooses a module's parse does, once it knows the dead branches
-    /// (<see cref="WithExcludedDirectives"/>), so that whoever reads the module's declarations can tell the live ones (<see cref="DeadBranchAt"/>). The two
-    /// meanings of an empty list need not be told apart to choose among the declarations of a name that is written in two branches of a block: at most one of
-    /// the branches is live, so another is in the list once the branches are known.
+    /// The parser reads every branch and leaves the list empty. <see cref="WithExcludedDirectives"/> sets it once the dead branches are known, and
+    /// <see cref="DeadBranchAt"/> tells whether a declaration is in one.
     /// <para>
     /// The parse of a block's module (<see cref="BlockRange"/>) has the dead branches of its whole file, as positions in its tree are the file's.
     /// </para>
     /// <para>
-    /// It is not written when the parse is serialized: the environment host evaluates the directives itself.
+    /// The list is not serialized: the environment host evaluates the directives itself.
     /// </para>
     /// </remarks>
     [JsonIgnore]
@@ -125,8 +123,8 @@ public record class ModuleParseResult
     /// <returns>A copy of the parse with the directives marked and the dead branches it is given; this instance when every directive and
     /// <see cref="DeadBranches"/> already say what <paramref name="dead"/> says.</returns>
     /// <remarks>
-    /// The locations are positions of this parse. For a parse of the module as edited, whose positions are not those the branches were evaluated at, they are
-    /// what <c>ConditionalCompilationBlocks.DeadLocations</c> gives of the edited parse's own blocks: the parse takes them, and keeps them.
+    /// The locations are positions of this parse. A parse of the module as edited takes those of its own <c>#If</c> blocks
+    /// (<c>ConditionalCompilationBlocks.DeadLocations</c>), as its positions may differ from those the branches were evaluated at.
     /// </remarks>
     public ModuleParseResult WithExcludedDirectives(IReadOnlyCollection<Source.SourceLocation> dead)
     {
