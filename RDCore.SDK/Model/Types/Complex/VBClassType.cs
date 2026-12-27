@@ -73,7 +73,7 @@ public record class VBClassType(VBClassModuleSymbol Symbol, ImmutableArray<VBTyp
     // one for each version of a class, so that two types are equal when they were made from one version, as when they held it. The value is a copy of the
     // key that holds none of what the key declares, or the key would never be collected.
     private static VBClassModuleSymbol IdentityOf(VBClassModuleSymbol classModule)
-        => Identities.GetValue(classModule, static symbol => symbol with { Members = [], DefaultInterfaceMembers = [], ImplementedInterfaces = [] });
+        => Identities.GetValue(classModule, static symbol => symbol with { Members = [], DefaultInterfaceMembers = [], ImplementedInterfaces = [], ExcludedImplementedInterfaces = [] });
 
     private static readonly ConditionalWeakTable<VBClassModuleSymbol, VBClassModuleSymbol> Identities = new();
 

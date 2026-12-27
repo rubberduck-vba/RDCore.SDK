@@ -68,13 +68,40 @@ public record class VBClassModuleSymbol : VBModuleSymbol
     public ImmutableArray<SourceLocation> ImplementedInterfaceLocations { get; init; } = [];
 
     /// <summary>
+    /// The names of this class module's <c>Implements</c> directives (<strong>MS-VBAL §5.2.4.2</strong>) that are in a branch of an <c>#If</c> block that is
+    /// not live, and that no live directive writes (<see cref="AST.Declarations.ModuleNodeExtensions.GetExcludedImplementedInterfaceNames"/>). Empty when
+    /// there is none, or the symbol was not read from source.
+    /// </summary>
+    /// <remarks>
+    /// An excluded line is not part of the module (<strong>MS-VBAL §3.4</strong>): these are never part of what the class implements when it runs or is
+    /// checked, and <see cref="ImplementedInterfaceNames"/> does not have them. They are for whoever reads the module as it is written, such as a rename
+    /// or a navigation.
+    /// </remarks>
+    public ImmutableArray<string> ExcludedImplementedInterfaceNames { get; init; } = [];
+
+    /// <summary>
+    /// Where each of <see cref="ExcludedImplementedInterfaceNames"/> is written in the source, one for each name and in the same order.
+    /// </summary>
+    public ImmutableArray<SourceLocation> ExcludedImplementedInterfaceLocations { get; init; } = [];
+
+    /// <summary>
+    /// <see cref="ExcludedImplementedInterfaceNames"/>, resolved as <see cref="ImplementedInterfaces"/> are: a name that does not resolve to a class,
+    /// the class itself, a repeat, or one of <see cref="ImplementedInterfaces"/> is not among them.
+    /// </summary>
+    /// <remarks>
+    /// These are never part of what the class implements when it runs or is checked (<strong>MS-VBAL §3.4</strong>):
+    /// <see cref="ImplementedInterfaces"/> does not have them, and <see cref="Types.Complex.VBClassType.Supertypes"/> does not either.
+    /// </remarks>
+    public ImmutableArray<VBClassModuleSymbol> ExcludedImplementedInterfaces { get; init; } = [];
+
+    /// <summary>
     /// The index of the first of <paramref name="written"/>, the names of <c>Implements</c> directives (<strong>MS-VBAL §5.2.4.2</strong>), that names this
     /// class, or <c>-1</c> when none does. A name names the class when its own name is the class's and its qualifier, if it has one, is the class's
     /// <see cref="SymbolProperties.Library"/>, or, for a class that has none, the name of the enclosing project (<see cref="VBProjectSymbol"/>), which
     /// <paramref name="resolver"/> binds; a name that is qualified like the class is preferred to a bare one, which a class of the implementing
     /// project and a class of a library may both be meant by.
     /// </summary>
-    /// <param name="written">The names, as written (<see cref="ImplementedInterfaceNames"/>).</param>
+    /// <param name="written">The names, as written (<see cref="ImplementedInterfaceNames"/> or <see cref="ExcludedImplementedInterfaceNames"/>).</param>
     /// <param name="resolver">
     /// Binds a qualifier to the project it names. <see langword="null"/> matches bare names and library qualifiers only: a class of the enclosing project
     /// is then named by a bare name alone.

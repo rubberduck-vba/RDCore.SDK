@@ -624,9 +624,36 @@ public static class ModuleNodeExtensions
     public static ImmutableArray<SourceLocation> GetImplementedInterfaceLocations(this ModuleNode module)
         => [.. ImplementsDirectivesOf(module).Select(directive => directive.Location)];
 
-    private static IEnumerable<(string Name, SourceLocation Location)> ImplementsDirectivesOf(ModuleNode module)
+    /// <summary>
+    /// The names of this module's <c>Implements</c> directives (<strong>MS-VBAL §5.2.4.2</strong>) that are <see cref="DirectiveNode.IsExcluded"/>, as
+    /// <see cref="GetImplementedInterfaceNames"/> gives those of the others: exactly as written, unresolved, in source order. A name that a directive that is
+    /// part of the module also writes, compared without regard to case, is not among them.
+    /// </summary>
+    /// <remarks>
+    /// An excluded line is not part of the module (<strong>MS-VBAL §3.4</strong>): these name no interface that the class implements when it runs or is
+    /// checked. They are for whoever reads the module as it is written, with every branch of it, such as a rename or a navigation.
+    /// </remarks>
+    /// <param name="module">The module whose directives are read.</param>
+    public static ImmutableArray<string> GetExcludedImplementedInterfaceNames(this ModuleNode module)
+        => [.. ExcludedImplementsDirectivesOf(module).Select(directive => directive.Name)];
+
+    /// <summary>
+    /// Where each of <see cref="GetExcludedImplementedInterfaceNames"/> is written: the file and the range of its <c>Implements</c> directive, one for each
+    /// name and in the same order.
+    /// </summary>
+    /// <param name="module">The module whose directives are read.</param>
+    public static ImmutableArray<SourceLocation> GetExcludedImplementedInterfaceLocations(this ModuleNode module)
+        => [.. ExcludedImplementsDirectivesOf(module).Select(directive => directive.Location)];
+
+    private static IEnumerable<(string Name, SourceLocation Location)> ExcludedImplementsDirectivesOf(ModuleNode module)
     {
-        foreach (var directive in module.Children.OfType<ImplementsDirectiveNode>().Where(directive => !directive.IsExcluded))
+        var live = ImplementsDirectivesOf(module).Select(directive => directive.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return ImplementsDirectivesOf(module, excluded: true).Where(directive => !live.Contains(directive.Name));
+    }
+
+    private static IEnumerable<(string Name, SourceLocation Location)> ImplementsDirectivesOf(ModuleNode module, bool excluded = false)
+    {
+        foreach (var directive in module.Children.OfType<ImplementsDirectiveNode>().Where(directive => directive.IsExcluded == excluded))
         {
             if (WrittenNameOf(directive.NameExpression) is { } name)
             {

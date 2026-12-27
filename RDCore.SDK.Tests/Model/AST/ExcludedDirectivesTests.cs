@@ -94,6 +94,28 @@ public sealed class ExcludedDirectivesTests
         CollectionAssert.AreEqual(new[] { live.SourceLocation }, module.GetImplementedInterfaceLocations().ToArray());
     }
 
+    // MS-VBAL §3.4: the names of the excluded directives are said apart from those of the others; a name also written live is only a live one.
+    [TestMethod]
+    public void TheImplementsOfADeadBranch_AreTheExcludedNames_ButForOneAlsoWrittenLive()
+    {
+        ImplementsDirectiveNode Implements(string name, int line) => new(Id(), At(line), new SimpleNameExpressionNode(Id(), At(line), name));
+        var dead = Implements("IDead", 1);
+        var module = ModuleOf(dead, Implements("ilive", 1), Implements("ILive", 2)).WithExcludedDirectives([Branch(1)]);
+
+        CollectionAssert.AreEqual(new[] { "IDead" }, module.GetExcludedImplementedInterfaceNames().ToArray());
+        CollectionAssert.AreEqual(new[] { dead.SourceLocation }, module.GetExcludedImplementedInterfaceLocations().ToArray());
+        CollectionAssert.AreEqual(new[] { "ILive" }, module.GetImplementedInterfaceNames().ToArray());
+    }
+
+    [TestMethod]
+    public void AModuleWithNoDeadImplements_HasNoExcludedName()
+    {
+        var module = ModuleOf(new ImplementsDirectiveNode(Id(), At(2), new SimpleNameExpressionNode(Id(), At(2), "ILive")));
+
+        Assert.IsEmpty(module.GetExcludedImplementedInterfaceNames());
+        Assert.IsEmpty(module.GetExcludedImplementedInterfaceLocations());
+    }
+
     [TestMethod]
     public void MarkingAgain_SaysWhatIsDeadNow()
     {
